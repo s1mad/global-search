@@ -1,0 +1,117 @@
+package com.simad.global_search.feature.settings.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import androidx.navigation3.runtime.rememberNavBackStack
+import com.simad.global_search.R
+import com.simad.global_search.core.settings.SettingId
+import com.simad.global_search.core.settings.SettingsSection
+import com.simad.global_search.feature.settings.catalog.SettingsCatalog
+import com.simad.global_search.feature.settings.navigation.ServiceEditorDestination
+import com.simad.global_search.feature.settings.navigation.SettingsDestination
+import com.simad.global_search.feature.settings.presentation.SettingsEvent
+import com.simad.global_search.feature.settings.presentation.SettingsSystemAction
+import com.simad.global_search.feature.settings.presentation.SettingsUiState
+import com.simad.global_search.feature.settings.ui.components.InstalledAppPicker
+import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
+import com.simad.global_search.feature.settings.ui.pages.AppAliasesPage
+import com.simad.global_search.feature.settings.ui.pages.SettingsPage
+import com.simad.global_search.feature.settings.ui.services.ServiceAppSelection
+import com.simad.global_search.feature.settings.ui.services.ServiceEditor
+import com.simad.global_search.feature.settings.ui.services.rememberServiceEditorEntry
+import com.simad.global_search.ui.navigation.AnimatedPageHost
+
+@Composable
+internal fun SettingsNavigation(
+    state: SettingsUiState,
+    onEvent: (SettingsEvent) -> Unit,
+    onDismiss: () -> Unit,
+    onSystemAction: (SettingsSystemAction) -> Unit,
+    initialDestination: SettingsDestination = SettingsDestination.Page(SettingsSection.MAIN),
+    targetSetting: String? = null,
+) {
+    val path = (initialDestination as? SettingsDestination.Page)?.let {
+        SettingsCatalog.pathTo(it.section).map(SettingsDestination::Page)
+    } ?: listOf(initialDestination)
+    val backStack = rememberNavBackStack(*path.toTypedArray())
+    val editorDestination = backStack.lastOrNull { it is ServiceEditorDestination } as? ServiceEditorDestination
+    val editor = editorDestination?.let { rememberServiceEditorEntry(destination = it, state = state) }
+    AnimatedPageHost(
+        backStack = backStack,
+        onRootBack = onDismiss,
+    ) { route, animatedBack ->
+        fun navigate(destination: SettingsDestination) {
+            if (route == backStack.lastOrNull() && destination != route) backStack.add(destination)
+        }
+
+        when (val destination = route as SettingsDestination) {
+            is SettingsDestination.EditAliases -> {
+                AppAliasesPage(
+                    destination = destination,
+                    state = state,
+                    onEvent = onEvent,
+                    onBack = animatedBack,
+                    focusEmptyName = targetSetting != SettingId.ALIASES.id &&
+                        initialDestination != SettingsDestination.Page(SettingsSection.ALIASES),
+                )
+            }
+
+            is ServiceEditorDestination -> {
+                val draft = editor?.takeIf { editorDestination == destination }
+                if (draft == null) {
+                    SettingsPageLayout(title = stringResource(R.string.search_service_editor), onBack = animatedBack) {}
+                } else {
+                    ServiceEditor(
+                        draft = draft,
+                        onChooseApp = { navigate(SettingsDestination.PickServiceApp(editor = destination)) },
+                        onBack = animatedBack,
+                        onSave = {
+                            onEvent(SettingsEvent.SaveService(it))
+                            animatedBack()
+                        },
+                        onRemove = {
+                            draft.original?.id?.let { onEvent(SettingsEvent.RemoveService(it)) }
+                            animatedBack()
+                        },
+                    )
+                }
+            }
+
+            is SettingsDestination.PickServiceApp -> {
+                InstalledAppPicker(
+                    title = R.string.choose_search_app,
+                    state = state,
+                    onAppSelected = { app ->
+                        if (route == backStack.lastOrNull() && editorDestination == destination.editor && editor != null) {
+                            editor.chosenApp = ServiceAppSelection(componentId = app.component.flattenToString(), label = app.label)
+                            animatedBack()
+                        }
+                    },
+                    onBack = animatedBack,
+                )
+            }
+
+            is SettingsDestination.Page -> {
+                val target = targetSetting.takeIf { destination == initialDestination }
+                when (val page = SettingsGraph.definition(destination.section)) {
+                    is SettingsPage.AppPicker -> InstalledAppPicker(
+                        title = page.title,
+                        state = state,
+                        onAppSelected = { navigate(page.destinationFor(it)) },
+                        onBack = animatedBack,
+                    )
+
+                    is SettingsPage.ListPage -> SettingsListDestination(
+                        state = state,
+                        page = page,
+                        onEvent = onEvent,
+                        onNavigate = ::navigate,
+                        onBack = animatedBack,
+                        targetSetting = target,
+                        onSystemAction = onSystemAction,
+                    )
+                }
+            }
+        }
+    }
+}

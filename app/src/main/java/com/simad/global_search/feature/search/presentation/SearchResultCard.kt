@@ -1,0 +1,78 @@
+package com.simad.global_search.feature.search.presentation
+
+import android.content.ComponentName
+import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.CalendarColorSource
+import com.simad.global_search.core.settings.SearchService
+import com.simad.global_search.data.apps.AppEntry
+import com.simad.global_search.data.calendar.CalendarResultDetails
+import com.simad.global_search.feature.search.model.ResultAction
+import com.simad.global_search.feature.search.model.SearchResult
+import com.simad.global_search.feature.search.model.selection
+
+internal data class SearchResultItem(
+    val result: SearchResult,
+    val card: SearchResultCard,
+) {
+    val action get() = result.selection()
+}
+
+internal sealed interface SearchResultCard {
+    data class App(
+        val component: ComponentName,
+        val aliases: AppEntry,
+    ) : SearchResultCard
+
+    data object GenericTile : SearchResultCard
+
+    data class Web(
+        val service: SearchService?,
+        val browserUrl: String?,
+    ) : SearchResultCard
+
+    data class Calendar(
+        val details: CalendarResultDetails,
+        val calendarName: String?,
+        val calendarColor: Int?,
+        val indicator: CalendarIndicator?,
+    ) : SearchResultCard
+
+    data class Calculation(val answer: CalculationAnswerDisplay) : SearchResultCard
+}
+
+internal fun SearchUiState.presentResult(
+    result: SearchResult,
+    calendarIndicator: CalendarIndicator? = null,
+): SearchResultItem {
+    val copied = copiedResult?.takeIf { it.id == result.id }
+    val card = when (result.source) {
+        SearchSource.APPS -> (result.action as? ResultAction.LaunchApp)?.component?.let { component ->
+            SearchResultCard.App(
+                component = component,
+                aliases = appsByComponent[component] ?: AppEntry(component, result.title, emptyMap()),
+            )
+        } ?: SearchResultCard.GenericTile
+
+        SearchSource.WEB -> SearchResultCard.Web(result.webService, (result.action as? ResultAction.OpenUrl)?.url)
+
+        SearchSource.CALENDAR -> result.calendar?.let { event ->
+            val calendar = preferences.calendarDisplay
+            SearchResultCard.Calendar(
+                details = event,
+                calendarName = event.calendarName.takeIf { calendar.showCalendarName && it.isNotBlank() },
+                calendarColor = event.color.takeIf { calendar.colorSource == CalendarColorSource.ANDROID_CALENDAR && it != 0 },
+                indicator = calendarIndicator,
+            )
+        } ?: result.commandCard()
+
+        SearchSource.CALCULATOR, SearchSource.CONVERTER -> result.conversionCard(preferences.suggestedCurrencies, copied)
+            ?: SearchResultCard.Calculation(result.answerDisplay(copied))
+
+        SearchSource.FILES -> result.fileCard(copied != null) ?: result.commandCard()
+
+        SearchSource.CONTACTS -> result.contactCard(copied != null)
+
+        SearchSource.ACTIONS, SearchSource.SETTINGS -> result.commandCard()
+    }
+    return SearchResultItem(result, card)
+}

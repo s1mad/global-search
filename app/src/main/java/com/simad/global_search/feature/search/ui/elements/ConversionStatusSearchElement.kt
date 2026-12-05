@@ -1,0 +1,65 @@
+package com.simad.global_search.feature.search.ui.elements
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.simad.global_search.R
+import com.simad.global_search.feature.search.presentation.SearchConversionStatus
+import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.theme.AppDimensions
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ConversionStatusSearchElement(
+    status: SearchConversionStatus,
+    modifier: Modifier = Modifier,
+    selected: Boolean? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val loading = status.loading
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier
+            .then(if (selected == null) Modifier else Modifier.semantics { this.selected = selected })
+            .fillMaxWidth()
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)),
+        shape = RoundedCornerShape(AppDimensions.ActionOuterCorner),
+        color = if (loading) colors.surfaceContainerLow else colors.errorContainer,
+        contentColor = if (loading) colors.onSurfaceVariant else colors.onErrorContainer,
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = AppDimensions.ActionMinHeight).padding(horizontal = AppDimensions.CardInset),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
+        ) {
+            if (loading) {
+                ContainedLoadingIndicator(modifier = Modifier.size(24.dp))
+            } else {
+                Icon(painter = painterResource(R.drawable.symbol_info), contentDescription = null)
+            }
+            Column {
+                AnimatedText(text = status.title, style = MaterialTheme.typography.bodyMedium)
+                status.detail?.let { AnimatedText(text = it, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+}

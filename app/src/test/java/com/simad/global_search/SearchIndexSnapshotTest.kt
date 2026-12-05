@@ -1,0 +1,65 @@
+package com.simad.global_search
+
+import com.simad.global_search.core.settings.FileAccessMode
+import com.simad.global_search.data.calendar.CalendarIndexSnapshot
+import com.simad.global_search.data.files.FileIndexScope
+import com.simad.global_search.data.files.FileIndexSnapshot
+import com.simad.global_search.data.index.IndexIssue
+import com.simad.global_search.data.preferences.CalendarIndexOptions
+import org.junit.Assert.*
+import org.junit.Test
+
+class SearchIndexSnapshotTest {
+    @Test
+    fun revokingSharedAccessSwitchesToAllowedFoldersAndRejectsLatePublications() {
+        val root = "content://test/documents"
+
+        fun resolve(granted: Boolean) = FileIndexScope.resolve(
+            enabled = true,
+            preferredMode = FileAccessMode.SHARED_STORAGE,
+            sharedGranted = granted,
+            roots = setOf(root),
+            readContents = true,
+        )
+
+        val shared = FileIndexSnapshot().start(resolve(granted = true))
+        assertEquals(FileAccessMode.SHARED_STORAGE, shared.access.mode)
+        assertTrue(shared.access.roots.isEmpty())
+        val folders = shared.start(resolve(granted = false))
+        assertEquals(FileAccessMode.FOLDERS, folders.access.mode)
+        assertEquals(setOf(root), folders.access.roots)
+        assertTrue(folders.loading)
+        assertTrue(folders.access.readContents)
+        assertNotEquals(shared.generation, folders.generation)
+        assertSame(folders, folders.fromScan(shared.scan) { it.copy(batches = listOf(emptyList()), issue = IndexIssue.Unavailable) })
+        assertFalse(folders.fromScan(folders.scan) { it.copy(loading = false) }.loading)
+    }
+
+    @Test
+    fun scanRevisionRejectsLateRefreshOfTheSameScope() {
+        val scope = FileIndexScope(FileAccessMode.FOLDERS, setOf("content://test/documents"))
+        val first = FileIndexSnapshot().start(scope)
+        val refreshed = first.start(scope)
+        assertEquals(first.generation, refreshed.generation)
+        assertNotEquals(first.scan, refreshed.scan)
+        assertSame(refreshed, refreshed.fromScan(first.scan) { it.copy(loading = false) })
+        val contentsEnabled = refreshed.start(scope.copy(readContents = true))
+        assertNotEquals(refreshed.generation, contentsEnabled.generation)
+    }
+
+    @Test
+    fun changingCalendarsInvalidatesAnInFlightRangeUntilTheNewSelectionIsReady() {
+        val options = CalendarIndexOptions(enabled = true, calendarIds = setOf(1L), calendarDays = 30, pastHours = 0)
+        val old = CalendarIndexSnapshot().withScope(options, granted = true).copy(ready = true)
+        val changed = old.withScope(options.copy(calendarIds = setOf(2L)), granted = true)
+        assertFalse(changed.acceptsRangeFrom(old))
+        assertFalse(changed.acceptsRangeFrom(changed))
+        val current = changed.copy(ready = true, revision = changed.revision + 1)
+        assertTrue(current.acceptsRangeFrom(current))
+        assertFalse(current.acceptsRangeFrom(old))
+        val revoked = current.withScope(requireNotNull(current.options), granted = false)
+        assertFalse(revoked.acceptsRangeFrom(current))
+        assertTrue(revoked.selected.isEmpty())
+        assertNull(revoked.upcoming.issue)
+    }
+}

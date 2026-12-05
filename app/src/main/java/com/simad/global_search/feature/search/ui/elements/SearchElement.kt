@@ -1,0 +1,193 @@
+package com.simad.global_search.feature.search.ui.elements
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.sp
+import com.simad.global_search.feature.search.ui.icons.SearchBadge
+import com.simad.global_search.feature.search.ui.layout.SearchElementHeight
+import com.simad.global_search.feature.search.ui.layout.SearchElementShape
+import com.simad.global_search.feature.search.ui.layout.toComposeShape
+import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.animatedGroupedRowShape
+import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.searchResultColor
+
+internal enum class SearchElementVariant {
+    Row,
+    Grid,
+}
+
+@Composable
+internal fun SearchElement(
+    variant: SearchElementVariant,
+    shape: SearchElementShape,
+    title: String,
+    subtitle: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    preserveGroupShape: Boolean = false,
+    shrinkSubtitleToFit: Boolean = false,
+    subtitleMatches: List<IntRange> = emptyList(),
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    leading: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val grid = variant == SearchElementVariant.Grid
+    val container by animateColorAsState(
+        targetValue = if (selected && preserveGroupShape) colors.primaryContainer else colors.searchResultColor(selected = selected),
+        animationSpec = AppMotion.spatial(),
+        label = "search element container",
+    )
+    val foreground by animateColorAsState(
+        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        animationSpec = AppMotion.spatial(),
+        label = "search element title",
+    )
+    val subtitleColor by animateColorAsState(
+        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        animationSpec = AppMotion.spatial(),
+        label = "search element subtitle",
+    )
+    val targetShape = if (selected && !preserveGroupShape) SearchElementShape.Single else shape
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = animatedGroupedRowShape(shape = targetShape.toComposeShape()),
+        color = container,
+        contentColor = foreground,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(SearchElementHeight)
+                .combinedClickable(
+                    role = Role.Button,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    onLongClickLabel = onLongClickLabel,
+                ).semantics { this.selected = selected }
+                .padding(horizontal = AppDimensions.CardInset),
+            horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SearchBadge(
+                modifier = Modifier.size(AppDimensions.BadgeSize),
+                selected = selected,
+                content = leading,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
+            ) {
+                AnimatedText(
+                    text = title,
+                    style = if (grid) typography.bodyMedium else typography.bodyLarge,
+                    maxLines = if (subtitle == null) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    SearchElementSubtitle(
+                        text = subtitle,
+                        matches = subtitleMatches,
+                        shrinkToFit = shrinkSubtitleToFit,
+                        style = if (grid) typography.bodySmall else typography.bodyMedium,
+                        color = subtitleColor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val MinimumSubtitleSize = 10.sp
+private val SubtitleSizeStep = 0.5.sp
+
+@Composable
+private fun SearchElementSubtitle(
+    text: String,
+    matches: List<IntRange>,
+    shrinkToFit: Boolean,
+    style: TextStyle,
+    color: Color,
+) {
+    val colors = MaterialTheme.colorScheme
+    val highlight = SpanStyle(color = colors.onPrimary, background = colors.primary)
+    val display = remember(text, matches, highlight) {
+        highlightedSubtitle(text = text, matches = matches, highlight = highlight)
+    }
+    BoxWithConstraints {
+        AnimatedText(
+            text = display,
+            style = if (shrinkToFit) fittedSubtitleStyle(display, style, constraints.maxWidth) else style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun fittedSubtitleStyle(
+    text: AnnotatedString,
+    style: TextStyle,
+    maxWidth: Int,
+): TextStyle {
+    val measurer = rememberTextMeasurer()
+    return remember(text, style, maxWidth, measurer) {
+        var fittedStyle = style
+        while (
+            fittedStyle.fontSize > MinimumSubtitleSize &&
+            measurer
+                .measure(
+                    text = text,
+                    style = fittedStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = maxWidth),
+                ).isLineEllipsized(0)
+        ) {
+            fittedStyle = style.copy(fontSize = (fittedStyle.fontSize.value - SubtitleSizeStep.value).coerceAtLeast(MinimumSubtitleSize.value).sp)
+        }
+        fittedStyle
+    }
+}
+
+internal fun highlightedSubtitle(
+    text: String,
+    matches: List<IntRange>,
+    highlight: SpanStyle,
+): AnnotatedString = buildAnnotatedString {
+    append(text)
+    for (match in matches) {
+        if (match.first >= text.length) break
+        addStyle(style = highlight, start = match.first, end = minOf(text.length, match.last + 1))
+    }
+}

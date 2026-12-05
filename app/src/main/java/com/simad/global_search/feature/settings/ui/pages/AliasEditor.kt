@@ -1,0 +1,200 @@
+package com.simad.global_search.feature.settings.ui.pages
+
+import android.content.ComponentName
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import com.simad.global_search.R
+import com.simad.global_search.data.apps.AppEntry
+import com.simad.global_search.feature.settings.navigation.SettingsDestination
+import com.simad.global_search.feature.settings.presentation.SettingsEvent
+import com.simad.global_search.feature.settings.presentation.SettingsUiState
+import com.simad.global_search.feature.settings.ui.components.EditorPrimaryAction
+import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
+import com.simad.global_search.feature.settings.ui.components.SettingsTextField
+import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppTileIcon
+import com.simad.global_search.ui.navigation.LocalScreenActive
+import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.ui.theme.AppMotion
+
+@Composable
+internal fun AppAliasesPage(
+    destination: SettingsDestination.EditAliases,
+    state: SettingsUiState,
+    onEvent: (SettingsEvent) -> Unit,
+    onBack: () -> Unit,
+    focusEmptyName: Boolean,
+) {
+    val app = state.device.apps.find { it.component.flattenToString() == destination.componentId }
+        ?: ComponentName.unflattenFromString(destination.componentId)?.let {
+            AppEntry(component = it, label = destination.label, localeLabels = emptyMap())
+        }
+    if (app == null) {
+        SettingsPageLayout(title = stringResource(R.string.alternative_names), onBack = onBack, inputPage = true) {}
+        return
+    }
+    AliasEditor(
+        app = app,
+        values = state.preferences.aliases[app.component.packageName].orEmpty(),
+        onBack = onBack,
+        onNamesChanged = { onEvent(SettingsEvent.Aliases(packageName = app.component.packageName, names = it)) },
+        focusEmptyName = focusEmptyName,
+    )
+}
+
+@Composable
+private fun AliasEditor(
+    app: AppEntry,
+    values: List<String>,
+    onBack: () -> Unit,
+    onNamesChanged: (List<String>) -> Unit,
+    focusEmptyName: Boolean,
+) {
+    var draft by rememberSaveable(app.component, stateSaver = AliasDraft.Saver) {
+        mutableStateOf(AliasDraft.open(values))
+    }
+    var focusedId by rememberSaveable(app.component) {
+        mutableStateOf(if (focusEmptyName && values.isEmpty()) draft.fields.firstOrNull()?.id else null)
+    }
+    var requestedFocus by remember(app.component) { mutableStateOf(focusedId) }
+    val active = LocalScreenActive.current
+    val listState = rememberLazyListState()
+    SettingsPageLayout(
+        title = stringResource(R.string.alternative_names),
+        onBack = onBack,
+        inputPage = true,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(
+                horizontal = AppDimensions.AliasAppHeaderInset,
+                vertical = AppDimensions.SettingsHeaderGap,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(AppDimensions.ScreenInset),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppTileIcon(component = app.component, size = AppDimensions.BadgeSize)
+            AnimatedText(
+                text = app.label,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            reverseLayout = true,
+            verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsGroupGap, Alignment.Bottom),
+            contentPadding = PaddingValues(
+                start = AppDimensions.SettingsSideInset,
+                end = AppDimensions.SettingsSideInset,
+                top = AppDimensions.BottomSpacing,
+            ),
+        ) {
+            if (draft.canAddEmpty) {
+                item(key = "add_alias") {
+                    FilledTonalButton(
+                        onClick = {
+                            draft = draft.addEmpty()
+                            focusedId = draft.fields.last().id
+                            requestedFocus = focusedId
+                            listState.requestScrollToItem(index = 0)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(placementSpec = AppMotion.spatial())
+                            .heightIn(min = AppDimensions.ActionMinHeight),
+                    ) {
+                        AnimatedText(text = stringResource(R.string.add_a_name))
+                    }
+                }
+            }
+            items(
+                items = draft.fields.asReversed(),
+                key = { it.id },
+            ) { field ->
+                val focus = remember { FocusRequester() }
+                val empty = field.text.isEmpty()
+                var input by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+                    mutableStateOf(TextFieldValue(field.text))
+                }
+
+                fun update(value: TextFieldValue) {
+                    if (value.text == input.text) {
+                        input = value
+                        return
+                    }
+                    val before = draft.nextId
+                    draft = draft.edit(field.id, value.text, focusedId)
+                    val text = draft.fields.firstOrNull { it.id == field.id }?.text ?: value.text
+                    input = value.copy(text = text)
+                    onNamesChanged(draft.fields.map(AliasInput::text))
+                    if (draft.nextId != before) listState.requestScrollToItem(index = 0)
+                }
+                SettingsTextField(
+                    value = input,
+                    onValueChange = ::update,
+                    focusRequester = focus,
+                    onFocused = { focusedId = field.id },
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = tween(110),
+                        fadeOutSpec = tween(85),
+                        placementSpec = AppMotion.spatial(),
+                    ),
+                    placeholder = stringResource(R.string.alias_placeholder),
+                    clearDescription = stringResource(
+                        if (empty) R.string.alias_remove_field else R.string.alias_clear_name,
+                    ),
+                    onClear = {
+                        if (empty) {
+                            val index = draft.fields.indexOfFirst { it.id == field.id }
+                            draft = draft.removeEmpty(field.id)
+                            if (focusedId == field.id) {
+                                focusedId = draft.fields.getOrNull(index.coerceAtMost(draft.fields.lastIndex))?.id
+                                requestedFocus = focusedId
+                            }
+                        } else {
+                            update(TextFieldValue())
+                        }
+                    },
+                )
+                LaunchedEffect(active, requestedFocus) {
+                    if (active && requestedFocus == field.id) {
+                        focus.requestFocus()
+                        requestedFocus = null
+                    }
+                }
+            }
+        }
+
+        EditorPrimaryAction(
+            label = stringResource(R.string.alias_done),
+            onClick = onBack,
+        )
+    }
+}

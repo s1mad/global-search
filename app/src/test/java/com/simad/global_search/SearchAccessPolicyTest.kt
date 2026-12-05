@@ -1,0 +1,59 @@
+package com.simad.global_search
+
+import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.FileAccessMode
+import com.simad.global_search.core.settings.SearchPreferences
+import com.simad.global_search.data.device.DevicePermissions
+import com.simad.global_search.platform.access.AccessAction
+import com.simad.global_search.platform.access.AccessPurpose
+import com.simad.global_search.platform.access.SearchAccessRequest
+import com.simad.global_search.platform.access.accessDialogData
+import com.simad.global_search.platform.access.completeAccess
+import com.simad.global_search.platform.access.qualifiesAccess
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SearchAccessPolicyTest {
+    @Test
+    fun filePromptKeepsFolderFirstAndHideLast() {
+        val data = accessDialogData(
+            SearchAccessRequest(SearchSource.FILES, AccessPurpose.Search),
+            message = null,
+            settingsRequired = false,
+            folderAvailable = true,
+            sharedAvailable = true,
+            appSettingsAvailable = false,
+            permissionGroup = null,
+        )
+        assertEquals(listOf(AccessAction.Folder, AccessAction.SharedSettings, AccessAction.Hide, AccessAction.Close), data.actions.map { it.action })
+        assertEquals(listOf(true, false, false, false), data.actions.map { it.primary })
+        assertTrue(data.hideHint)
+    }
+
+    @Test
+    fun selectedFoldersRequireReadableConfiguredFolderAndPreserveOtherPreferences() {
+        val request = SearchAccessRequest(SearchSource.FILES, AccessPurpose.SelectedFolders)
+        val preferences = SearchPreferences(folders = listOf("chosen"), fileAccessMode = FileAccessMode.SHARED_STORAGE)
+        assertFalse(qualifiesAccess(request, DevicePermissions(readableFolders = setOf("other")), preferences))
+        assertTrue(qualifiesAccess(request, DevicePermissions(readableFolders = setOf("chosen")), preferences))
+        assertEquals(preferences.copy(fileAccessMode = FileAccessMode.FOLDERS), completeAccess(request, preferences))
+    }
+
+    @Test
+    fun deniedRuntimePermissionOffersSettingsAndHints() {
+        val data = accessDialogData(
+            SearchAccessRequest(SearchSource.CONTACTS, AccessPurpose.RecoverResult),
+            message = null,
+            settingsRequired = true,
+            folderAvailable = false,
+            sharedAvailable = false,
+            appSettingsAvailable = true,
+            permissionGroup = "Contacts",
+        )
+        assertEquals(listOf(AccessAction.AppSettings, AccessAction.Hide, AccessAction.Close), data.actions.map { it.action })
+        assertTrue(data.settingsHint)
+        assertTrue(data.hideHint)
+    }
+}

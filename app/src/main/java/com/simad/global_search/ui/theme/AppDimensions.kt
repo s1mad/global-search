@@ -1,0 +1,74 @@
+package com.simad.global_search.ui.theme
+
+import androidx.compose.ui.unit.dp
+
+internal object AppDimensions {
+    val ScreenInset = 16.dp
+    val ItemGap = 2.dp
+    val CardInset = 12.dp
+    val BadgeSize = 48.dp
+    val BadgeCorner = 14.dp
+    val FileTypeIconSize = 20.dp
+    val FileFormatWidth = 38.dp
+    val FileFormatHeight = 18.dp
+    val FileFormatLabelWidth = 32.dp
+    val SearchFieldHeight = 56.dp
+    val SearchEmptyHeight = 88.dp
+    val SearchEmptyIconSize = 44.dp
+    val SearchEmptyContentGap = 6.dp
+    val SectionHeaderHeight = 40.dp
+    val SectionActionWidth = 58.dp
+    val CurrencySwapSize = 48.dp
+    val ConversionCellHeight = 72.dp
+    val ConversionSeam = 6.dp
+    val ConversionCenterInset = 24.dp
+    val MenuTitleHeight = 64.dp
+    val MenuTitleIconSize = 40.dp
+    val MenuRowHeight = 52.dp
+    val MenuIconSize = 28.dp
+    val MenuActionIconSize = 24.dp
+    val MenuTitleIconCorner = 12.dp
+    val MenuCloseHeight = 48.dp
+    val MenuCloseWidth = 400.dp
+    val AppMenuCloseWidth = 344.dp
+    val MenuVisibleRows = 6
+    val MathKeyGap = ItemGap
+    val CalculationProblemHeight = 72.dp
+    val CalculationDraftProblemHeight = 40.dp
+    val CalculationProblemInset = 18.dp
+    val CalculationCopyCorner = 15.dp
+    val IconTileGap = 8.dp
+    val IconTileLabelHeight = 20.dp
+    val IconTileBottomInset = 6.dp
+    val GroupedLinkMinHeight = 72.dp
+    val SettingsControlRowHeight = 68.dp
+    val SettingsControlInset = 8.dp
+    val SettingsActionGap = 14.dp
+    val SettingsActionDividerHeight = 24.dp
+    val SearchServiceBadgeSize = 40.dp
+    val SearchServiceBadgeCorner = 12.dp
+    val SearchServiceArtworkSize = 28.dp
+    val PaletteTitleGap = 4.dp
+    val PaletteRowGap = 1.dp
+    val PaletteOptionHeight = 83.dp
+    val PaletteSwatchSize = 14.dp
+    val PaletteSwatchGap = 18.dp
+    val PaletteLabelGap = 7.dp
+    val GroupOuterCorner = 28.dp
+    val GroupInnerCorner = 6.dp
+    val ActionOuterCorner = 24.dp
+    val ActionInnerCorner = GroupInnerCorner
+    val ActionMinHeight = 48.dp
+    val ServiceEditorActionHeight = 52.dp
+    val AppEditorActionHeight = 56.dp
+    val AliasAppHeaderInset = 24.dp
+    val SettingsSideInset = ScreenInset
+    val SettingsRowGap = ItemGap
+    val SettingsGroupGap = 8.dp
+    val SettingsHeaderGap = 12.dp
+    val BottomSpacing = 8.dp
+    val SearchSideInset = ScreenInset
+    val SearchResultGap = BottomSpacing
+    val SearchSectionGap = 24.dp
+    val SearchHeaderGap = SearchSectionGap / 2
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_access_source_action">%1$s · %2$s</string>
+    <string name="search_access_configure">Настроить доступ</string>
+    <string name="search_access_enable">Включить</string>
+    <string name="search_access_allow">Разрешить доступ</string>
+    <string name="search_access_title">Доступ: %1$s</string>
+    <string name="search_access_calendar_help">Разрешите Global Search читать календарь, чтобы искать события и показывать ближайшие.</string>
+    <string name="search_access_contacts_help">Разрешите Global Search читать контакты, чтобы искать людей по имени или номеру.</string>
+    <string name="search_access_permission_settings">Android больше не показывает запрос доступа здесь. В системных настройках Global Search откройте «Разрешения → %1$s» и разрешите доступ.</string>
+    <string name="search_access_files_help">Выберите, какие файлы сможет читать Global Search. Можно открыть отдельные папки или всю общую память, если устройство это поддерживает.</string>
+    <string name="search_access_folder_help">Выберите папку, чтобы Global Search мог находить в ней файлы.</string>
+    <string name="search_access_storage_help">Разрешите Global Search искать файлы во всей общей памяти. На экране Android включите доступ для управления всеми файлами.</string>
+    <string name="search_access_open_settings">Открыть настройки</string>
+    <string name="search_access_choose_folder">Выбрать папку</string>
+    <string name="search_access_hide">Не показывать в поиске</string>
+    <string name="search_access_hide_hint">Источник можно снова включить в настройках Global Search, в разделе «Источники и порядок».</string>
+    <string name="search_access_system_unavailable">На этом устройстве не удалось открыть системный экран для этого доступа.</string>
+    <string name="search_access_folder_unavailable">Global Search не удалось сохранить доступ к этой папке. Можно выбрать другую.</string>
+    <string name="search_source_failed">Поиск по этому источнику временно недоступен.</string>
+    <string name="search_access_body_with_hint">%1$s\n\n%2$s</string>
+    <string name="search_access_body_with_two_hints">%1$s\n\n%2$s\n\n%3$s</string>
+</resources>

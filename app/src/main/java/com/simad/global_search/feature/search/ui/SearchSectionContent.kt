@@ -1,0 +1,88 @@
+package com.simad.global_search.feature.search.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.simad.global_search.R
+import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.AppGrid
+import com.simad.global_search.data.index.IndexIssue
+import com.simad.global_search.feature.search.presentation.SearchAccessAction
+import com.simad.global_search.feature.search.presentation.SearchSectionAction
+import com.simad.global_search.feature.search.ui.layout.SearchSectionLayout
+
+@Composable
+internal fun SearchSectionLayout.content(
+    onConfigureAccess: () -> Unit,
+    onAddDraft: () -> Unit,
+    onExpand: () -> Unit,
+    onCollapse: () -> Unit,
+): SearchElementsSectionContent {
+    val source = header.source
+    val title = stringResource(source.title)
+    return SearchElementsSectionContent(
+        title = title,
+        subtitle = when (header.issue) {
+            IndexIssue.Unavailable -> stringResource(R.string.search_source_failed)
+            IndexIssue.Limited -> stringResource(R.string.search_index_limited)
+            null -> null
+        },
+        usesTiles = usesTiles,
+        entries = visualItems,
+        appEdgeId = keyboardResults.takeIf { source == SearchSource.APPS && it.size == AppGrid.COLUMNS }?.last()?.id,
+        headerAction = when (val action = section.action) {
+            is SearchSectionAction.Access -> {
+                val label = stringResource(
+                    if (action.action == SearchAccessAction.Enable) R.string.search_access_enable else R.string.search_access_configure,
+                )
+                SearchSectionActionSpec(
+                    label = label,
+                    description = stringResource(R.string.search_access_source_action, label, title),
+                    onClick = onConfigureAccess,
+                )
+            }
+
+            SearchSectionAction.AddDraft -> {
+                SearchSectionActionSpec(
+                    label = stringResource(R.string.more_results),
+                    description = stringResource(R.string.add_calculation),
+                    onClick = onAddDraft,
+                )
+            }
+
+            is SearchSectionAction.More -> {
+                SearchSectionActionSpec(
+                    label = stringResource(R.string.more_results),
+                    description = stringResource(R.string.more_results_in_source, title),
+                    enabled = action.enabled,
+                    pending = section.pending,
+                    onLongClickLabel = if (action.canCollapse) stringResource(R.string.fewer_results_in_source, title) else null,
+                    onLongClick = onCollapse.takeIf { action.canCollapse },
+                    onClick = onExpand,
+                )
+            }
+
+            is SearchSectionAction.Collapse -> {
+                SearchSectionActionSpec(
+                    label = stringResource(R.string.fewer_results),
+                    description = stringResource(R.string.fewer_results_in_source, title),
+                    enabled = action.enabled,
+                    pending = section.pending,
+                    onClick = onCollapse,
+                )
+            }
+
+            null -> {
+                null
+            }
+        },
+        footerAction = footer?.let {
+            SearchSectionActionSpec(
+                label = stringResource(R.string.collapse_section, title),
+                description = stringResource(R.string.collapse_at_end, title),
+                enabled = (section.action as? SearchSectionAction.Collapse)?.enabled == true,
+                pending = section.pending,
+                onClick = onCollapse,
+            )
+        },
+    )
+}

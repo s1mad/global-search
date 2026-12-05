@@ -1,0 +1,23 @@
+name: Bug report
+description: Report something that did not work as expected.
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can this be reproduced?
+      placeholder: List the steps or enter an example search query.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Device and versions
+      description: Include your phone model, Android version and Global Search version if you know them.
+      placeholder: Pixel 9, Android 16, Global Search 1.0.0

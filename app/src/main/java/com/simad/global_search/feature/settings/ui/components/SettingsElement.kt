@@ -1,0 +1,269 @@
+package com.simad.global_search.feature.settings.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.simad.global_search.R
+import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.animatedGroupedRowShape
+import com.simad.global_search.ui.theme.AppDimensions
+
+internal sealed interface SettingsElementAction {
+    data class Chevron(
+        val onClick: () -> Unit,
+    ) : SettingsElementAction
+
+    data class Switch(
+        val checked: Boolean,
+        val onCheckedChange: (Boolean) -> Unit,
+    ) : SettingsElementAction
+
+    data class Radio(
+        val selected: Boolean,
+        val onClick: () -> Unit,
+    ) : SettingsElementAction
+
+    data class Checkbox(
+        val checked: Boolean,
+        val onCheckedChange: (Boolean) -> Unit,
+    ) : SettingsElementAction
+
+    data class SwitchWithChevron(
+        val checked: Boolean,
+        val onCheckedChange: (Boolean) -> Unit,
+        val onClick: () -> Unit,
+        val navigationLabel: String,
+    ) : SettingsElementAction
+
+    data class Slider(
+        val value: Float,
+        val valueRange: ClosedFloatingPointRange<Float>,
+        val steps: Int,
+        val onValueChange: (Float) -> Unit,
+        val onValueChangeFinished: () -> Unit,
+    ) : SettingsElementAction
+}
+
+internal enum class SettingsElementShape {
+    Single,
+    TopEdge,
+    Middle,
+    BottomEdge,
+    ;
+
+    companion object {
+        fun inGroup(
+            index: Int,
+            count: Int,
+        ): SettingsElementShape = when {
+            count <= 1 -> Single
+            index == 0 -> TopEdge
+            index == count - 1 -> BottomEdge
+            else -> Middle
+        }
+    }
+}
+
+internal fun SettingsElementShape.toComposeShape(): RoundedCornerShape {
+    val outer = AppDimensions.GroupOuterCorner
+    val inner = AppDimensions.GroupInnerCorner
+    return when (this) {
+        SettingsElementShape.Single -> RoundedCornerShape(outer)
+        SettingsElementShape.TopEdge -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
+        SettingsElementShape.Middle -> RoundedCornerShape(inner)
+        SettingsElementShape.BottomEdge -> RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
+    }
+}
+
+@Composable
+internal fun SettingsElement(
+    title: String,
+    action: SettingsElementAction,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    shape: SettingsElementShape = SettingsElementShape.Single,
+    leading: (@Composable () -> Unit)? = null,
+    accessory: (@Composable () -> Unit)? = null,
+    highlight: State<Float>? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val animatedShape = animatedGroupedRowShape(shape = shape.toComposeShape())
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = animatedShape,
+        color = lerp(colors.surfaceContainer, colors.primary, highlight?.value ?: 0f),
+        contentColor = colors.onSurface,
+    ) {
+        if (action is SettingsElementAction.Slider) {
+            Column(
+                modifier = Modifier.padding(horizontal = AppDimensions.ScreenInset, vertical = AppDimensions.CardInset),
+            ) {
+                SettingsElementText(title = title, subtitle = subtitle)
+                val slider = remember(action.steps, action.valueRange) {
+                    SliderState(value = action.value, steps = action.steps, trackRange = action.valueRange)
+                }
+                slider.value = action.value
+                Slider(
+                    state = slider,
+                    onValueChange = action.onValueChange,
+                    onValueChangeFinished = action.onValueChangeFinished,
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        contentDescription = title
+                        if (subtitle != null) stateDescription = subtitle
+                    },
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .settingsRowInteraction(action)
+                    .heightIn(min = AppDimensions.GroupedLinkMinHeight)
+                    .padding(
+                        start = if (leading == null) AppDimensions.ScreenInset else AppDimensions.CardInset,
+                        end = AppDimensions.ScreenInset,
+                        top = AppDimensions.CardInset,
+                        bottom = AppDimensions.CardInset,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leading?.invoke()
+                SettingsElementText(title = title, subtitle = subtitle, modifier = Modifier.weight(1f))
+                accessory?.invoke()
+                when (action) {
+                    is SettingsElementAction.Chevron -> {
+                        SettingsChevron()
+                    }
+
+                    is SettingsElementAction.Switch -> {
+                        Switch(
+                            checked = action.checked,
+                            onCheckedChange = null,
+                            colors = SwitchDefaults.colors(uncheckedBorderColor = Color.Transparent),
+                        )
+                    }
+
+                    is SettingsElementAction.Radio -> {
+                        RadioButton(selected = action.selected, onClick = null)
+                    }
+
+                    is SettingsElementAction.Checkbox -> {
+                        Checkbox(checked = action.checked, onCheckedChange = null)
+                    }
+
+                    is SettingsElementAction.SwitchWithChevron -> {
+                        Switch(
+                            checked = action.checked,
+                            onCheckedChange = action.onCheckedChange,
+                            modifier = Modifier.semantics { contentDescription = title },
+                        )
+                        VerticalDivider(
+                            modifier = Modifier.height(AppDimensions.SettingsActionDividerHeight),
+                            color = colors.outlineVariant,
+                        )
+                        SettingsChevron()
+                    }
+
+                    is SettingsElementAction.Slider -> {
+                        Unit
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.settingsRowInteraction(action: SettingsElementAction): Modifier = when (action) {
+    is SettingsElementAction.Chevron -> {
+        clickable(role = Role.Button, onClick = action.onClick)
+    }
+
+    is SettingsElementAction.Switch -> {
+        toggleable(value = action.checked, role = Role.Switch, onValueChange = action.onCheckedChange)
+    }
+
+    is SettingsElementAction.Radio -> {
+        selectable(
+            selected = action.selected,
+            role = Role.RadioButton,
+            onClick = action.onClick,
+        )
+    }
+
+    is SettingsElementAction.Checkbox -> {
+        toggleable(
+            value = action.checked,
+            role = Role.Checkbox,
+            onValueChange = action.onCheckedChange,
+        )
+    }
+
+    is SettingsElementAction.SwitchWithChevron -> {
+        clickable(role = Role.Button, onClick = action.onClick)
+            .semantics { contentDescription = action.navigationLabel }
+    }
+
+    is SettingsElementAction.Slider -> {
+        this
+    }
+}
+
+@Composable
+private fun SettingsElementText(
+    title: String,
+    subtitle: String?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap)) {
+        AnimatedText(text = title, style = MaterialTheme.typography.bodyLarge)
+        if (!subtitle.isNullOrBlank()) {
+            val colors = MaterialTheme.colorScheme
+            AnimatedText(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsChevron() {
+    Icon(
+        painter = painterResource(R.drawable.symbol_chevron_right),
+        contentDescription = null,
+        modifier = Modifier.size(AppDimensions.MenuActionIconSize),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}

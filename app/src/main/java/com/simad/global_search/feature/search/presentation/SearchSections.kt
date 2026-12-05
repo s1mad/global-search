@@ -1,0 +1,221 @@
+package com.simad.global_search.feature.search.presentation
+
+import androidx.annotation.StringRes
+import com.simad.global_search.R
+import com.simad.global_search.core.math.calculator.CalculationProblem
+import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.AppGrid
+import com.simad.global_search.core.settings.ResultColumns
+import com.simad.global_search.core.settings.ResultExpansion
+import com.simad.global_search.data.index.IndexIssue
+import com.simad.global_search.feature.search.model.ResultAction
+import com.simad.global_search.feature.search.model.SearchProviderPhase
+import com.simad.global_search.feature.search.model.SearchResult
+import com.simad.global_search.feature.search.model.SearchResultOrigin
+
+internal data class SearchSections(
+    val sections: List<SearchSection>,
+    val showLoading: Boolean,
+    @get:StringRes val emptyMessage: Int?,
+    val hasStatus: Boolean,
+) {
+    companion object {
+        val Empty = SearchSections(
+            sections = emptyList(),
+            showLoading = true,
+            emptyMessage = null,
+            hasStatus = false,
+        )
+    }
+}
+
+internal data class SearchSection(
+    val source: SearchSource,
+    val items: List<SearchResultItem>,
+    val columns: Int,
+    val groupCalendarByDate: Boolean,
+    val drafts: List<SearchDraft>,
+    val calculationProblem: CalculationProblem?,
+    val issue: IndexIssue?,
+    val action: SearchSectionAction?,
+    val expanded: Boolean,
+    val hasMore: Boolean,
+    val collapseAtEnd: Boolean,
+    val origin: SearchResultOrigin? = null,
+    val expansionCount: Int = 0,
+    val pending: Boolean = false,
+)
+
+internal sealed interface SearchSectionAction {
+    data class Access(val action: SearchAccessAction) : SearchSectionAction
+
+    data object AddDraft : SearchSectionAction
+
+    data class More(
+        val enabled: Boolean,
+        val canCollapse: Boolean,
+    ) : SearchSectionAction
+
+    data class Collapse(val enabled: Boolean) : SearchSectionAction
+}
+
+internal fun SearchUiState.searchSections(
+    workspaceVisible: Boolean,
+    recognizedMath: Boolean,
+    previousNoticeSources: Set<SearchSource> = emptySet(),
+    previousCalculations: List<SearchResultItem> = emptyList(),
+    expandedResults: Map<SearchSource, Int> = emptyMap(),
+    retainEmptyMessage: Boolean = false,
+): SearchSections {
+    val filter = sourceFilter
+    val ready = displayReady || appsReadyForInitialDisplay
+    val sources = sources.mapNotNull { (source, snapshot) -> snapshot.visible?.let { source to it } }.toMap().let { results ->
+        if (calculation.awaitingAnswer && calculation.problem == null && results[SearchSource.CALCULATOR].isNullOrEmpty() &&
+            previousCalculations.isNotEmpty()
+        ) {
+            results + (SearchSource.CALCULATOR to previousCalculations.map { it.result })
+        } else {
+            results
+        }
+    }
+    val apps = SearchSource.APPS
+    val calendar = SearchSource.CALENDAR
+    val calendarOrigin = this.sources[calendar]?.origin
+    val retainedAgenda = calendarOrigin != null && calendar in sources && results.providers[calendar]?.phase == SearchProviderPhase.Pending
+    val agendaAnchorReady = retainedAgenda || filter == calendar || apps !in preferences.enabled || apps in sources || hasCurrentResults(apps)
+    val calendarQuery = calendarOrigin?.query ?: results.query
+    val calendarFilter = if (calendarQuery.isBlank() && input.parsed.query.isNotBlank() && calendarOrigin != null) calendarOrigin.sourceFilter else filter
+    val showAgenda = (preferences.calendarWidgetEnabled || calendarFilter == calendar) && ready && agendaAnchorReady && calendarQuery.isBlank() &&
+        calendar in preferences.enabled && (calendarFilter == null || calendarFilter == calendar) && device.permissions.calendar
+    val hideCalendarOnHome = filter == null && input.parsed.query.isBlank() && !preferences.calendarWidgetEnabled
+    val visible = if (hideCalendarOnHome || (calendarQuery.isBlank() && !showAgenda)) sources - calendar else sources
+    val limits = if (filter == null) {
+        buildMap {
+            put(SearchSource.APPS, AppGrid.resultLimit(rows = preferences.appRows))
+            put(SearchSource.WEB, AppGrid.COLUMNS)
+            ResultColumns.editableSources.forEach { source ->
+                put(source, ResultExpansion.LIST_PREVIEW)
+            }
+        }
+    } else {
+        emptyMap()
+    }
+    val timeline = CalendarTimeline(
+        results = visible[calendar].orEmpty(),
+        now = device.calendarTime,
+        showAgenda = showAgenda,
+        display = preferences.calendarDisplay,
+    )
+    val calendarPreview = timeline.preview(limit = if (showAgenda) preferences.upcomingCount else ResultExpansion.LIST_PREVIEW)
+    val hasMore = mutableSetOf<SearchSource>()
+    val expanded = mutableSetOf<SearchSource>()
+    val sections = visible.mapValues { (source, items) ->
+        val preview = if (source == calendar && calendarFilter == null) calendarPreview else limits[source]?.let(items::take)
+        val candidates = if (source == calendar) timeline.ordered else items
+        if (preview == null || preview.size >= candidates.size) return@mapValues preview ?: candidates
+
+        val extraResultCount = expandedResults.getOrDefault(source, 0)
+        val displayed = if (extraResultCount > 0) {
+            expanded += source
+            if (source == calendar) {
+                expandCalendar(candidates = candidates, preview = preview, extraResultCount = extraResultCount)
+            } else {
+                candidates.take(preview.size + extraResultCount)
+            }
+        } else {
+            preview
+        }
+        if (displayed.size < candidates.size) hasMore += source
+        displayed
+    }
+    val activeSources = this.sources.values
+    val pending = activeSources.any { it.phase == SearchProviderPhase.Pending }
+    val hasVisibleResults = sections.values.any { it.isNotEmpty() }
+    val web = this.sources[SearchSource.WEB]
+    val deferNewAccess = filter == null && input.parsed.query.isNotBlank() && web?.phase == SearchProviderPhase.Pending && web.visible == null &&
+        preferences.searchServices.any { it.enabled && it.valid }
+    val hasSourceNotice = this.sources.keys.any(::hasSourceNotice)
+    val emptyMessage = if (ready && input.text.isNotBlank() && (!pending || retainEmptyMessage) && !hasVisibleResults && !workspaceVisible && !hasSourceNotice) {
+        R.string.search_no_matches
+    } else {
+        null
+    }
+    val calendarIndicators = timeline.indicators(visible = sections[calendar].orEmpty())
+    val groupCalendarByDate = !showAgenda || calendarFilter == calendar || calendar in expanded
+    val order = if (preferences.prioritizeCalculations && results.query.isNotBlank()) {
+        val hasConversion = sections[SearchSource.CONVERTER].orEmpty().any { it.action is ResultAction.Copy }
+        preferences.order.sortedBy { source ->
+            when {
+                source == SearchSource.CALCULATOR && (!sections[source].isNullOrEmpty() || (workspaceVisible && recognizedMath && !hasConversion)) -> 0
+                source == SearchSource.CONVERTER && hasConversion -> 1
+                else -> 2
+            }
+        }
+    } else {
+        preferences.order
+    }
+    val displaySections = order.mapNotNull { source ->
+        val items = sections[source].orEmpty()
+        val workspace = source == SearchSource.CALCULATOR && workspaceVisible
+        val access = this.sources[source]?.accessAction
+        val accessOnly = access != null && this.sources[source]?.issue == null
+        if (deferNewAccess && accessOnly && items.isEmpty() && source !in previousNoticeSources) return@mapNotNull null
+        if (!hasSourceNotice(source) && items.isEmpty() && !workspace) return@mapNotNull null
+        val columns = preferences.resultColumns.forSource(source)
+        val indicators = if (source == calendar) calendarIndicators else emptyMap()
+        val isExpanded = source in expanded
+        val more = source in hasMore
+        val enabled = hasCurrentResults(source)
+        SearchSection(
+            source = source,
+            items = items.map { result -> presentResult(result, indicators[result.id]) },
+            columns = columns,
+            groupCalendarByDate = source == calendar && groupCalendarByDate,
+            drafts = if (workspace) calculation.drafts.drafts else emptyList(),
+            calculationProblem = calculation.problem.takeIf { workspace },
+            issue = this.sources[source]?.issue,
+            action = when {
+                access != null -> SearchSectionAction.Access(access)
+                workspace -> SearchSectionAction.AddDraft.takeIf { calculation.drafts.canAdd }
+                more -> SearchSectionAction.More(enabled = enabled, canCollapse = isExpanded)
+                isExpanded -> SearchSectionAction.Collapse(enabled)
+                else -> null
+            },
+            expanded = isExpanded,
+            hasMore = more,
+            collapseAtEnd = isExpanded && !more && items.size > MAX_ROWS_BEFORE_END_COLLAPSE * columns,
+            origin = this.sources[source]?.origin,
+            expansionCount = if (isExpanded) expandedResults.getOrDefault(source, 0) else 0,
+            pending = this.sources[source]?.phase == SearchProviderPhase.Pending,
+        )
+    }
+    return SearchSections(
+        sections = displaySections,
+        showLoading = (pending && !hasVisibleResults) || !resultsCurrent,
+        emptyMessage = emptyMessage,
+        hasStatus = message != null,
+    )
+}
+
+private fun SearchUiState.hasSourceNotice(source: SearchSource): Boolean {
+    val snapshot = sources[source] ?: return false
+    val showIssue = input.text.isNotBlank() || source == SearchSource.APPS ||
+        (source == SearchSource.CALENDAR && preferences.calendarWidgetEnabled)
+    return snapshot.accessAction != null || (showIssue && snapshot.issue != null)
+}
+
+private const val MAX_ROWS_BEFORE_END_COLLAPSE = 8
+
+private fun expandCalendar(
+    candidates: List<SearchResult>,
+    preview: List<SearchResult>,
+    extraResultCount: Int,
+): List<SearchResult> {
+    val ids = preview.mapTo(mutableSetOf()) { it.id }
+    candidates
+        .asSequence()
+        .filter { it.id !in ids }
+        .take(extraResultCount)
+        .forEach { ids.add(it.id) }
+    return candidates.filter { it.id in ids }
+}

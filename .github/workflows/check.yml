@@ -1,0 +1,169 @@
+name: Prepare merge
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, reopened, ready_for_review, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Open PR number (select its source branch above)
+        required: true
+        type: number
+  merge_group:
+
+concurrency:
+  group: prepare-merge-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  target:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    outputs:
+      merge: ${{ steps.target.outputs.merge }}
+      head: ${{ steps.target.outputs.head }}
+      branch: ${{ steps.target.outputs.branch }}
+      internal: ${{ steps.target.outputs.internal }}
+    steps:
+      - id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == merge_group ]]; then
+            echo "merge=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]]
+          api="repos/$GITHUB_REPOSITORY"
+          for attempt in {1..10}; do
+            pr=$(gh api "$api/pulls/$PR")
+            jq -e --arg sha "$EXPECTED_HEAD" '.state == "open" and .draft == false and .base.ref == "master" and .head.sha == $sha' <<< "$pr" >/dev/null
+            branch=$(jq -r '.head.ref' <<< "$pr")
+            internal=$(jq -r --arg repo "$GITHUB_REPOSITORY" '.head.repo.full_name == $repo' <<< "$pr")
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && ( "$internal" != true || "$GITHUB_REF" != "refs/heads/$branch" ) ]]; then
+              echo "Select the PR's source branch when running Prepare merge."
+              exit 1
+            fi
+            merge=$(jq -r '.merge_commit_sha // empty' <<< "$pr")
+            if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+              merge=$GITHUB_SHA
+            fi
+            if [[ -n "$merge" ]] && gh api "$api/git/commits/$merge" |
+                jq -e --arg head "$EXPECTED_HEAD" --arg base "$(jq -r .base.sha <<< "$pr")" \
+                  '[.parents[].sha] == [$base, $head]' >/dev/null; then
+              echo "merge=$merge" >> "$GITHUB_OUTPUT"
+              echo "head=$EXPECTED_HEAD" >> "$GITHUB_OUTPUT"
+              echo "branch=$branch" >> "$GITHUB_OUTPUT"
+              echo "internal=$internal" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "GitHub could not prepare a merge commit for this PR."
+          exit 1
+
+  img:
+    name: ${{ github.event.pull_request.draft && 'img (draft)' || 'img' }}
+    needs: target
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.merge }}
+          persist-credentials: false
+      - run: python3 tools/check-images.py HEAD
+
+  build:
+    needs: target
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.patch.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.merge }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew check :app:assembleRelease --console=plain
+      - id: style
+        run: |
+          if ! git diff --quiet HEAD -- '*.kt' '*.kts'; then
+            echo "dirty=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.style.outputs.dirty == 'true' && github.event_name != 'merge_group'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.head }}
+          persist-credentials: false
+      - if: steps.style.outputs.dirty == 'true' && github.event_name != 'merge_group'
+        run: ./gradlew spotlessApply --console=plain
+      - id: patch
+        if: steps.style.outputs.dirty == 'true'
+        run: |
+          git diff --binary HEAD -- '*.kt' '*.kts' > "$RUNNER_TEMP/format.patch"
+          if [[ ! -s "$RUNNER_TEMP/format.patch" ]]; then
+            echo "Formatting changed only in the merge result. Update the PR branch from master and prepare it again."
+            exit 1
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - if: steps.patch.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kotlin-format
+          path: ${{ runner.temp }}/format.patch
+          retention-days: 1
+
+  check:
+    name: ${{ github.event.pull_request.draft && 'check (draft)' || 'check' }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    needs: [target, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Require a successful build
+        env:
+          TARGET: ${{ needs.target.result }}
+          BUILD: ${{ needs.build.result }}
+        run: '[[ "$TARGET" == success && "$BUILD" == success ]]'
+      - if: needs.build.outputs.changed == 'true' && needs.target.outputs.internal != 'true'
+        run: |
+          echo "Apply the kotlin-format artifact with git apply format.patch and prepare the PR again."
+          exit 1
+      - if: needs.build.outputs.changed == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.head }}
+      - if: needs.build.outputs.changed == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: kotlin-format
+          path: ${{ runner.temp }}/format
+      - name: Apply Kotlin formatting and check the new revision
+        if: needs.build.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ needs.target.outputs.branch }}
+          HEAD_SHA: ${{ needs.target.outputs.head }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          [[ -n "$BRANCH" && "$BRANCH" != master ]]
+          git apply --index --include='*.kt' --include='*.kts' "$RUNNER_TEMP/format/format.patch"
+          git diff --cached --quiet --diff-filter=ACDRTUXB
+          git -c core.hooksPath=/dev/null -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Apply Kotlin code style'
+          git -c core.hooksPath=/dev/null push --force-with-lease="refs/heads/$BRANCH:$HEAD_SHA" origin "HEAD:refs/heads/$BRANCH"
+          gh workflow run check.yml --ref "$BRANCH" -f pr="$PR"

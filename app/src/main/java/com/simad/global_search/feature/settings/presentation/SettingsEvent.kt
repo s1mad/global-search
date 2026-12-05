@@ -1,0 +1,148 @@
+package com.simad.global_search.feature.settings.presentation
+
+import com.simad.global_search.core.math.currency.CurrencyPair
+import com.simad.global_search.core.math.currency.QuickCurrency
+import com.simad.global_search.core.math.currency.RateSource
+import com.simad.global_search.core.search.FuzzyMode
+import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.Appearance
+import com.simad.global_search.core.settings.CalendarColorSource
+import com.simad.global_search.core.settings.ContactMessenger
+import com.simad.global_search.core.settings.SearchLanguage
+import com.simad.global_search.core.settings.SearchPreferences
+import com.simad.global_search.core.settings.SearchService
+import com.simad.global_search.core.settings.ThemePalette
+
+sealed interface SettingsEvent {
+    data object Opened : SettingsEvent
+
+    data class PreviewIconSize(val value: Float) : SettingsEvent
+
+    data class PreviewIconCornerRadius(val value: Float) : SettingsEvent
+
+    data object CommitIconSize : SettingsEvent
+
+    data object CommitIconCornerRadius : SettingsEvent
+
+    data object DismissSettingsImport : SettingsEvent
+
+    data class ImportSettings(val settings: SearchPreferences) : SettingsEvent
+
+    data object SettingsImportResultShown : SettingsEvent
+
+    data object RefreshFiles : SettingsEvent
+
+    sealed interface PreferenceChange : SettingsEvent
+
+    data class LeftHanded(val enabled: Boolean) : PreferenceChange
+
+    data class CurrencySource(val source: RateSource) : PreferenceChange
+
+    data class QuickCurrencyPair(val pair: CurrencyPair) : PreferenceChange
+
+    data class DateCalculations(val enabled: Boolean) : PreferenceChange
+
+    data class QuickCurrencyEnabled(val enabled: Boolean) : PreferenceChange
+
+    data class SuggestedCurrency(
+        val currency: QuickCurrency,
+        val enabled: Boolean,
+    ) : PreferenceChange
+
+    data class Fuzzy(val mode: FuzzyMode) : PreferenceChange
+
+    data class CalendarFlag(
+        val flag: CalendarDisplayFlag,
+        val enabled: Boolean,
+    ) : PreferenceChange
+
+    data class CalendarColors(val source: CalendarColorSource) : PreferenceChange
+
+    data class CalendarPastHours(val hours: Int) : PreferenceChange
+
+    data class CalendarCountdownHours(val hours: Int) : PreferenceChange
+
+    data class CalendarSoonMinutes(val minutes: Int) : PreferenceChange
+
+    data class CalendarWidget(val enabled: Boolean) : PreferenceChange
+
+    data class History(val enabled: Boolean) : PreferenceChange
+
+    data class PrioritizeCalculations(val enabled: Boolean) : PreferenceChange
+
+    data class SourceOrder(val sources: List<SearchSource>) : PreferenceChange
+
+    data class MoveSource(
+        val source: SearchSource,
+        val delta: Int,
+    ) : PreferenceChange
+
+    data class SourceEnabled(
+        val source: SearchSource,
+        val enabled: Boolean,
+    ) : PreferenceChange
+
+    data class ExpandedResultLimit(val limit: Int) : PreferenceChange
+
+    data class AppRows(val count: Int) : PreferenceChange
+
+    data class Columns(
+        val source: SearchSource,
+        val count: Int,
+    ) : PreferenceChange
+
+    data class ShowSettingsOnHome(val enabled: Boolean) : PreferenceChange
+
+    data class Language(
+        val language: SearchLanguage,
+        val enabled: Boolean,
+    ) : PreferenceChange
+
+    data class IconSize(val size: Int) : PreferenceChange
+
+    data class IconCornerRadius(val radius: Float) : PreferenceChange
+
+    data object ResetIcons : PreferenceChange
+
+    data class Palette(val palette: ThemePalette) : PreferenceChange
+
+    data class Theme(val appearance: Appearance) : PreferenceChange
+
+    data class ServiceEnabled(
+        val id: String,
+        val enabled: Boolean,
+    ) : PreferenceChange
+
+    data class SaveService(val service: SearchService) : PreferenceChange
+
+    data class RemoveService(val id: String) : PreferenceChange
+
+    data class Aliases(
+        val packageName: String,
+        val names: List<String>,
+    ) : PreferenceChange
+
+    data class UpcomingCount(val count: Int) : PreferenceChange
+
+    data class CalendarHorizon(val days: Int) : PreferenceChange
+
+    data class AllCalendars(val enabled: Boolean) : PreferenceChange
+
+    data class CalendarEnabled(
+        val id: Long,
+        val enabled: Boolean,
+    ) : PreferenceChange
+
+    data class ContactMessengerEnabled(
+        val messenger: ContactMessenger,
+        val enabled: Boolean,
+    ) : PreferenceChange
+
+    data class ContactActions(val enabled: Boolean) : PreferenceChange
+
+    data class FileContents(val enabled: Boolean) : PreferenceChange
+
+    data class FolderRemoved(val uri: String) : SettingsEvent
+}
+
+enum class CalendarDisplayFlag { AllToday, Countdown, Ongoing, Progress, Name }

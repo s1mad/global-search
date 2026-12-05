@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_access_source_action">%1$s · %2$s</string>
+    <string name="search_access_configure">Set up access</string>
+    <string name="search_access_enable">Enable</string>
+    <string name="search_access_allow">Allow access</string>
+    <string name="search_access_title">%1$s access</string>
+    <string name="search_access_calendar_help">Allow Global Search to read your calendars so you can find events and see what is coming up.</string>
+    <string name="search_access_contacts_help">Allow Global Search to read your contacts so you can find people by name or number.</string>
+    <string name="search_access_permission_settings">Android can no longer ask for access here. In the system settings for Global Search, open Permissions → %1$s and allow access.</string>
+    <string name="search_access_files_help">Choose which files Global Search can read. Select specific folders or, if your device supports it, allow access to all shared storage.</string>
+    <string name="search_access_folder_help">Choose a folder to let Global Search find files inside it.</string>
+    <string name="search_access_storage_help">Allow Global Search to find files across shared storage. On the Android screen, turn on access to manage all files.</string>
+    <string name="search_access_open_settings">Open settings</string>
+    <string name="search_access_choose_folder">Choose folder</string>
+    <string name="search_access_hide">Hide from search</string>
+    <string name="search_access_hide_hint">You can turn this source back on in Global Search settings under Sources &amp; order.</string>
+    <string name="search_access_system_unavailable">This device could not open the system screen for this access.</string>
+    <string name="search_access_folder_unavailable">Global Search could not keep access to that folder. You can choose a different folder.</string>
+    <string name="search_source_failed">Search is temporarily unavailable for this source.</string>
+    <string name="search_access_body_with_hint">%1$s\n\n%2$s</string>
+    <string name="search_access_body_with_two_hints">%1$s\n\n%2$s\n\n%3$s</string>
+</resources>

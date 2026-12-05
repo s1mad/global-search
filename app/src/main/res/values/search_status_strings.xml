@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_index_limited">Search is incomplete because the index is limited.</string>
+    <string name="settings_search_context_and_title">%1$s · %2$s</string>
+    <string name="calendar_result_time_and_name">%1$s · %2$s</string>
+</resources>

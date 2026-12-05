@@ -1,0 +1,96 @@
+package com.simad.global_search
+
+import com.simad.global_search.core.math.currency.QuickCurrency
+import com.simad.global_search.core.settings.CalendarDisplay
+import com.simad.global_search.core.settings.ContactMessenger
+import com.simad.global_search.core.settings.FileAccessMode
+import com.simad.global_search.core.settings.ResultColumns
+import com.simad.global_search.data.preferences.PreferencesCodec
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SettingsExportCompatibilityTest {
+    @Test
+    fun readsVersionOneExportsWithoutTheNewOptions() {
+        val defaults = PreferencesCodec.decodeSettings(null)
+        val original = defaults.copy(historyEnabled = false, aliases = mapOf("example" to listOf("Example")))
+        val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(original)).jsonObject
+        val old = JsonObject(full - setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies"))
+        assertEquals(original, PreferencesCodec.decodeImportedSettings(old.toString()))
+        assertNull(PreferencesCodec.decodeImportedSettings(JsonObject(old - "historyEnabled").toString()))
+    }
+
+    @Test
+    fun roundTripsTheNewOptions() {
+        val configured = PreferencesCodec.decodeSettings(null).copy(
+            fileAccessMode = FileAccessMode.SHARED_STORAGE,
+            dateCalculations = false,
+            contactActions = false,
+            prioritizeCalculations = false,
+            suggestedCurrencies = setOf(QuickCurrency.CNY, QuickCurrency.USD),
+            expandedResultLimit = 30,
+            resultColumns = ResultColumns(contacts = 1, files = 1, settings = 2, actions = 2),
+            contactMessengers = setOf(ContactMessenger.TELEGRAM, ContactMessenger.MAX),
+            calendarDisplay = CalendarDisplay(allToday = true, pastHours = 72, showProgress = false, showCalendarName = true, countdownHours = 12),
+        )
+        assertEquals(configured, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(configured)))
+        val empty = configured.copy(suggestedCurrencies = emptySet())
+        assertEquals(empty, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(empty)))
+    }
+
+    @Test
+    fun defaultsCalendarCountdownToOneHourAndKeepsSavedWindows() {
+        val defaults = PreferencesCodec.decodeSettings(null)
+        assertEquals(1, defaults.calendarDisplay.countdownHours)
+
+        val configured = defaults.copy(calendarDisplay = defaults.calendarDisplay.copy(countdownHours = 24))
+        val backup = PreferencesCodec.encodeSettings(configured)
+        assertEquals(24, PreferencesCodec.decodeSettings(backup).calendarDisplay.countdownHours)
+        assertEquals(configured, PreferencesCodec.decodeImportedSettings(backup))
+
+        val stored = Json.parseToJsonElement(backup).jsonObject
+        val calendar = stored.getValue("calendarDisplay").jsonObject
+        val olderBackup = JsonObject(stored + ("calendarDisplay" to JsonObject(calendar - "countdownHours")))
+        assertEquals(1, PreferencesCodec.decodeSettings(olderBackup.toString()).calendarDisplay.countdownHours)
+        assertEquals(defaults, PreferencesCodec.decodeImportedSettings(olderBackup.toString()))
+    }
+
+    @Test
+    fun preservesNonPresetCalendarPeriodsAcrossImportAndExport() {
+        val defaults = PreferencesCodec.decodeSettings(null)
+        val saved = defaults.copy(
+            calendarDays = 14,
+            calendarDisplay = defaults.calendarDisplay.copy(countdownHours = 2, soonMinutes = 20),
+        )
+        val backup = PreferencesCodec.encodeSettings(saved)
+        val imported = checkNotNull(PreferencesCodec.decodeImportedSettings(backup))
+        assertEquals(saved, imported)
+        assertEquals(saved, PreferencesCodec.decodeSettings(PreferencesCodec.encodeSettings(imported)))
+    }
+
+    @Test
+    fun restoresLegacyPercentageWithTheSavedIconSize() {
+        val document = Json.parseToJsonElement(PreferencesCodec.encodeSettings(PreferencesCodec.decodeSettings(null))).jsonObject
+        val legacy = JsonObject(
+            (document - setOf("schemaVersion", "iconCornerRadius")) +
+                mapOf("iconSize" to JsonPrimitive(50), "iconRoundness" to JsonPrimitive(30)),
+        )
+        assertEquals(15f, PreferencesCodec.decodeSettings(legacy.toString()).iconCornerRadius, 0f)
+    }
+
+    @Test
+    fun restoresFormerThreeColumnChoicesAsTwo() {
+        val previous = PreferencesCodec.decodeSettings(null).copy(
+            resultColumns = ResultColumns(contacts = 3, files = 1, settings = 3, actions = 3),
+        )
+        val backup = PreferencesCodec.encodeSettings(previous)
+        val expected = previous.copy(resultColumns = ResultColumns(contacts = 2, files = 1, settings = 2, actions = 2))
+        assertEquals(expected, PreferencesCodec.decodeSettings(backup))
+        assertEquals(expected, PreferencesCodec.decodeImportedSettings(backup))
+    }
+}

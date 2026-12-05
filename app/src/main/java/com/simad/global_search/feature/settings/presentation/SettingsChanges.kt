@@ -1,0 +1,276 @@
+package com.simad.global_search.feature.settings.presentation
+
+import com.simad.global_search.core.settings.AppGrid
+import com.simad.global_search.core.settings.CalendarDisplay
+import com.simad.global_search.core.settings.IconCorners
+import com.simad.global_search.core.settings.ResultExpansion
+import com.simad.global_search.core.settings.SearchPreferences
+import com.simad.global_search.core.settings.SearchServiceDestination
+import com.simad.global_search.core.settings.normalizedAliases
+
+object SettingsChanges {
+    fun apply(
+        value: SearchPreferences,
+        change: SettingsEvent.PreferenceChange,
+        availableCalendars: Set<Long> = emptySet(),
+    ): SearchPreferences = when (change) {
+        is SettingsEvent.LeftHanded -> {
+            value.copy(leftHanded = change.enabled)
+        }
+
+        is SettingsEvent.DateCalculations -> {
+            value.copy(dateCalculations = change.enabled)
+        }
+
+        is SettingsEvent.QuickCurrencyEnabled -> {
+            value.copy(quickCurrencyEnabled = change.enabled)
+        }
+
+        is SettingsEvent.QuickCurrencyPair -> {
+            value.copy(quickCurrencyPair = change.pair)
+        }
+
+        is SettingsEvent.SuggestedCurrency -> {
+            val current = value.suggestedCurrencies
+            value.copy(suggestedCurrencies = if (change.enabled) current + change.currency else current - change.currency)
+        }
+
+        is SettingsEvent.CurrencySource -> {
+            value.copy(rateSource = change.source)
+        }
+
+        is SettingsEvent.Fuzzy -> {
+            value.copy(fuzzy = change.mode)
+        }
+
+        is SettingsEvent.CalendarFlag -> {
+            val display = value.calendarDisplay
+            val enabled = change.enabled
+            value.copy(
+                calendarDisplay = when (change.flag) {
+                    CalendarDisplayFlag.AllToday -> display.copy(allToday = enabled)
+                    CalendarDisplayFlag.Countdown -> display.copy(countdown = enabled)
+                    CalendarDisplayFlag.Ongoing -> display.copy(highlightOngoing = enabled)
+                    CalendarDisplayFlag.Progress -> display.copy(showProgress = enabled)
+                    CalendarDisplayFlag.Name -> display.copy(showCalendarName = enabled)
+                },
+            )
+        }
+
+        is SettingsEvent.CalendarColors -> {
+            value.copy(calendarDisplay = value.calendarDisplay.copy(colorSource = change.source))
+        }
+
+        is SettingsEvent.CalendarPastHours -> {
+            value.copy(calendarDisplay = value.calendarDisplay.copy(pastHours = change.hours.coerceIn(CalendarDisplay.pastHourRange)))
+        }
+
+        is SettingsEvent.CalendarCountdownHours -> {
+            value.copy(calendarDisplay = value.calendarDisplay.copy(countdownHours = change.hours.coerceIn(CalendarDisplay.countdownHourRange)))
+        }
+
+        is SettingsEvent.CalendarSoonMinutes -> {
+            value.copy(
+                calendarDisplay = value.calendarDisplay.copy(
+                    soonMinutes = change.minutes.coerceIn(CalendarDisplay.soonRange),
+                ),
+            )
+        }
+
+        is SettingsEvent.CalendarWidget -> {
+            value.copy(calendarWidgetEnabled = change.enabled)
+        }
+
+        is SettingsEvent.History -> {
+            value.copy(historyEnabled = change.enabled)
+        }
+
+        is SettingsEvent.PrioritizeCalculations -> {
+            value.copy(prioritizeCalculations = change.enabled)
+        }
+
+        is SettingsEvent.SourceOrder -> {
+            if (change.sources.size == value.order.size &&
+                change.sources.toSet() == value.order.toSet()
+            ) {
+                value.copy(order = change.sources.toList())
+            } else {
+                value
+            }
+        }
+
+        is SettingsEvent.MoveSource -> {
+            val order = value.order.toMutableList()
+            val from = order.indexOf(change.source)
+            if (from < 0) {
+                value
+            } else {
+                val to = (from + change.delta).coerceIn(
+                    0,
+                    order.lastIndex,
+                )
+                order.removeAt(from)
+                order.add(
+                    to,
+                    change.source,
+                )
+                value.copy(order = order)
+            }
+        }
+
+        is SettingsEvent.SourceEnabled -> {
+            value.copy(
+                enabled = value.enabled.select(
+                    change.source,
+                    change.enabled,
+                ),
+            )
+        }
+
+        is SettingsEvent.ExpandedResultLimit -> {
+            value.copy(expandedResultLimit = ResultExpansion.normalize(change.limit))
+        }
+
+        is SettingsEvent.AppRows -> {
+            value.copy(appRows = AppGrid.rows(value = change.count))
+        }
+
+        is SettingsEvent.Columns -> {
+            value.copy(resultColumns = value.resultColumns.withColumns(source = change.source, count = change.count))
+        }
+
+        is SettingsEvent.ShowSettingsOnHome -> {
+            value.copy(hideSettingsButton = !change.enabled)
+        }
+
+        is SettingsEvent.Language -> {
+            value.copy(
+                languages = value.languages.select(
+                    change.language,
+                    change.enabled,
+                ),
+            )
+        }
+
+        is SettingsEvent.IconSize -> {
+            value.copy(
+                iconSize = IconCorners.clampSize(change.size),
+            )
+        }
+
+        is SettingsEvent.IconCornerRadius -> {
+            if (change.radius.isFinite()) {
+                value.copy(
+                    iconCornerRadius = IconCorners.clampRadius(change.radius),
+                )
+            } else {
+                value
+            }
+        }
+
+        SettingsEvent.ResetIcons -> {
+            value.copy(
+                iconSize = IconCorners.DEFAULT_SIZE,
+                iconCornerRadius = IconCorners.DEFAULT_RADIUS,
+            )
+        }
+
+        is SettingsEvent.Palette -> {
+            value.copy(palette = change.palette)
+        }
+
+        is SettingsEvent.Theme -> {
+            value.copy(appearance = change.appearance)
+        }
+
+        is SettingsEvent.ServiceEnabled -> {
+            value.copy(
+                searchServices = value.searchServices.map {
+                    if (it.id == change.id) it.copy(enabled = change.enabled) else it
+                },
+            )
+        }
+
+        is SettingsEvent.SaveService -> {
+            val target = change.service.destination
+            val service = change.service.copy(
+                title = change.service.title
+                    .trim()
+                    .take(80),
+                destination = if (target is SearchServiceDestination.Url) {
+                    target.copy(template = target.template.trim().take(2048))
+                } else {
+                    target
+                },
+            )
+            if (!service.valid) {
+                value
+            } else if (value.searchServices.any { it.id == service.id }) {
+                value.copy(searchServices = value.searchServices.map { if (it.id == service.id) service else it })
+            } else {
+                value.copy(searchServices = value.searchServices + service)
+            }
+        }
+
+        is SettingsEvent.RemoveService -> {
+            value.copy(searchServices = value.searchServices.filterNot { it.id == change.id })
+        }
+
+        is SettingsEvent.Aliases -> {
+            val names = change.names.normalizedAliases()
+            value.copy(
+                aliases = if (names.isEmpty()) {
+                    value.aliases - change.packageName
+                } else {
+                    value.aliases + (change.packageName to names)
+                },
+            )
+        }
+
+        is SettingsEvent.UpcomingCount -> {
+            value.copy(
+                upcomingCount = change.count.coerceIn(CalendarDisplay.upcomingCountRange),
+            )
+        }
+
+        is SettingsEvent.CalendarHorizon -> {
+            if (change.days in CalendarDisplay.horizonOptions) value.copy(calendarDays = change.days) else value
+        }
+
+        is SettingsEvent.AllCalendars -> {
+            value.copy(calendarIds = if (change.enabled) null else availableCalendars)
+        }
+
+        is SettingsEvent.CalendarEnabled -> {
+            value.copy(
+                calendarIds = (value.calendarIds ?: availableCalendars).select(
+                    change.id,
+                    change.enabled,
+                ),
+            )
+        }
+
+        is SettingsEvent.ContactMessengerEnabled -> {
+            val messengers = value.contactMessengers
+            value.copy(contactMessengers = if (change.enabled) messengers + change.messenger else messengers - change.messenger)
+        }
+
+        is SettingsEvent.ContactActions -> {
+            value.copy(contactActions = change.enabled)
+        }
+
+        is SettingsEvent.FileContents -> {
+            value.copy(fileContents = change.enabled)
+        }
+    }
+
+    private fun <T> Set<T>.select(
+        item: T,
+        selected: Boolean,
+    ): Set<T> = if (selected) {
+        this + item
+    } else {
+        this -
+            item
+    }
+}

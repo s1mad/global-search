@@ -11,6 +11,10 @@ import com.simad.global_search.core.startup.InitialDraw
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,6 +25,8 @@ import java.io.File
 import java.io.IOException
 
 private const val MAX_ICON_BYTES = 256 * 1024
+private const val STARTUP_ICON_WORKERS = 3
+private const val STARTUP_ICON_SAVE_DELAY_MS = 250L
 
 internal class StartupAppIcons(
     private val context: Context,
@@ -30,28 +36,37 @@ internal class StartupAppIcons(
 ) {
     private val file = AtomicFile(File(context.cacheDir, "startup-icons-v1"))
     private val mutex = Mutex()
+    private val iconDispatcher = ioDispatcher.limitedParallelism(STARTUP_ICON_WORKERS)
     private var initialized = false
     private var saved = emptyList<ComponentName>()
     private var savedGeneration = 0
     private var write: Job? = null
 
     suspend fun prepare(components: List<ComponentName>) = mutex.withLock {
+        if (components.isEmpty()) {
+            write?.cancel()
+            return@withLock
+        }
         val generation = AppIcons.generation.value
         if (!initialized) {
-            saved = restore(generation)
+            saved = restore(components.toSet(), generation)
             savedGeneration = generation
             initialized = true
         }
-        components.forEach { component -> AppIcons.load(context, component) }
+        val missing = components.filter { AppIcons.cached(it) == null }
+        if (missing.isNotEmpty()) {
+            coroutineScope {
+                missing.map { component -> async(iconDispatcher) { AppIcons.load(context, component) } }.awaitAll()
+            }
+        }
         write?.cancel()
-        if (components.isEmpty() ||
-            (components == saved && generation == savedGeneration)
-        ) {
+        if (components == saved && generation == savedGeneration) {
             return@withLock
         }
 
         write = scope.launch(ioDispatcher) {
             firstDraw.await()
+            delay(STARTUP_ICON_SAVE_DELAY_MS)
             mutex.withLock {
                 if (generation == AppIcons.generation.value && save(components, generation)) {
                     saved = components
@@ -61,7 +76,10 @@ internal class StartupAppIcons(
         }
     }
 
-    private fun restore(generation: Int): List<ComponentName> = try {
+    private fun restore(
+        components: Set<ComponentName>,
+        generation: Int,
+    ): List<ComponentName> = try {
         DataInputStream(file.openRead().buffered()).use { input ->
             if (input.readUTF() != configurationKey()) return@use emptyList()
             val count = input.readInt()
@@ -72,9 +90,13 @@ internal class StartupAppIcons(
                     val version = input.readLong()
                     val size = input.readInt()
                     if (size !in 1..MAX_ICON_BYTES) throw IOException()
+                    if (component == null || component !in components) {
+                        if (input.skipBytes(size) != size) throw IOException()
+                        return@repeat
+                    }
                     val pixels = ByteArray(size)
                     input.readFully(pixels)
-                    if (component != null && packageVersion(component) == version) {
+                    if (packageVersion(component) == version) {
                         val bitmap = BitmapFactory.decodeByteArray(pixels, 0, size)
                         if (bitmap != null) {
                             AppIcons.restore(component, bitmap, generation)

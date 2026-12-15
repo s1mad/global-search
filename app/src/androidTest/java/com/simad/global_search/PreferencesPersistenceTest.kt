@@ -391,11 +391,6 @@ class PreferencesPersistenceTest {
                 scope,
                 Dispatchers.IO,
             )
-            awaitWrite { storage.contains("activity") }
-            val settings = storage.getString(
-                "data",
-                null,
-            )
             val modifiedKeys = java.util.concurrent.CopyOnWriteArrayList<String>()
             val listener =
                 android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -422,13 +417,7 @@ class PreferencesPersistenceTest {
                         ?.optInt("count") == 20
                 }
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-                assertEquals(
-                    settings,
-                    storage.getString(
-                        "data",
-                        null,
-                    ),
-                )
+                assertFalse(storage.contains("data"))
                 assertFalse("data" in modifiedKeys)
                 assertEquals(
                     "query 19",

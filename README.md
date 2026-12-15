@@ -40,6 +40,8 @@ Searches of your device stay on it. You control access to contacts and calendars
 
 [Report a bug](https://github.com/s1mad/global-search/issues/new?template=bug.yml) or [request a feature](https://github.com/s1mad/global-search/issues/new?template=feature.yml). For questions and early ideas, join [Discussions](https://github.com/s1mad/global-search/discussions).
 
+[Contributing and pull requests](docs/development/git-workflow.md)
+
 ## License
 
 You can run Global Search on personal and company devices. The [Aladdin Free Public License v8](LICENSE) restricts paid distribution by commercial organizations. If you share the app or a modified build, you must also make the corresponding source code available under the same license. Third-party components retain their own licenses.

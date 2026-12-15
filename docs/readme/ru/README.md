@@ -40,6 +40,8 @@
 
 [Сообщите об ошибке](https://github.com/s1mad/global-search/issues/new?template=bug.yml) или [предложите конкретную функцию](https://github.com/s1mad/global-search/issues/new?template=feature.yml). Задать вопрос или обсудить идею можно в [Discussions](https://github.com/s1mad/global-search/discussions).
 
+[Работа с Git и pull request](../../development/git-workflow.md)
+
 ## Лицензия
 
 Global Search можно использовать на личных и корпоративных устройствах. [Aladdin Free Public License v8](../../../LICENSE) ограничивает платное распространение приложения коммерческими организациями. Если вы распространяете приложение или его изменённую версию, вы обязаны также предоставить соответствующий исходный код на условиях той же лицензии. Для сторонних компонентов действуют их собственные лицензии.

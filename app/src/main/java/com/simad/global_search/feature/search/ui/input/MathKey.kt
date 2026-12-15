@@ -23,9 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.animationsEnabled
 
 @Composable
 internal fun MathKey(
@@ -84,7 +86,15 @@ internal fun animateMathKeyAppearance(
     selected: Boolean,
     colors: ColorScheme,
 ): MathKeyAppearance {
-    val restingShape = animatedGroupedRowShape(shape = shape)
+    val animated = animationsEnabled(AnimationType.PANELS)
+    val restingShape = animatedGroupedRowShape(shape = shape, type = AnimationType.PANELS)
+    if (!animated) {
+        return MathKeyAppearance(
+            shape = if (selected) RoundedCornerShape(percent = 50) else restingShape,
+            background = if (selected) colors.primaryContainer else colors.surfaceContainer,
+            foreground = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        )
+    }
     val selection = updateTransition(targetState = selected, label = "mathKeySelection")
     val fraction by selection.animateFloat(
         transitionSpec = { AppMotion.spatial() },

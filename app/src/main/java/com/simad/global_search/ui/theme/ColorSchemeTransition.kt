@@ -11,9 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import com.simad.global_search.core.settings.AnimationType
 
 @Composable
 internal fun animateColorScheme(target: ColorScheme): ColorScheme {
+    if (!animationsEnabled(AnimationType.APPEARANCE)) return target
     var start by remember { mutableStateOf(target) }
     var destination by remember { mutableStateOf(target) }
     val progress = remember { Animatable(1f) }

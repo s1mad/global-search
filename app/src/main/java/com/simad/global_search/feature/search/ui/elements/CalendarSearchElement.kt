@@ -1,6 +1,5 @@
 package com.simad.global_search.feature.search.ui.elements
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.presentation.EventAccent
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
 import com.simad.global_search.feature.search.ui.layout.SearchElementHeight
@@ -46,6 +47,8 @@ import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.animationsEnabled
+import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchResultColor
 import com.simad.global_search.ui.theme.toneAgainst
 import java.time.LocalDate
@@ -82,12 +85,14 @@ internal fun CalendarSearchElement(
         calendarColor != null -> 0.04f
         else -> 0f
     }
-    val background by animateColorAsState(
+    val background by motionColorAsState(
+        AnimationType.SEARCH_RESULTS,
         targetValue = accent.copy(alpha = accentOpacity).compositeOver(surface),
         animationSpec = AppMotion.spatial(),
         label = "calendarEventBackground",
     )
-    val dateText by animateColorAsState(
+    val dateText by motionColorAsState(
+        AnimationType.SEARCH_RESULTS,
         targetValue = if (calendarColor != null) {
             toneAgainst(tint = calendarColor, background = colors.primaryContainer, fallback = colors.onPrimaryContainer)
         } else {
@@ -230,12 +235,17 @@ private fun CalendarProgress(
     color: Color,
     trackColor: Color,
 ) {
+    val description = stringResource(R.string.calendar_ongoing)
+    val indicator = Modifier.size(CalendarProgressSize).semantics { contentDescription = description }
+    if (!animationsEnabled(AnimationType.SEARCH_RESULTS)) {
+        CircularProgressIndicator(progress = { progress }, modifier = indicator, color = color, trackColor = trackColor, strokeWidth = 2.dp)
+        return
+    }
     val value by animateFloatAsState(targetValue = progress, animationSpec = AppMotion.spatial(), label = "calendarElapsed")
     val width = with(LocalDensity.current) { 2.dp.toPx() }
-    val description = stringResource(R.string.calendar_ongoing)
     CircularWavyProgressIndicator(
         progress = { value },
-        modifier = Modifier.size(CalendarProgressSize).semantics { contentDescription = description },
+        modifier = indicator,
         color = color,
         trackColor = trackColor,
         stroke = Stroke(width = width, cap = StrokeCap.Round),

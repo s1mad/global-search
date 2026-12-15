@@ -6,6 +6,7 @@ import com.simad.global_search.core.math.currency.QuickCurrency
 import com.simad.global_search.core.math.currency.RateSource
 import com.simad.global_search.core.search.FuzzyMode
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.CalendarColorSource
 import com.simad.global_search.core.settings.CalendarDisplay
@@ -136,6 +137,27 @@ internal object SettingsCatalog {
                 add(SettingsItem(SettingId.ICON_SIZE.id, settingsText(R.string.icon_size)))
                 add(SettingsItem(SettingId.ICON_CORNERS.id, settingsText(R.string.icon_corners)))
                 add(SettingsItem(SettingsSlot.ResetIcons.name, settingsText(R.string.reset_icons)))
+                val manualContext = settingsText(R.string.settings_animations)
+                val automaticContext = settingsText(R.string.settings_animation_automation)
+                add(SettingsItem(SettingId.ANIMATIONS.id, manualContext))
+                add(SettingsItem(SettingId.ANIMATIONS_LOW_BATTERY.id, settingsText(R.string.settings_animation_low_battery), context = automaticContext))
+                add(SettingsItem(SettingId.ANIMATIONS_POWER_SAVER.id, settingsText(R.string.settings_animation_power_saver), context = automaticContext))
+                add(SettingsItem(SettingId.ANIMATIONS_BATTERY_THRESHOLD.id, settingsText(R.string.settings_animation_threshold), context = automaticContext))
+                add(SettingsItem(SettingId.ANIMATIONS_ON_CHARGE.id, settingsText(R.string.settings_animation_while_plugged_in), context = automaticContext))
+                AnimationType.entries.forEach { type ->
+                    val label = settingsText(
+                        when (type) {
+                            AnimationType.SEARCH_RESULTS -> R.string.settings_animation_search_results
+                            AnimationType.TEXT -> R.string.settings_animation_text
+                            AnimationType.PANELS -> R.string.settings_animation_panels
+                            AnimationType.PAGE_TRANSITIONS -> R.string.settings_animation_page_transitions
+                            AnimationType.BACK_PREVIEW -> R.string.settings_animation_back_preview
+                            AnimationType.APPEARANCE -> R.string.settings_animation_appearance
+                        },
+                    )
+                    add(SettingsItem(SettingsSlot.ManualAnimation.option(type), label, context = manualContext))
+                    add(SettingsItem(SettingsSlot.AutomaticAnimation.option(type), label, context = automaticContext))
+                }
             },
             SettingsSection.SEARCH to buildList {
                 add(SettingsItem(SettingId.APP_ROWS.id, settingsText(R.string.settings_app_rows)))

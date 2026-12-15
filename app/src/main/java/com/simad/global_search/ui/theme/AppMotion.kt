@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import com.simad.global_search.core.settings.AnimationType
 
 internal object AppMotion {
     const val SPATIAL_DURATION = 240
@@ -84,7 +85,9 @@ internal fun TrackLayoutReflow(running: Boolean) {
 
 @Composable
 internal fun rememberLayoutVisibility(visible: Boolean): MutableTransitionState<Boolean> {
-    val transition = remember { MutableTransitionState(visible) }
+    val animated = animationsEnabled(AnimationType.PANELS)
+    val stableVisibility = if (animated) null else visible
+    val transition = remember(animated, stableVisibility) { MutableTransitionState(visible) }
     transition.targetState = visible
     TrackLayoutReflow(running = !transition.isIdle)
     return transition
@@ -115,7 +118,9 @@ private class ResizeObservation(private val reflow: LayoutReflow?) {
 internal fun Modifier.animateLayoutSize(
     alignment: Alignment,
     animationSpec: FiniteAnimationSpec<IntSize> = AppMotion.spatial(),
+    type: AnimationType = AnimationType.PANELS,
 ): Modifier {
+    if (!animationsEnabled(type)) return this
     val reflow = LocalLayoutReflow.current
     val observation = remember(reflow) { ResizeObservation(reflow = reflow) }
     DisposableEffect(observation) {

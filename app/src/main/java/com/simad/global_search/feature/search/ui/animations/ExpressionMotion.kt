@@ -7,12 +7,15 @@ import androidx.compose.animation.core.updateTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.Dp
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.TrackLayoutReflow
+import com.simad.global_search.ui.theme.animationsEnabled
 
 @Composable
 internal fun rememberExpressionReveal(hasAnswer: Boolean): Float {
+    if (!animationsEnabled(AnimationType.TEXT)) return if (hasAnswer) 1f else 0f
     val join = updateTransition(
         targetState = hasAnswer,
         label = "Expression and answer",

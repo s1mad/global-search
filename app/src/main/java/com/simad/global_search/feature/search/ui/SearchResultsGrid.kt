@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.feature.search.ui.animations.SearchSectionMotion
 import com.simad.global_search.feature.search.ui.animations.searchSectionMotion
@@ -50,6 +51,7 @@ import com.simad.global_search.ui.components.iconTileSize
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.LocalIconSize
 import com.simad.global_search.ui.theme.animateLayoutSize
+import com.simad.global_search.ui.theme.animationsEnabled
 
 @Composable
 internal fun SearchResultsGrid(
@@ -70,6 +72,7 @@ internal fun SearchResultsGrid(
     modifier: Modifier = Modifier,
     content: @Composable (SearchGridItem, Modifier) -> Unit,
 ) {
+    val animated = animationsEnabled(AnimationType.SEARCH_RESULTS)
     val bottomTile = sections.firstOrNull()?.usesTiles == true
     val density = LocalDensity.current
     val manualScroll = remember(viewport) {
@@ -112,7 +115,15 @@ internal fun SearchResultsGrid(
                         onExpandSection(source)
                     },
                     onCollapse = {
-                        viewport.collapse(source, collapseViewport, sections, entries, motion.placement, motion.motion) { onCollapseSection(source) }
+                        viewport.collapse(
+                            source = source,
+                            viewport = collapseViewport,
+                            sections = sections,
+                            entries = entries,
+                            placement = motion.placement,
+                            activeMotion = motion.motion,
+                            animated = animated,
+                        ) { onCollapseSection(source) }
                     },
                 )
             }
@@ -166,7 +177,7 @@ private fun SearchResultStatus(
         modifier = modifier
             .background(MaterialTheme.colorScheme.background)
             .fillMaxWidth()
-            .animateLayoutSize(alignment = Alignment.BottomCenter),
+            .animateLayoutSize(alignment = Alignment.BottomCenter, type = AnimationType.SEARCH_RESULTS),
     ) {
         AnimatedText(text = text, modifier = Modifier.padding(AppDimensions.SearchResultGap), style = MaterialTheme.typography.bodySmall)
     }

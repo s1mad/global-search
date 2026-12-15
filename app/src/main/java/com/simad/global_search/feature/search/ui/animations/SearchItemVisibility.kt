@@ -97,6 +97,15 @@ internal class SearchItemVisibility(private val scope: CoroutineScope) {
         ready = enabled
         expansionCounts = placement.expansionCounts
         val keys = placement.sectionByKey.keys
+        if (!enabled) {
+            tracks.values.forEach {
+                it.scaleAnimation?.cancel()
+                it.exit?.cancel()
+            }
+            tracks.clear()
+            currentKeys = keys
+            return
+        }
         if (currentKeys == keys) return
         currentKeys = keys
         for ((key, track) in tracks.toMap()) {
@@ -205,7 +214,7 @@ internal fun rememberSearchItemVisibility(
         SearchVisibilityFrame(state, state.arrivals(keys, enabled), placement, Snapshot.withoutReadObservation { grid.layoutInfo })
     }
     SideEffect { state.update(placement, enabled) }
-    LaunchedEffect(frame) { frame.measure(grid) }
+    LaunchedEffect(frame) { if (enabled) frame.measure(grid) }
     return frame
 }
 

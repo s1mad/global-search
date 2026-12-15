@@ -43,6 +43,7 @@ data class SearchPreferences(
     val dateCalculations: Boolean = true,
     val contactActions: Boolean = true,
     val contactMessengers: Set<ContactMessenger> = ContactMessenger.entries.toSet(),
+    val animation: AnimationPreferences = AnimationPreferences(),
 ) {
     val showSettingsOnHome: Boolean get() = !hideSettingsButton
 }

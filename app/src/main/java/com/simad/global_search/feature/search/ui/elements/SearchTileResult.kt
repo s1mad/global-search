@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.feature.search.model.ResultChoice
 import com.simad.global_search.feature.search.model.SearchResult
@@ -30,6 +31,7 @@ import com.simad.global_search.ui.components.TileSearchElement
 import com.simad.global_search.ui.components.rememberSearchServiceArtwork
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.LocalIconGeneration
+import com.simad.global_search.ui.theme.animationsEnabled
 
 @Composable
 internal fun SearchAppTile(
@@ -109,6 +111,10 @@ private fun SearchWebArtwork(
     size: Dp,
 ) {
     val serviceArtwork = rememberSearchServiceArtwork(service)
+    if (!animationsEnabled(AnimationType.SEARCH_RESULTS)) {
+        SearchServiceIcon(artwork = serviceArtwork, size = size)
+        return
+    }
     val artwork = remember { TileArtworkBlend(serviceArtwork) }
     val iconGeneration = LocalIconGeneration.current
     if (artwork.layers.singleOrNull()?.key != serviceArtwork) {

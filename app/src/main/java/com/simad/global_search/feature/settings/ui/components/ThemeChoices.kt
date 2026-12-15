@@ -1,6 +1,5 @@
 package com.simad.global_search.feature.settings.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.feature.settings.catalog.SettingsItem
@@ -37,6 +37,7 @@ import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.components.gridShape
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.fixedPalette
+import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchPalette
 
 @Composable
@@ -177,7 +178,8 @@ private fun AppearanceChoice(
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val color by animateColorAsState(
+    val color by motionColorAsState(
+        AnimationType.APPEARANCE,
         targetValue = if (selected) colors.primaryContainer else colors.surfaceContainer,
         animationSpec = tween(220),
         label = "appearanceChoiceColor",

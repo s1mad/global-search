@@ -1,6 +1,5 @@
 package com.simad.global_search.feature.search.ui.elements
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -55,12 +54,15 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.presentation.SearchConversionStatus
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.MotionCrossfade
 import com.simad.global_search.ui.theme.TrackLayoutReflow
+import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.delay
 
 internal data class ConversionCellDisplay(
@@ -112,9 +114,16 @@ internal fun ConversionSearchElement(
             val stack = amountWidth(from.amount, horizontalStyle) > horizontalTextWidth || amountWidth(to.amount, horizontalStyle) > horizontalTextWidth
             val fromScrolls = amountWidth(from.amount, minimumStyle) > fullTextWidth
             val toScrolls = amountWidth(to.amount, minimumStyle) > fullTextWidth
-            val transition = updateTransition(stack, label = "conversionLayout")
-            val progress by transition.animateFloat(transitionSpec = { AppMotion.spatial() }, label = "conversionStack") { if (it) 1f else 0f }
-            TrackLayoutReflow(transition.currentState != transition.targetState)
+            val progress = if (animationsEnabled(AnimationType.TEXT)) {
+                val transition = updateTransition(stack, label = "conversionLayout")
+                val animated by transition.animateFloat(transitionSpec = { AppMotion.spatial() }, label = "conversionStack") { if (it) 1f else 0f }
+                TrackLayoutReflow(transition.currentState != transition.targetState)
+                animated
+            } else if (stack) {
+                1f
+            } else {
+                0f
+            }
             ConversionPairLayout(
                 progress = progress,
                 from = {
@@ -306,15 +315,16 @@ private fun ConversionBadge(
     copySequence: Long?,
 ) {
     var checked by remember(copySequence) { mutableStateOf(false) }
-    LaunchedEffect(copySequence) {
-        if (copySequence != null) {
+    val animated = animationsEnabled(AnimationType.TEXT)
+    LaunchedEffect(copySequence, animated) {
+        if (copySequence != null && animated) {
             delay(140)
             checked = true
         }
     }
     val state = when {
         copySequence == null -> ConversionBadgeState.UNIT
-        checked -> ConversionBadgeState.COPIED
+        checked || !animated -> ConversionBadgeState.COPIED
         else -> ConversionBadgeState.COPYING
     }
     val description = when (state) {
@@ -322,7 +332,8 @@ private fun ConversionBadge(
         ConversionBadgeState.COPYING -> stringResource(R.string.copy_result)
         ConversionBadgeState.COPIED -> stringResource(R.string.copied)
     }
-    Crossfade(
+    MotionCrossfade(
+        AnimationType.TEXT,
         targetState = state,
         modifier = Modifier.fillMaxSize().semantics {
             if (description.isNotEmpty()) {

@@ -1,9 +1,7 @@
 package com.simad.global_search.feature.search.ui.elements
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
@@ -47,14 +45,18 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.presentation.CalculationAnswerDisplay
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
 import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.MotionCrossfade
 import com.simad.global_search.ui.theme.TrackLayoutReflow
 import com.simad.global_search.ui.theme.animateLayoutSize
+import com.simad.global_search.ui.theme.animationsEnabled
+import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchResultColor
 
 internal data class CalculationResponse(
@@ -95,7 +97,8 @@ internal fun CalculationResponseSurface(
 ) {
     val problem = response.problem != null
     val colors = MaterialTheme.colorScheme
-    val color by animateColorAsState(
+    val color by motionColorAsState(
+        AnimationType.TEXT,
         targetValue = when {
             problem -> colors.errorContainer
             selected -> colors.primaryContainer
@@ -105,7 +108,8 @@ internal fun CalculationResponseSurface(
         animationSpec = AppMotion.spatial(),
         label = "Calculation background",
     )
-    val contentColor by animateColorAsState(
+    val contentColor by motionColorAsState(
+        AnimationType.TEXT,
         targetValue = when {
             problem -> colors.onErrorContainer
             selected -> colors.onPrimaryContainer
@@ -114,12 +118,32 @@ internal fun CalculationResponseSurface(
         animationSpec = AppMotion.spatial(),
         label = "Calculation foreground",
     )
+    val animated = animationsEnabled(AnimationType.TEXT)
+    val answer: @Composable (CalculationResponse) -> Unit = { displayed ->
+        Column(
+            modifier = Modifier.animateLayoutSize(alignment = alignment, type = AnimationType.TEXT),
+            verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
+        ) {
+            displayed.answers.forEachIndexed { index, value ->
+                CalculationAnswerContent(
+                    answer = value,
+                    selected = selected,
+                    onClick = if (displayed == response) onCopy(index) else null,
+                )
+            }
+            displayed.problem?.let { CalculationProblemContent(message = it, compact = draft) }
+        }
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
         color = if (draft) lerp(colors.surfaceContainer, color, separation) else color,
         contentColor = contentColor,
     ) {
+        if (!animated) {
+            Box(modifier = contentModifier, contentAlignment = alignment) { answer(response) }
+            return@Surface
+        }
         val transition = updateTransition(targetState = response, label = "Calculation response")
         val switchingKind = (transition.currentState.problem != null) != problem
         TrackLayoutReflow(running = switchingKind || transition.isRunning)
@@ -131,21 +155,7 @@ internal fun CalculationResponseSurface(
                 (fadeIn(tween(durationMillis = 120, delayMillis = 80)) togetherWith fadeOut(tween(durationMillis = 120)))
                     .using(SizeTransform { _, _ -> AppMotion.spatial() })
             },
-        ) { displayed ->
-            Column(
-                modifier = Modifier.animateLayoutSize(alignment = alignment),
-                verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
-            ) {
-                displayed.answers.forEachIndexed { index, answer ->
-                    CalculationAnswerContent(
-                        answer = answer,
-                        selected = selected,
-                        onClick = if (displayed == response) onCopy(index) else null,
-                    )
-                }
-                displayed.problem?.let { CalculationProblemContent(message = it, compact = draft) }
-            }
-        }
+        ) { displayed -> answer(displayed) }
     }
 }
 
@@ -246,12 +256,14 @@ private fun CopyFeedback(
 ) {
     val description = stringResource(if (copied) R.string.copied else R.string.copy_result)
     val colors = MaterialTheme.colorScheme
-    val container by animateColorAsState(
+    val container by motionColorAsState(
+        AnimationType.TEXT,
         targetValue = if (copied) colors.secondaryContainer else colors.surfaceContainer,
         animationSpec = AppMotion.spatial(),
         label = "Copy background",
     )
-    val foreground by animateColorAsState(
+    val foreground by motionColorAsState(
+        AnimationType.TEXT,
         targetValue = when {
             copied -> colors.onSecondaryContainer
             selected -> colors.primary
@@ -271,7 +283,8 @@ private fun CopyFeedback(
         enabled = onCopy != null,
         onClick = { onCopy?.invoke() },
     ) {
-        Crossfade(
+        MotionCrossfade(
+            AnimationType.TEXT,
             targetState = copied,
             animationSpec = tween(durationMillis = 180),
             label = "copyFeedback",

@@ -5,6 +5,7 @@ import com.simad.global_search.core.math.currency.QuickCurrency
 import com.simad.global_search.core.math.currency.RateSource
 import com.simad.global_search.core.search.FuzzyMode
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.CalendarColorSource
 import com.simad.global_search.core.settings.ContactMessenger
@@ -23,6 +24,10 @@ sealed interface SettingsEvent {
     data object CommitIconSize : SettingsEvent
 
     data object CommitIconCornerRadius : SettingsEvent
+
+    data class PreviewAnimationBatteryThreshold(val value: Float) : SettingsEvent
+
+    data object CommitAnimationBatteryThreshold : SettingsEvent
 
     data object DismissSettingsImport : SettingsEvent
 
@@ -107,6 +112,26 @@ sealed interface SettingsEvent {
     data class Palette(val palette: ThemePalette) : PreferenceChange
 
     data class Theme(val appearance: Appearance) : PreferenceChange
+
+    data class AnimationsEnabled(val enabled: Boolean) : PreferenceChange
+
+    data class ManualAnimation(
+        val type: AnimationType,
+        val enabled: Boolean,
+    ) : PreferenceChange
+
+    data class AutomaticAnimation(
+        val type: AnimationType,
+        val enabled: Boolean,
+    ) : PreferenceChange
+
+    data class LowBatteryAnimations(val enabled: Boolean) : PreferenceChange
+
+    data class PowerSaverAnimations(val enabled: Boolean) : PreferenceChange
+
+    data class AnimationsWhilePluggedIn(val enabled: Boolean) : PreferenceChange
+
+    data class AnimationBatteryThreshold(val percent: Int) : PreferenceChange
 
     data class ServiceEnabled(
         val id: String,

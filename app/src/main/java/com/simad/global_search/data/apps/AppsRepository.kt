@@ -1,6 +1,7 @@
 package com.simad.global_search.data.apps
 
 import android.content.*
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -23,6 +24,8 @@ import kotlinx.coroutines.sync.withLock
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val STARTUP_CATALOG_REFRESH_DELAY_MS = 250L
 
 @Singleton
 class AppsRepository
@@ -65,6 +68,7 @@ class AppsRepository
                 }
                 firstDraw.await()
                 observePackages()
+                delay(STARTUP_CATALOG_REFRESH_DELAY_MS)
                 refresh()
             }
         }
@@ -155,51 +159,18 @@ class AppsRepository
                     val systemTags = (0 until locales.size()).map {
                         locales[it].toLanguageTag()
                     }
-                    val localeTags = (SearchLanguage.explicitTags + systemTags).toList()
+                    val searchLocales = (SearchLanguage.explicitTags + systemTags).associateWith(Locale::forLanguageTag)
                     val entries = launchables
                         .map { info ->
                             currentCoroutineContext().ensureActive()
                             val activity = info.activityInfo
-                            val localized = localeTags
-                                .mapNotNull { tag ->
-                                    try {
-                                        val packageContext = context.createPackageContext(
-                                            activity.packageName,
-                                            0,
-                                        )
-                                        val config = Configuration(
-                                            packageContext.resources.configuration,
-                                        ).apply {
-                                            setLocale(Locale.forLanguageTag(tag))
-                                        }
-                                        val resources = packageContext
-                                            .createConfigurationContext(
-                                                config,
-                                            ).resources
-                                        val resId = activity.labelRes.takeIf { it != 0 }
-                                            ?: activity.applicationInfo.labelRes
-                                        if (resId == 0) {
-                                            null
-                                        } else {
-                                            tag to resources.getString(resId)
-                                        }
-                                    } catch (_: PackageManager.NameNotFoundException) {
-                                        null
-                                    } catch (
-                                        _: Resources.NotFoundException,
-                                    ) {
-                                        null
-                                    } catch (_: SecurityException) {
-                                        null
-                                    }
-                                }.toMap()
                             AppEntry(
                                 component = ComponentName(
                                     activity.packageName,
                                     activity.name,
                                 ),
                                 label = info.loadLabel(manager).toString(),
-                                localeLabels = localized,
+                                localeLabels = localizedLabels(activity, searchLocales),
                             )
                         }.distinctBy { it.component }
                         .sortedBy { it.label.lowercase(Locale.ROOT) }
@@ -210,6 +181,36 @@ class AppsRepository
                 } catch (_: Exception) {
                     _index.value = _index.value.copy(issue = IndexIssue.Unavailable)
                 }
+            }
+        }
+
+        private fun localizedLabels(
+            activity: ActivityInfo,
+            locales: Map<String, Locale>,
+        ): Map<String, String> {
+            val labelId = activity.labelRes.takeIf { it != 0 } ?: activity.applicationInfo.labelRes
+            if (labelId == 0) return emptyMap()
+
+            return try {
+                val packageContext = context.createPackageContext(activity.packageName, 0)
+                val baseConfiguration = packageContext.resources.configuration
+                locales
+                    .mapNotNull { (tag, locale) ->
+                        val configuration = Configuration(baseConfiguration).apply { setLocale(locale) }
+                        try {
+                            tag to packageContext.createConfigurationContext(configuration).resources.getString(labelId)
+                        } catch (_: Resources.NotFoundException) {
+                            null
+                        } catch (_: SecurityException) {
+                            null
+                        }
+                    }.toMap()
+            } catch (_: PackageManager.NameNotFoundException) {
+                emptyMap()
+            } catch (_: Resources.NotFoundException) {
+                emptyMap()
+            } catch (_: SecurityException) {
+                emptyMap()
             }
         }
     }

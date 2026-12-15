@@ -44,20 +44,20 @@ internal class PreferencesStore
             Context.MODE_PRIVATE,
         )
         private val storedSettings = storage.getString("data", null)
+        private val storedActivity = storage.getString("activity", null)
         private val initialSettings = PreferencesCodec.readSettings(storedSettings)
+        private val initialActivity = PreferencesCodec.decodeActivity(settings = storedSettings, activity = storedActivity)
         private val _state = MutableStateFlow(initialSettings.preferences)
         private val settingsWrite = MutableStateFlow(SettingsWrite(initialSettings.preferences))
-        private val _activity = MutableStateFlow(
-            PreferencesCodec.decodeActivity(settings = storedSettings, activity = storage.getString("activity", null)),
-        )
+        private val _activity = MutableStateFlow(initialActivity)
         override val state = _state.asStateFlow()
         override val activity = _activity.asStateFlow()
 
         init {
             scope.launch(ioDispatcher) {
                 var format = initialSettings.format
-                var persistedSettings = initialSettings.preferences.takeUnless { format == SettingsFormat.Canonical }
-                var persistedActivity: SearchActivityHistory? = null
+                var persistedSettings = initialSettings.preferences.takeUnless { storedSettings != null && format == SettingsFormat.Canonical }
+                var persistedActivity = initialActivity.takeIf { storedActivity == null && storedSettings == null }
                 combine(settingsWrite, _activity, ::Pair).collect { (write, recorded) ->
                     val settings = write.settings
                     val folderConfirmation = write.folderConfirmation?.takeUnless { it.isCompleted }

@@ -1,8 +1,13 @@
 package com.simad.global_search.feature.search.ui.input
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -13,7 +18,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.simad.global_search.core.search.MAX_SEARCH_QUERY_LENGTH
@@ -56,6 +63,7 @@ internal fun rememberSearchEditor(selection: MutableState<TextRange>): SearchEdi
     return remember(selection, drafts) { SearchEditorState(selection, drafts) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchEditor(
     state: SearchEditorState,
@@ -68,6 +76,11 @@ internal fun SearchEditor(
     onQueryEdit: (TextFieldValue, Boolean) -> Unit,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
+    val initialKeyboard = LocalInitialSearchKeyboard.current
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    val imeTarget = WindowInsets.imeAnimationTarget
     SearchInputBar(
         query = query,
         focusRequester = state.focus,
@@ -93,11 +106,20 @@ internal fun SearchEditor(
         onFocus = { actions.focusDraft(null) },
         onHeightChanged = { state.height = it },
     )
-    LaunchedEffect(active) {
+    if (active && calculation.focusedDraftId == null && initialKeyboard != null) {
+        SideEffect { initialKeyboard.requestFocusBeforeDraw { state.focus.requestFocus() } }
+    }
+    LaunchedEffect(active, initialKeyboard) {
         if (active && calculation.focusedDraftId == null) {
-            withFrameNanos {}
-            state.focus.requestFocus()
+            val focused = (
+                initialKeyboard?.pending == true &&
+                    (initialKeyboard.focusedBeforeDraw || state.focus.requestFocus())
+            ) || run {
+                withFrameNanos {}
+                state.focus.requestFocus()
+            }
             keyboard?.show()
+            if (focused) initialKeyboard?.finishOpening(view, ime, imeTarget, density) { keyboard?.show() }
         }
     }
 }

@@ -7,6 +7,20 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 
+val releaseVersion = providers
+    .fileContents(rootProject.layout.projectDirectory.file("version.txt"))
+    .asText
+    .get()
+    .trim()
+require(releaseVersion.matches(Regex("[1-9][0-9]*\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)"))) {
+    "version.txt must contain a stable SemVer, starting at 1.0.0."
+}
+val (releaseMajor, releaseMinor, releasePatch) = releaseVersion.split('.').map(String::toInt)
+require(releaseMajor <= 2100 && releaseMinor < 1000 && releasePatch < 1000) {
+    "Version exceeds the Android versionCode range."
+}
+val androidVersionCode = (releaseMajor - 1) * 1_000_000 + releaseMinor * 1_000 + releasePatch + 1
+
 val licenseAssetsDir = layout.buildDirectory
     .dir("generated/assets/appLicense")
     .get()
@@ -32,8 +46,8 @@ android {
         applicationId = "com.simad.global_search"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = androidVersionCode
+        versionName = releaseVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -3,7 +3,7 @@ name: Prepare merge
 on:
   pull_request:
     branches: [master]
-    types: [opened, reopened, ready_for_review, synchronize]
+    types: [opened, reopened, ready_for_review, synchronize, edited]
   workflow_dispatch:
     inputs:
       pr:
@@ -42,6 +42,12 @@ jobs:
           for attempt in {1..10}; do
             pr=$(gh api "$api/pulls/$PR")
             jq -e --arg sha "$EXPECTED_HEAD" '.state == "open" and .draft == false and .base.ref == "master" and .head.sha == $sha' <<< "$pr" >/dev/null
+            title=$(jq -r '.title' <<< "$pr")
+            conventional_title='^[a-z][a-z0-9-]*(\([a-z0-9][a-z0-9._/-]*\))?!?: [^[:space:]].*$'
+            if [[ ! "$title" =~ $conventional_title ]]; then
+              echo "Use a Conventional Commits PR title, for example feat(search): add search history."
+              exit 1
+            fi
             branch=$(jq -r '.head.ref' <<< "$pr")
             internal=$(jq -r --arg repo "$GITHUB_REPOSITORY" '.head.repo.full_name == $repo' <<< "$pr")
             if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && ( "$internal" != true || "$GITHUB_REF" != "refs/heads/$branch" ) ]]; then

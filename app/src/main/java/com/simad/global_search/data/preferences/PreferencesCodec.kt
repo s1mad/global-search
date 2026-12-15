@@ -3,6 +3,8 @@ package com.simad.global_search.data.preferences
 import com.simad.global_search.core.math.currency.CurrencyPair
 import com.simad.global_search.core.math.currency.QuickCurrency
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.AnimationPreferences
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.IconCorners
@@ -36,7 +38,7 @@ internal object PreferencesCodec {
 
     private const val SCHEMA_KEY = "schemaVersion"
     private const val CURRENT_SCHEMA = 1
-    private val ADDITIVE_V1_FIELDS = setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies")
+    private val ADDITIVE_V1_FIELDS = setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation")
     private val defaults by lazy { SearchPreferences(searchServices = SearchServiceCatalog.services) }
 
     fun encodeSettings(value: SearchPreferences): String = encodeDocument(
@@ -141,6 +143,9 @@ internal object PreferencesCodec {
             },
             order = order + SearchSource.entries.filterNot(order::contains),
             appRows = AppGrid.rows(value = preferences.appRows),
+            animation = preferences.animation.copy(
+                batteryThreshold = AnimationPreferences.normalizeThreshold(preferences.animation.batteryThreshold),
+            ),
             resultColumns = preferences.resultColumns.normalized(),
             iconSize = IconCorners.clampSize(preferences.iconSize),
             iconCornerRadius = IconCorners.restore(
@@ -170,6 +175,19 @@ internal object PreferencesCodec {
             filterValues("order", SearchSource.entries.map { it.name })
             filterValues("languages", SearchLanguage.entries.map { it.tag })
             filterValues("suggestedCurrencies", QuickCurrency.entries.map { it.name })
+            val animation = saved["animation"] as? JsonObject
+            if (animation != null) {
+                val animationTypes = AnimationType.entries.map { it.name }
+                put(
+                    "animation",
+                    JsonObject(
+                        animation.toMutableMap().apply {
+                            filterValues("manualTypes", animationTypes)
+                            filterValues("automaticTypes", animationTypes)
+                        },
+                    ),
+                )
+            }
             if (saved["searchServices"] == null) {
                 val services = if (version < CURRENT_SCHEMA) migrateSearchServices(saved) else defaults.searchServices
                 put("searchServices", json.encodeToJsonElement(services))

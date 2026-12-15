@@ -20,7 +20,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.IntSize
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.delay
 
 @Composable
@@ -28,7 +30,7 @@ internal fun rememberSettingsHighlight(
     targetKey: String?,
     active: Boolean,
 ): State<Float>? {
-    if (targetKey == null) return null
+    if (targetKey == null || !animationsEnabled(AnimationType.APPEARANCE)) return null
 
     val highlight = remember(targetKey) { Animatable(0f) }
     var played by rememberSaveable(targetKey) { mutableStateOf(false) }

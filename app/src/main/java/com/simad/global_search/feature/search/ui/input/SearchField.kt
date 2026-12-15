@@ -1,6 +1,5 @@
 package com.simad.global_search.feature.search.ui.input
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -23,8 +22,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
 import com.simad.global_search.ui.components.SearchStyledTextField
+import com.simad.global_search.ui.theme.MotionCrossfade
+import com.simad.global_search.ui.theme.animationsEnabled
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -60,15 +62,15 @@ internal fun SearchField(
                 modifier = Modifier.padding(start = inset).size(48.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Crossfade(targetState = searching, animationSpec = tween(durationMillis = 120), label = "searchIndicator") { loading ->
-                    if (loading) {
+                MotionCrossfade(AnimationType.PANELS, targetState = searching, animationSpec = tween(durationMillis = 120), label = "searchIndicator") { loading ->
+                    if (loading && animationsEnabled(AnimationType.PANELS)) {
                         ContainedLoadingIndicator(
                             modifier = Modifier.size(24.dp).semantics { contentDescription = searchingLabel },
                         )
                     } else {
                         Icon(
                             painter = painterResource(R.drawable.symbol_search),
-                            contentDescription = null,
+                            contentDescription = searchingLabel.takeIf { loading },
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

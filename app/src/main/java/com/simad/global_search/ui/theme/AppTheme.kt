@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.IconCorners
 import com.simad.global_search.core.settings.SearchPreferences
@@ -46,17 +47,20 @@ internal fun AppTheme(
     val appearance by appearanceState.collectAsStateWithLifecycle()
     val iconGeneration by AppIcons.generation.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalIconGeneration provides iconGeneration) {
-        SearchTheme(
-            appearance = appearance.mode,
-            palette = appearance.palette,
-            iconCornerRadius = appearance.iconCornerRadius,
-            iconSize = appearance.iconSize,
-            content = content,
-        )
+        AnimationPolicyProvider(appearance.animation) {
+            SearchTheme(
+                appearance = appearance.mode,
+                palette = appearance.palette,
+                iconCornerRadius = appearance.iconCornerRadius,
+                iconSize = appearance.iconSize,
+                content = content,
+            )
+        }
     }
 }
 
 internal data class AppAppearance(
+    val animation: AnimationPreferences,
     val mode: Appearance,
     val palette: ThemePalette,
     val iconCornerRadius: Float,
@@ -64,6 +68,7 @@ internal data class AppAppearance(
 )
 
 private fun SearchPreferences.toAppAppearance() = AppAppearance(
+    animation = animation,
     mode = appearance,
     palette = palette,
     iconCornerRadius = iconCornerRadius,

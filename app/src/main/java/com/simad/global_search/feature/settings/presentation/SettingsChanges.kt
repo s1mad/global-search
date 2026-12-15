@@ -1,5 +1,6 @@
 package com.simad.global_search.feature.settings.presentation
 
+import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.IconCorners
@@ -181,6 +182,48 @@ object SettingsChanges {
 
         is SettingsEvent.Theme -> {
             value.copy(appearance = change.appearance)
+        }
+
+        is SettingsEvent.AnimationsEnabled -> {
+            value.copy(animation = value.animation.copy(enabled = change.enabled))
+        }
+
+        is SettingsEvent.ManualAnimation -> {
+            val animation = value.animation
+            if (animation.enabled) {
+                value.copy(animation = animation.copy(manualTypes = animation.manualTypes.select(change.type, change.enabled)))
+            } else {
+                value
+            }
+        }
+
+        is SettingsEvent.AutomaticAnimation -> {
+            val animation = value.animation
+            if (animation.enabled && change.type in animation.manualTypes) {
+                value.copy(animation = animation.copy(automaticTypes = animation.automaticTypes.select(change.type, change.enabled)))
+            } else {
+                value
+            }
+        }
+
+        is SettingsEvent.LowBatteryAnimations -> {
+            value.copy(animation = value.animation.copy(lowBattery = change.enabled))
+        }
+
+        is SettingsEvent.PowerSaverAnimations -> {
+            value.copy(animation = value.animation.copy(powerSaver = change.enabled))
+        }
+
+        is SettingsEvent.AnimationsWhilePluggedIn -> {
+            value.copy(animation = value.animation.copy(applyWhilePluggedIn = change.enabled))
+        }
+
+        is SettingsEvent.AnimationBatteryThreshold -> {
+            value.copy(
+                animation = value.animation.copy(
+                    batteryThreshold = AnimationPreferences.normalizeThreshold(change.percent),
+                ),
+            )
         }
 
         is SettingsEvent.ServiceEnabled -> {

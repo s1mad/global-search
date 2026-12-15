@@ -1,6 +1,5 @@
 package com.simad.global_search.feature.search.ui.elements
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
 import com.simad.global_search.feature.search.ui.layout.SearchElementHeight
 import com.simad.global_search.feature.search.ui.layout.SearchElementShape
@@ -37,6 +37,7 @@ import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchResultColor
 
 internal enum class SearchElementVariant {
@@ -63,17 +64,20 @@ internal fun SearchElement(
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val grid = variant == SearchElementVariant.Grid
-    val container by animateColorAsState(
+    val container by motionColorAsState(
+        AnimationType.SEARCH_RESULTS,
         targetValue = if (selected && preserveGroupShape) colors.primaryContainer else colors.searchResultColor(selected = selected),
         animationSpec = AppMotion.spatial(),
         label = "search element container",
     )
-    val foreground by animateColorAsState(
+    val foreground by motionColorAsState(
+        AnimationType.SEARCH_RESULTS,
         targetValue = if (selected) colors.onPrimaryContainer else colors.onSurface,
         animationSpec = AppMotion.spatial(),
         label = "search element title",
     )
-    val subtitleColor by animateColorAsState(
+    val subtitleColor by motionColorAsState(
+        AnimationType.SEARCH_RESULTS,
         targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
         animationSpec = AppMotion.spatial(),
         label = "search element subtitle",

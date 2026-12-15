@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -13,6 +14,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -28,6 +31,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import com.simad.global_search.core.settings.AnimationPreferences
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchServiceCatalog
 import com.simad.global_search.core.settings.SettingId
@@ -35,6 +40,7 @@ import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsItem
 import com.simad.global_search.feature.settings.catalog.SettingsSlot
 import com.simad.global_search.feature.settings.catalog.SettingsText
+import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.feature.settings.ui.SettingsGraph
@@ -49,6 +55,7 @@ import com.simad.global_search.feature.settings.ui.components.SettingsListScope
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
 import com.simad.global_search.feature.settings.ui.pages.SettingsPage
+import com.simad.global_search.ui.theme.LocalAnimationPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -251,6 +258,61 @@ class SettingsElementUiTest {
         compose.onNodeWithText(title).performClick()
         compose.onNodeWithText("Reset", substring = false).performClick()
         compose.runOnIdle { assertEquals(listOf(SettingsEvent.ResetIcons), events) }
+    }
+
+    @Test
+    fun animationSwitchesShowTemporaryAndManualOverrides() {
+        val settings = mutableStateOf(
+            SearchPreferences(
+                animation = AnimationPreferences(
+                    lowBattery = true,
+                    automaticTypes = setOf(AnimationType.SEARCH_RESULTS),
+                ),
+            ),
+        )
+        val level = mutableStateOf(15)
+        compose.setContent {
+            MaterialTheme {
+                val current = settings.value
+                CompositionLocalProvider(
+                    LocalAnimationPolicy provides current.animation.resolve(level.value, false, false),
+                ) {
+                    Box(Modifier.height(480.dp)) {
+                        SettingsListDestination(
+                            state = SettingsUiState(preferences = current),
+                            page = SettingsGraph.definition(SettingsSection.APPEARANCE) as SettingsPage.ListPage,
+                            onEvent = { event ->
+                                if (event is SettingsEvent.PreferenceChange) {
+                                    settings.value = SettingsChanges.apply(settings.value, event)
+                                }
+                            },
+                            onNavigate = {},
+                            onBack = {},
+                            onSystemAction = {},
+                        )
+                    }
+                }
+            }
+        }
+
+        fun scrollTo(title: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(title))
+
+        val resultsTitle = "Search results and tiles"
+        val masterTitle = "Animations"
+        val results = compose.onNodeWithText(resultsTitle)
+        val master = compose.onNodeWithText(masterTitle)
+        scrollTo(resultsTitle)
+        results.assertIsOff().assertIsNotEnabled()
+        compose.runOnIdle { level.value = 20 }
+        results.assertIsOn().assertIsEnabled()
+        scrollTo(masterTitle)
+        master.performClick()
+        scrollTo(resultsTitle)
+        results.assertIsOff().assertIsNotEnabled()
+        scrollTo(masterTitle)
+        master.assertIsEnabled().performClick()
+        scrollTo(resultsTitle)
+        results.assertIsOn().assertIsEnabled()
     }
 
     @Test

@@ -36,9 +36,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.textmotion.COMPACT_MORPH_DURATION_MILLIS
 import com.simad.global_search.ui.textmotion.LetterMorphFrame
 import com.simad.global_search.ui.textmotion.letterMorph
+import com.simad.global_search.ui.theme.animationsEnabled
 
 internal data class AnimatedTextSpec(
     val text: String,
@@ -245,7 +247,7 @@ private fun Modifier.animateTextMorph(
     rendered: RenderedText,
 ): Modifier {
     if (motion?.source == null) return this
-    if (rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
+    if (!animationsEnabled(AnimationType.TEXT) || rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
         SideEffect { motion.finish() }
         return this
     }

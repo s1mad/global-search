@@ -1,6 +1,7 @@
 package com.simad.global_search.ui.navigation
 
 import androidx.activity.BackEventCompat
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -37,7 +38,10 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.animationsEnabled
+import com.simad.global_search.ui.theme.withAnimationEnabled
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -49,6 +53,7 @@ private class BackPreview<Route>(val stack: List<Route>) {
     val destination = stack[stack.lastIndex - 1]
     var progress by mutableFloatStateOf(0f)
     var exit by mutableFloatStateOf(0f)
+    var committed by mutableStateOf(false)
     var deltaY by mutableFloatStateOf(0f)
         private set
     var fromRight by mutableStateOf(false)
@@ -74,6 +79,7 @@ private class PageTransitions<Route>(initial: Route) {
     var forwardPage by mutableStateOf<ForwardPage<Route>?>(null)
     var backPreview by mutableStateOf<BackPreview<Route>?>(null)
     var queuedBack by mutableIntStateOf(0)
+    var backInProgress by mutableStateOf(false)
 }
 
 @Composable
@@ -91,66 +97,86 @@ internal fun <Route : NavKey> AnimatedPageHost(
     val scope = key(sessionId) { rememberCoroutineScope() }
     val corners = rememberScreenCorners()
     val transitions = remember(sessionId) { PageTransitions(current) }
+    val pageAnimation by rememberUpdatedState(animationsEnabled(AnimationType.PAGE_TRANSITIONS))
+    val backAnimation by rememberUpdatedState(animationsEnabled(AnimationType.BACK_PREVIEW))
 
-    suspend fun navigateBack(collectEvents: suspend ((BackEventCompat) -> Unit) -> Unit) {
-        if (transitions.backPreview != null) {
+    fun pop(stack: List<Route>) {
+        if (stack.size > 1 && backStack.toList() == stack) {
+            transitions.visiblePage = stack[stack.lastIndex - 1]
+            backStack.removeAt(backStack.lastIndex)
+        }
+    }
+
+    suspend fun navigateBack(
+        previewGesture: Boolean,
+        collectEvents: suspend ((BackEventCompat) -> Unit) -> Unit,
+    ) {
+        if (transitions.backInProgress) {
             var gesturing = false
             collectEvents { gesturing = true }
             if (!gesturing) transitions.queuedBack++
             return
         }
-        if (backStack.size <= 1) {
+        val stack = backStack.toList()
+        if (stack.size <= 1) {
             collectEvents {}
             return
         }
-        val preview = BackPreview(stack = backStack.toList())
-        transitions.visiblePage = preview.departing
-        transitions.forwardPage = null
-        transitions.backPreview = preview
+        transitions.backInProgress = true
+        val preview = BackPreview(stack)
         try {
-            collectEvents(preview::update)
+            if (previewGesture && backAnimation) {
+                transitions.visiblePage = preview.departing
+                transitions.forwardPage = null
+                transitions.backPreview = preview
+            }
+            collectEvents { if (backAnimation) preview.update(it) }
             withContext(NonCancellable) {
-                animate(
-                    initialValue = preview.progress,
-                    targetValue = 1f,
-                    animationSpec = tween(80),
-                ) { value, _ ->
-                    preview.progress = value
+                if (backStack.toList() != stack) return@withContext
+                if (pageAnimation) {
+                    preview.committed = true
+                    transitions.visiblePage = preview.departing
+                    transitions.forwardPage = null
+                    transitions.backPreview = preview
+                    withAnimationEnabled({ pageAnimation }) {
+                        animate(
+                            initialValue = preview.progress,
+                            targetValue = 1f,
+                            animationSpec = tween(80),
+                        ) { value, _ -> preview.progress = value }
+                        animate(
+                            initialValue = 0f,
+                            targetValue = 1f,
+                            animationSpec = AppMotion.spatial(),
+                        ) { value, _ -> preview.exit = value }
+                    }
                 }
-                animate(
-                    initialValue = 0f,
-                    targetValue = 1f,
-                    animationSpec = AppMotion.spatial(),
-                ) { value, _ ->
-                    preview.exit = value
-                }
-                if (backStack.toList() == preview.stack) {
-                    transitions.visiblePage = preview.destination
-                    backStack.removeAt(backStack.lastIndex)
-                }
+                pop(stack)
             }
         } catch (cancelled: CancellationException) {
-            withContext(NonCancellable) {
-                if (backStack.toList() == preview.stack) {
-                    animate(
-                        initialValue = preview.progress,
-                        targetValue = 0f,
-                        animationSpec = tween(180),
-                    ) { value, _ ->
-                        preview.progress = value
+            if (transitions.backPreview === preview && backAnimation && backStack.toList() == stack) {
+                withContext(NonCancellable) {
+                    withAnimationEnabled({ backAnimation }) {
+                        animate(
+                            initialValue = preview.progress,
+                            targetValue = 0f,
+                            animationSpec = tween(180),
+                        ) { value, _ -> preview.progress = value }
                     }
                 }
             }
             throw cancelled
         } finally {
             transitions.backPreview = null
+            transitions.backInProgress = false
         }
     }
 
     fun requestBack() {
         when {
-            transitions.backPreview != null -> transitions.queuedBack++
-            backStack.size > 1 -> scope.launch { navigateBack {} }
+            transitions.backInProgress -> transitions.queuedBack++
+            backStack.size > 1 && pageAnimation -> scope.launch { navigateBack(previewGesture = false) {} }
+            backStack.size > 1 -> pop(backStack.toList())
             else -> latestRootBack?.invoke()
         }
     }
@@ -168,8 +194,12 @@ internal fun <Route : NavKey> AnimatedPageHost(
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator<Route>()) + entryDecorators,
     )
 
-    val preview = transitions.backPreview
-    LaunchedEffect(transitions, current, preview) {
+    val preview = transitions.backPreview?.takeIf { if (it.committed) pageAnimation else backAnimation }
+    LaunchedEffect(transitions, current, preview, pageAnimation) {
+        if (!pageAnimation) {
+            transitions.visiblePage = current
+            return@LaunchedEffect
+        }
         if (preview != null || transitions.visiblePage == current) return@LaunchedEffect
         val forward = ForwardPage(destination = current)
         transitions.forwardPage = forward
@@ -195,23 +225,25 @@ internal fun <Route : NavKey> AnimatedPageHost(
             if (transitions.forwardPage === forward) transitions.forwardPage = null
         }
     }
-    LaunchedEffect(transitions, current, preview, transitions.queuedBack) {
-        if (preview == null && transitions.queuedBack > 0) {
+    LaunchedEffect(transitions, current, transitions.backInProgress, transitions.queuedBack) {
+        if (!transitions.backInProgress && transitions.queuedBack > 0) {
             transitions.queuedBack--
             requestBack()
         }
     }
     key(sessionId) {
-        PredictiveBackHandler(enabled = parentActive && backStack.size > 1) { events ->
-            navigateBack { update -> events.collect { update(it) } }
+        val canGoBack = parentActive && backStack.size > 1
+        BackHandler(enabled = canGoBack && !backAnimation, onBack = ::requestBack)
+        PredictiveBackHandler(enabled = canGoBack && backAnimation) { events ->
+            navigateBack(previewGesture = true) { update -> events.collect { update(it) } }
         }
     }
 
-    val forward = transitions.forwardPage
+    val forward = transitions.forwardPage?.takeIf { pageAnimation }
     val pages = when {
         preview != null -> listOf(preview.destination, preview.departing)
         forward != null -> listOf(transitions.visiblePage, forward.destination)
-        else -> listOf(transitions.visiblePage)
+        else -> listOf(if (pageAnimation) transitions.visiblePage else current)
     }
     Box(
         modifier = Modifier.fillMaxSize().clipToBounds().background(

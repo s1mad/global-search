@@ -11,7 +11,9 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.scale
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.AppGrid
+import com.simad.global_search.ui.theme.animationsEnabled
 import kotlin.math.abs
 
 internal data class AppGridMotion(
@@ -78,6 +80,7 @@ internal fun rememberAppGridMotion(
 @Composable
 internal fun Modifier.appArrival(replacing: Boolean): Modifier {
     val animate = remember { replacing }
+    if (!animationsEnabled(AnimationType.SEARCH_RESULTS)) return this
     if (!animate) return this
     val size = remember { Animatable(0.89f) }
     LaunchedEffect(size) {

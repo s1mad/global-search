@@ -78,4 +78,5 @@ internal fun appearancePage(): SettingsPage = listPage(SettingsSection.APPEARANC
             action = { SettingsElementAction.Chevron { onResetIconsClick() } },
         )
     }
+    animationSettings()
 }

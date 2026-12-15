@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
@@ -40,6 +41,7 @@ import com.simad.global_search.ui.components.AppTileIcon
 import com.simad.global_search.ui.navigation.LocalScreenActive
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.animationsEnabled
 
 @Composable
 internal fun AppAliasesPage(
@@ -127,8 +129,9 @@ private fun AliasEditor(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateItem(placementSpec = AppMotion.spatial())
-                            .heightIn(min = AppDimensions.ActionMinHeight),
+                            .then(
+                                if (animationsEnabled(AnimationType.APPEARANCE)) Modifier.animateItem(placementSpec = AppMotion.spatial()) else Modifier,
+                            ).heightIn(min = AppDimensions.ActionMinHeight),
                     ) {
                         AnimatedText(text = stringResource(R.string.add_a_name))
                     }
@@ -161,11 +164,11 @@ private fun AliasEditor(
                     onValueChange = ::update,
                     focusRequester = focus,
                     onFocused = { focusedId = field.id },
-                    modifier = Modifier.animateItem(
-                        fadeInSpec = tween(110),
-                        fadeOutSpec = tween(85),
-                        placementSpec = AppMotion.spatial(),
-                    ),
+                    modifier = if (animationsEnabled(AnimationType.APPEARANCE)) {
+                        Modifier.animateItem(fadeInSpec = tween(110), fadeOutSpec = tween(85), placementSpec = AppMotion.spatial())
+                    } else {
+                        Modifier
+                    },
                     placeholder = stringResource(R.string.alias_placeholder),
                     clearDescription = stringResource(
                         if (empty) R.string.alias_remove_field else R.string.alias_clear_name,

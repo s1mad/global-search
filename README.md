@@ -4,7 +4,7 @@
 
 Find yesterday’s PDF, message a contact or check tomorrow’s calendar from one search field. Global Search brings results down to the keyboard, with the closest match within reach of your thumb.
 
-**[Download the APK](https://github.com/s1mad/global-search/releases/download/v1.0.0/global-search-1.0.0.apk)** · Version 1.0.0 · Android 8 and later · [Releases](https://github.com/s1mad/global-search/releases) · [Report a bug](https://github.com/s1mad/global-search/issues/new?template=bug.yml)
+**[Latest release](https://github.com/s1mad/global-search/releases/latest)** · Android 8 and later · [Report a bug](https://github.com/s1mad/global-search/issues/new?template=bug.yml)
 
 | Device search | Unit conversion | Appearance |
 |:---:|:---:|:---:|
@@ -39,6 +39,8 @@ Searches of your device stay on it. You control access to contacts and calendars
 ## Feedback
 
 [Report a bug](https://github.com/s1mad/global-search/issues/new?template=bug.yml) or [request a feature](https://github.com/s1mad/global-search/issues/new?template=feature.yml). For questions and early ideas, join [Discussions](https://github.com/s1mad/global-search/discussions).
+
+[Contributing and pull requests](docs/development/git-workflow.md)
 
 ## License
 

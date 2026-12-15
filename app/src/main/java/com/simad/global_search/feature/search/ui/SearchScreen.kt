@@ -53,6 +53,9 @@ import com.simad.global_search.feature.search.ui.state.rememberSearchGridGenerat
 import com.simad.global_search.ui.components.inputBottomInsets
 import com.simad.global_search.ui.components.rankStartsAtLayoutStart
 import com.simad.global_search.ui.theme.MotionBox
+import kotlinx.coroutines.delay
+
+private const val STARTUP_PROGRESS_DELAY_MS = 200L
 
 @Composable
 internal fun SearchScreen(
@@ -83,6 +86,14 @@ internal fun SearchScreen(
         .takeIf { calculation.workspaceVisible }
 
     val layout = uiState.sections
+    val loadingInitialResults = layout.showLoading && !uiState.displayReady && query.text.isBlank()
+    var startupProgressVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(loadingInitialResults) {
+        if (loadingInitialResults) {
+            delay(STARTUP_PROGRESS_DELAY_MS)
+            startupProgressVisible = true
+        }
+    }
     val rankAtStart = rankStartsAtLayoutStart(uiState.preferences.leftHanded, LocalLayoutDirection.current)
     val sections = rememberSearchSectionLayouts(layout, rankAtStart)
     val entries = remember(sections, layout.hasStatus) { sections.gridItems(showStatus = layout.hasStatus) }
@@ -190,7 +201,7 @@ internal fun SearchScreen(
             SearchEditor(
                 state = editor,
                 query = query,
-                searching = layout.showLoading,
+                searching = layout.showLoading && (!loadingInitialResults || startupProgressVisible),
                 calculation = calculation,
                 focusedDraft = focusedDraft,
                 active = active,

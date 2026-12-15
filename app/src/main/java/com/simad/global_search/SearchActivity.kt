@@ -2,16 +2,23 @@ package com.simad.global_search
 
 import android.app.SearchManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.core.view.doOnAttach
 import androidx.lifecycle.lifecycleScope
 import com.simad.global_search.core.search.MAX_SEARCH_QUERY_LENGTH
 import com.simad.global_search.core.startup.InitialDraw
@@ -20,12 +27,15 @@ import com.simad.global_search.data.device.SearchAccessHistory
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.feature.search.model.SearchLaunchRequest
+import com.simad.global_search.feature.search.ui.input.InitialSearchKeyboard
+import com.simad.global_search.feature.search.ui.input.LocalInitialSearchKeyboard
 import com.simad.global_search.navigation.AppNavigation
 import com.simad.global_search.platform.access.SearchAccessCoordinator
 import com.simad.global_search.ui.access.SearchAccessDialogHost
 import com.simad.global_search.ui.theme.AppTheme
 import com.simad.global_search.ui.theme.appearanceState
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -48,21 +58,43 @@ class SearchActivity : ComponentActivity() {
         access = SearchAccessCoordinator(this, preferences, device, accessHistory, indexedFolders)
         fullyDrawnReporter.addOnReportDrawnListener(initialDraw::complete)
         enableEdgeToEdge()
-        launch = mutableStateOf(systemLaunch(intent = intent, savedState = savedInstanceState))
-
+        val fromLauncher = intent.isLauncherEntry()
+        val initialLaunch = systemLaunch(
+            intent = intent,
+            savedState = savedInstanceState,
+            initialKeyboard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && savedInstanceState == null) {
+                InitialSearchKeyboard(
+                    waitForPlatformShow = fromLauncher,
+                    finishInLayout = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && fromLauncher,
+                )
+            } else {
+                null
+            },
+        )
+        launch = mutableStateOf(initialLaunch)
+        initialLaunch.initialKeyboard?.let { keyboard ->
+            lifecycleScope.launch { keyboard.showInitialContentWhenReady(initialDraw::await) }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && savedInstanceState == null && fromLauncher) {
+            window.decorView.skipOneUnfocusedRedraw()
+        }
         val appearance = preferences.state.appearanceState(scope = lifecycleScope)
         setContent {
             val request by launch
-            AppTheme(appearanceState = appearance) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    AppNavigation(
-                        launch = request.search,
-                        opensSettings = request.opensSettings,
-                        onAccessRequest = access::request,
-                    )
-                    SearchAccessDialogHost(access)
+            CompositionLocalProvider(LocalInitialSearchKeyboard provides request.initialKeyboard) {
+                AppTheme(appearanceState = appearance) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize().drawWithContent {
+                            if (request.initialKeyboard?.initialContentVisible != false) drawContent()
+                        },
+                    ) {
+                        AppNavigation(
+                            launch = request.search,
+                            opensSettings = request.opensSettings,
+                            onAccessRequest = access::request,
+                        )
+                        SearchAccessDialogHost(access)
+                    }
                 }
             }
         }
@@ -71,7 +103,16 @@ class SearchActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        launch.value = systemLaunch(intent = intent, id = launch.value.search.id + 1)
+        val fromLauncher = intent.isLauncherEntry()
+        launch.value = systemLaunch(
+            intent = intent,
+            id = launch.value.search.id + 1,
+            initialKeyboard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && fromLauncher) {
+                InitialSearchKeyboard(waitForPlatformShow = true)
+            } else {
+                null
+            },
+        )
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -83,27 +124,33 @@ class SearchActivity : ComponentActivity() {
         outState.putBoolean(KEY_OPENS_SETTINGS, request.opensSettings)
     }
 
+    private fun Intent.isLauncherEntry() = action == Intent.ACTION_MAIN && hasCategory(Intent.CATEGORY_LAUNCHER)
+
     private fun systemLaunch(
         intent: Intent,
         savedState: Bundle? = null,
         id: Int = 1,
+        initialKeyboard: InitialSearchKeyboard? = null,
     ): SystemLaunch {
         val query = savedState?.getString(KEY_QUERY) ?: intent.getStringExtra(SearchManager.QUERY).orEmpty()
         val selectQuery = intent.getBooleanExtra(SearchManager.EXTRA_SELECT_QUERY, false)
-        val opensSettings = intent.action == SearchManager.INTENT_ACTION_SEARCH_SETTINGS
+        val intentOpensSettings = intent.action == SearchManager.INTENT_ACTION_SEARCH_SETTINGS
+        val opensSettings = savedState?.getBoolean(KEY_OPENS_SETTINGS, intentOpensSettings) ?: intentOpensSettings
         return SystemLaunch(
             search = SearchLaunchRequest(
                 id = savedState?.getInt(KEY_LAUNCH_ID, id) ?: id,
                 query = query.take(MAX_SEARCH_QUERY_LENGTH),
                 selectQuery = savedState?.getBoolean(KEY_SELECT_QUERY, selectQuery) ?: selectQuery,
             ),
-            opensSettings = savedState?.getBoolean(KEY_OPENS_SETTINGS, opensSettings) ?: opensSettings,
+            opensSettings = opensSettings,
+            initialKeyboard = initialKeyboard.takeUnless { opensSettings },
         )
     }
 
     private data class SystemLaunch(
         val search: SearchLaunchRequest,
         val opensSettings: Boolean,
+        val initialKeyboard: InitialSearchKeyboard?,
     )
 
     private companion object {
@@ -111,5 +158,21 @@ class SearchActivity : ComponentActivity() {
         const val KEY_QUERY = "launchQuery"
         const val KEY_SELECT_QUERY = "launchSelectQuery"
         const val KEY_OPENS_SETTINGS = "launchSettings"
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.Q)
+private fun View.skipOneUnfocusedRedraw() {
+    doOnAttach { decor ->
+        decor.viewTreeObserver.registerFrameCommitCallback {
+            if (decor.isAttachedToWindow && !decor.hasWindowFocus()) {
+                decor.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        decor.viewTreeObserver.removeOnPreDrawListener(this)
+                        return decor.hasWindowFocus()
+                    }
+                })
+            }
+        }
     }
 }

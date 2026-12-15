@@ -4,7 +4,7 @@
 
 Найдите вчерашний PDF, напишите контакту или посмотрите встречи на завтра из одной строки. Global Search показывает результаты прямо над клавиатурой, чтобы до ближайшего совпадения можно было дотянуться большим пальцем.
 
-**[Скачать APK](https://github.com/s1mad/global-search/releases/download/v1.0.0/global-search-1.0.0.apk)** · Версия 1.0.0 · Android 8 и новее · [Релизы](https://github.com/s1mad/global-search/releases) · [Сообщить об ошибке](https://github.com/s1mad/global-search/issues/new?template=bug.yml)
+**[Последний релиз](https://github.com/s1mad/global-search/releases/latest)** · Android 8 и новее · [Сообщить об ошибке](https://github.com/s1mad/global-search/issues/new?template=bug.yml)
 
 | Поиск по устройству | Перевод единиц | Оформление |
 |:---:|:---:|:---:|

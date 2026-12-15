@@ -46,6 +46,7 @@ internal sealed interface SettingsElementAction {
 
     data class Switch(
         val checked: Boolean,
+        val enabled: Boolean = true,
         val onCheckedChange: (Boolean) -> Unit,
     ) : SettingsElementAction
 
@@ -71,6 +72,7 @@ internal sealed interface SettingsElementAction {
         val valueRange: ClosedFloatingPointRange<Float>,
         val steps: Int,
         val onValueChange: (Float) -> Unit,
+        val enabled: Boolean = true,
         val onValueChangeFinished: () -> Unit,
     ) : SettingsElementAction
 }
@@ -136,6 +138,7 @@ internal fun SettingsElement(
                 slider.value = action.value
                 Slider(
                     state = slider,
+                    enabled = action.enabled,
                     onValueChange = action.onValueChange,
                     onValueChangeFinished = action.onValueChangeFinished,
                     modifier = Modifier.fillMaxWidth().semantics {
@@ -169,6 +172,7 @@ internal fun SettingsElement(
                     is SettingsElementAction.Switch -> {
                         Switch(
                             checked = action.checked,
+                            enabled = action.enabled,
                             onCheckedChange = null,
                             colors = SwitchDefaults.colors(uncheckedBorderColor = Color.Transparent),
                         )
@@ -210,7 +214,7 @@ private fun Modifier.settingsRowInteraction(action: SettingsElementAction): Modi
     }
 
     is SettingsElementAction.Switch -> {
-        toggleable(value = action.checked, role = Role.Switch, onValueChange = action.onCheckedChange)
+        toggleable(value = action.checked, enabled = action.enabled, role = Role.Switch, onValueChange = action.onCheckedChange)
     }
 
     is SettingsElementAction.Radio -> {

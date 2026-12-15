@@ -1,6 +1,8 @@
 package com.simad.global_search
 
 import com.simad.global_search.core.math.currency.QuickCurrency
+import com.simad.global_search.core.settings.AnimationPreferences
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.ContactMessenger
 import com.simad.global_search.core.settings.FileAccessMode
@@ -20,7 +22,7 @@ class SettingsExportCompatibilityTest {
         val defaults = PreferencesCodec.decodeSettings(null)
         val original = defaults.copy(historyEnabled = false, aliases = mapOf("example" to listOf("Example")))
         val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(original)).jsonObject
-        val old = JsonObject(full - setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies"))
+        val old = JsonObject(full - setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation"))
         assertEquals(original, PreferencesCodec.decodeImportedSettings(old.toString()))
         assertNull(PreferencesCodec.decodeImportedSettings(JsonObject(old - "historyEnabled").toString()))
     }
@@ -41,6 +43,32 @@ class SettingsExportCompatibilityTest {
         assertEquals(configured, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(configured)))
         val empty = configured.copy(suggestedCurrencies = emptySet())
         assertEquals(empty, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(empty)))
+    }
+
+    @Test
+    fun roundTripsAnimationChoicesAndNormalizesMalformedThresholds() {
+        val defaults = PreferencesCodec.decodeSettings(null)
+        val preferences = defaults.copy(
+            animation = AnimationPreferences(
+                enabled = false,
+                manualTypes = setOf(AnimationType.TEXT),
+                automaticTypes = setOf(AnimationType.SEARCH_RESULTS),
+                lowBattery = true,
+                powerSaver = true,
+                batteryThreshold = 35,
+                applyWhilePluggedIn = true,
+            ),
+        )
+        val exported = PreferencesCodec.encodeSettings(preferences)
+        assertEquals(preferences, PreferencesCodec.decodeSettings(exported))
+        assertEquals(preferences, PreferencesCodec.decodeImportedSettings(exported))
+
+        val fields = Json.parseToJsonElement(exported).jsonObject
+        val animation = fields.getValue("animation").jsonObject
+        val replaced = JsonObject(fields + ("animation" to JsonObject(animation + ("batteryThreshold" to JsonPrimitive(37)))))
+        val expected = preferences.copy(animation = preferences.animation.copy(batteryThreshold = 35))
+        assertEquals(expected, PreferencesCodec.decodeSettings(replaced.toString()))
+        assertEquals(expected, PreferencesCodec.decodeImportedSettings(replaced.toString()))
     }
 
     @Test

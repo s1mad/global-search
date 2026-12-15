@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.CopiedResult
 import com.simad.global_search.feature.search.presentation.SearchDraft
@@ -53,6 +54,7 @@ import com.simad.global_search.feature.search.ui.state.rememberSearchGridGenerat
 import com.simad.global_search.ui.components.inputBottomInsets
 import com.simad.global_search.ui.components.rankStartsAtLayoutStart
 import com.simad.global_search.ui.theme.MotionBox
+import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.delay
 
 private const val STARTUP_PROGRESS_DELAY_MS = 200L
@@ -108,7 +110,7 @@ internal fun SearchScreen(
         grid = viewport.grid,
         collapse = viewport.collapseMotion,
         placement = placement,
-        enabled = motionReady,
+        enabled = motionReady && animationsEnabled(AnimationType.SEARCH_RESULTS),
         generation = rememberSearchGridGeneration(entries),
         selectedId = primary?.id,
     )

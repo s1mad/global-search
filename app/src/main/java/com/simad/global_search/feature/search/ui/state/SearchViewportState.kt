@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.ui.animations.SearchPlacementLayout
 import com.simad.global_search.feature.search.ui.animations.SearchPlacementMotion
@@ -26,6 +27,7 @@ import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.search.ui.layout.SearchSectionLayout
 import com.simad.global_search.feature.search.ui.layout.captureCollapseTarget
 import com.simad.global_search.feature.search.ui.layout.key
+import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
@@ -47,7 +49,7 @@ internal sealed interface SearchScrollRequest {
 
 internal data class PendingSearchCollapse(
     val source: SearchSource,
-    val motion: SearchPlacementMotion,
+    val motion: SearchPlacementMotion?,
     val target: (List<SearchGridItem>) -> SearchCollapseTarget?,
 )
 
@@ -95,15 +97,20 @@ internal class SearchViewportState(
         entries: List<SearchGridItem>,
         placement: SearchPlacementLayout,
         activeMotion: SearchPlacementMotion?,
+        animated: Boolean = true,
         onCollapse: () -> Boolean,
     ) {
         val target = grid.captureCollapseTarget(sections, entries, viewport, source)
-        val motion = grid.captureSearchPlacement(
-            oldPlacement = placement,
-            newPlacement = placement,
-            previousMotion = activeMotion,
-            collapsingSource = source,
-        )
+        val motion = if (animated) {
+            grid.captureSearchPlacement(
+                oldPlacement = placement,
+                newPlacement = placement,
+                previousMotion = activeMotion,
+                collapsingSource = source,
+            )
+        } else {
+            null
+        }
         if (!onCollapse()) return
         scrollRequest = null
         pendingCollapse = PendingSearchCollapse(source, motion, target)
@@ -135,11 +142,12 @@ internal class SearchViewportState(
         val latestEntries by rememberUpdatedState(entries)
         val displayedExpansion by rememberUpdatedState(expanded)
         val dragged by grid.interactionSource.collectIsDraggedAsState()
+        val animated = animationsEnabled(AnimationType.SEARCH_RESULTS)
         val selected = selectedId
         LaunchedEffect(this, selected, results.any { it.id == selected }) {
             if (selectedId == selected && selected != null && results.none { it.id == selected }) selectedId = null
         }
-        LaunchedEffect(this) {
+        LaunchedEffect(this, animated) {
             snapshotFlow {
                 when {
                     dragged -> ScrollWork.Cancel
@@ -161,7 +169,7 @@ internal class SearchViewportState(
                             val index = latestEntries.indexOfFirst { it.key() == target.key }
                             if (index >= 0) grid.scrollToItem(index, target.offset)
                         }
-                        motion.run(grid)
+                        if (animated) motion?.run(grid)
                         if (pendingCollapse === collapse) pendingCollapse = null
                     }
 
@@ -181,7 +189,9 @@ internal class SearchViewportState(
 
                             is SearchScrollRequest.Selection -> {
                                 val index = latestEntries.indexOfFirst { it.result?.id == request.id }
-                                if (index >= 0) grid.animateScrollToItem(index)
+                                if (index >= 0) {
+                                    if (animated) grid.animateScrollToItem(index) else grid.scrollToItem(index)
+                                }
                             }
                         }
                         if (scrollRequest === request) scrollRequest = null

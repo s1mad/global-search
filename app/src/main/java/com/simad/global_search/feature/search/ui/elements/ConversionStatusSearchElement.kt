@@ -23,9 +23,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.presentation.SearchConversionStatus
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.ui.theme.animationsEnabled
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -51,7 +53,7 @@ internal fun ConversionStatusSearchElement(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
         ) {
-            if (loading) {
+            if (loading && animationsEnabled(AnimationType.TEXT)) {
                 ContainedLoadingIndicator(modifier = Modifier.size(24.dp))
             } else {
                 Icon(painter = painterResource(R.drawable.symbol_info), contentDescription = null)

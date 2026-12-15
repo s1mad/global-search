@@ -26,12 +26,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.ui.animations.PullRestFrame
 import com.simad.global_search.feature.search.ui.animations.animateSettingsPulse
 import com.simad.global_search.feature.search.ui.animations.settingsRevealDistance
 import com.simad.global_search.feature.search.ui.elements.SettingsPullIndicator
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.TrackLayoutReflow
+import com.simad.global_search.ui.theme.animationsEnabled
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -89,12 +91,17 @@ internal fun PullForSettings(
     val state = remember(grid, threshold) { SettingsPullState(threshold = threshold) }
     val latestOnOpenSettings by rememberUpdatedState(onOpenSettings)
     val label = stringResource(R.string.settings_open)
-    val revealDistance by settingsRevealDistance(state.distance)
+    val animated = animationsEnabled(AnimationType.PANELS)
+    val revealDistance = if (animated) settingsRevealDistance(state.distance).value else state.distance
     var frame by remember(state) { mutableStateOf(PullRestFrame) }
     var settledCompletion by remember(state) { mutableStateOf<Any?>(null) }
-    LaunchedEffect(state, state.completion) {
+    LaunchedEffect(state, state.completion, animated) {
         val completion = state.completion
-        animateSettingsPulse(start = frame, completed = completion != null) { frame = it }
+        if (animated) {
+            animateSettingsPulse(start = frame, completed = completion != null) { frame = it }
+        } else {
+            frame = PullRestFrame
+        }
         settledCompletion = completion
     }
     LaunchedEffect(state, enabled, state.confirmed, settledCompletion) {

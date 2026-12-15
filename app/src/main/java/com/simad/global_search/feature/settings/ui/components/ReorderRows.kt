@@ -34,8 +34,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -63,6 +65,7 @@ internal fun <T : Any> ReorderRows(
     reorder: (List<T>) -> Unit,
     content: @Composable (T, SettingsElementShape, @Composable () -> Unit) -> Unit,
 ) {
+    val animated = animationsEnabled(AnimationType.APPEARANCE)
     var order by remember { mutableStateOf(ids) }
     var dragging by remember { mutableStateOf<T?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
@@ -71,9 +74,9 @@ internal fun <T : Any> ReorderRows(
     val latestReorder by rememberUpdatedState(reorder)
     val latestIds by rememberUpdatedState(ids)
     LaunchedEffect(ids) { if (dragging == null) order = ids }
-    LaunchedEffect(dragging) {
+    LaunchedEffect(dragging, animated) {
         if (dragging == null) {
-            delay(AppMotion.SPATIAL_DURATION.toLong())
+            if (animated) delay(AppMotion.SPATIAL_DURATION.toLong())
             settling = false
         }
     }
@@ -84,12 +87,11 @@ internal fun <T : Any> ReorderRows(
         order.forEachIndexed { index, id ->
             key(id) {
                 val top = order.take(index).sumOf { heights[it] ?: 0 }.toFloat() + gap * index
-                val animatedTop by
-                    animateFloatAsState(
-                        top,
-                        if (settling && dragging != id) AppMotion.spatial() else snap(),
-                        label = "reorder:$id",
-                    )
+                val animatedTop = if (animated) {
+                    animateFloatAsState(top, if (settling && dragging != id) AppMotion.spatial() else snap(), label = "reorder:$id").value
+                } else {
+                    top
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

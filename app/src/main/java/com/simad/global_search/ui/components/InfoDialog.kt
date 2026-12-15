@@ -1,5 +1,6 @@
 package com.simad.global_search.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -55,8 +56,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.ui.theme.animationsEnabled
+import com.simad.global_search.ui.theme.withAnimationEnabled
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -75,7 +79,9 @@ internal fun InfoDialog(
     overKeyboard: Boolean = false,
     onDismissAccepted: (() -> Unit)? = null,
 ) {
-    val dismissProgress = remember { Animatable(1f) }
+    val dialogAnimation by rememberUpdatedState(animationsEnabled(AnimationType.APPEARANCE))
+    val backAnimation by rememberUpdatedState(animationsEnabled(AnimationType.BACK_PREVIEW))
+    val dismissProgress = remember { Animatable(if (dialogAnimation) 1f else 0f) }
     val backProgress = remember { Animatable(0f) }
     var closing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -96,26 +102,26 @@ internal fun InfoDialog(
         val action = actionIndex?.let(latestActions::getOrNull)
         (action?.onAccepted ?: onDismissAccepted)?.invoke()
         scope.launch {
-            dismissProgress.animateTo(
-                1f,
-                tween(300),
-            )
+            if (dialogAnimation) {
+                withAnimationEnabled({ dialogAnimation }) { dismissProgress.animateTo(1f, tween(300)) }
+            }
             latestDismiss()
             action?.onClick?.invoke()
         }
     }
-    LaunchedEffect(Unit) {
-        dismissProgress.animateTo(
-            0f,
-            tween(300),
-        )
+    LaunchedEffect(dialogAnimation) {
+        if (!closing) {
+            if (dialogAnimation) dismissProgress.animateTo(0f, tween(300)) else dismissProgress.snapTo(0f)
+        }
     }
+
+    fun slideProgress(): Float = if (dialogAnimation) dismissProgress.value else 0f
     val bottom = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding()
         .coerceAtLeast(16.dp)
     val content: @Composable () -> Unit = {
-        val dim = .22f * (1f - dismissProgress.value)
+        val dim = .22f * (1f - slideProgress())
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -142,7 +148,7 @@ internal fun InfoDialog(
                             0f,
                             1f,
                         ).transform(
-                            backProgress.value.coerceIn(
+                            (if (backAnimation) backProgress.value else 0f).coerceIn(
                                 0f,
                                 1f,
                             ),
@@ -150,7 +156,7 @@ internal fun InfoDialog(
                         val scale = 1f - .07f * progress
                         scaleX = scale
                         scaleY = scale
-                        translationY = (size.height + 48.dp.toPx()) * dismissProgress.value
+                        translationY = (size.height + 48.dp.toPx()) * slideProgress()
                     }.semantics { paneTitle = title }
                     .pointerInput(Unit) { detectTapGestures {} },
                 shape = RoundedCornerShape(42.5.dp),
@@ -225,23 +231,25 @@ internal fun InfoDialog(
             ),
         ) {
             val view = LocalView.current
-            val dim = .22f * (1f - dismissProgress.value)
+            val dim = .22f * (1f - slideProgress())
             SideEffect {
                 (view.parent as? DialogWindowProvider)?.window?.apply {
                     setDimAmount(dim)
                     setWindowAnimations(0)
                 }
             }
-            PredictiveBackHandler(!closing) { events ->
+            BackHandler(enabled = !closing && !backAnimation, onBack = { close() })
+            PredictiveBackHandler(enabled = !closing && backAnimation) { events ->
                 try {
-                    events.collect { backProgress.snapTo(it.progress) }
+                    events.collect { if (backAnimation) backProgress.snapTo(it.progress) }
                     close()
                 } catch (e: CancellationException) {
                     withContext(NonCancellable) {
-                        backProgress.animateTo(
-                            0f,
-                            tween(180),
-                        )
+                        if (backAnimation) {
+                            withAnimationEnabled({ backAnimation }) { backProgress.animateTo(0f, tween(180)) }
+                        } else {
+                            backProgress.snapTo(0f)
+                        }
                     }
                     throw e
                 }

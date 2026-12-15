@@ -12,6 +12,7 @@ import com.simad.global_search.platform.access.SearchAccessRequest
 data class SettingsEditorState(
     val iconSize: Float? = null,
     val iconCornerRadius: Float? = null,
+    val animationBatteryThreshold: Int? = null,
     val pendingImport: SearchPreferences? = null,
     val importNeedsFolderAccess: Boolean? = null,
 )
@@ -26,6 +27,9 @@ data class SettingsUiState(
 
     val iconCornerRadius: Float
         get() = editor.iconCornerRadius ?: preferences.iconCornerRadius
+
+    val animationBatteryThreshold: Int
+        get() = editor.animationBatteryThreshold ?: preferences.animation.batteryThreshold
 
     internal fun sourceAvailable(source: SearchSource): Boolean = device.permissions.canSearch(source, preferences)
 

@@ -51,9 +51,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.animationsEnabled
 
 @Composable
 internal fun ContextMenuDialog(
@@ -66,8 +68,10 @@ internal fun ContextMenuDialog(
     options: List<ContextMenuOption>,
     dismissOnSelection: Boolean = true,
 ) {
-    val visibility = remember { MutableTransitionState(false) }
     val visible = expanded && options.isNotEmpty()
+    val animated = animationsEnabled(AnimationType.APPEARANCE)
+    val stableVisibility = !animated && visible
+    val visibility = remember(animated, stableVisibility) { MutableTransitionState(stableVisibility) }
     visibility.targetState = visible
     if (!visibility.currentState && !visibility.targetState) return
     val currentTitle by rememberUpdatedState(title)

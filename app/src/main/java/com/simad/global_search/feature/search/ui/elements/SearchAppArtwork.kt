@@ -14,11 +14,13 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.core.graphics.get
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.ui.animations.LocalSearchTileReplacement
 import com.simad.global_search.platform.AppIcons
 import com.simad.global_search.ui.components.AppTileIcon
 import com.simad.global_search.ui.components.AppTileIconArtwork
 import com.simad.global_search.ui.theme.LocalIconGeneration
+import com.simad.global_search.ui.theme.animationsEnabled
 import com.simad.global_search.ui.theme.searchResultColor
 
 @Composable
@@ -26,6 +28,10 @@ internal fun SearchAppArtwork(
     component: ComponentName,
     size: Dp,
 ) {
+    if (!animationsEnabled(AnimationType.SEARCH_RESULTS)) {
+        AppTileIcon(component = component, size = size)
+        return
+    }
     val artwork = remember { TileArtworkBlend(component) }
     val layers = artwork.layers
     val iconGeneration = LocalIconGeneration.current

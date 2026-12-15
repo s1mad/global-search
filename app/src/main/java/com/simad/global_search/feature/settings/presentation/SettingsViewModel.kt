@@ -3,6 +3,7 @@ package com.simad.global_search.feature.settings.presentation
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.IconCorners
 import com.simad.global_search.data.device.DeviceDataRepository
 import com.simad.global_search.data.files.IndexedFolders
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @HiltViewModel
 class SettingsViewModel
@@ -105,6 +107,20 @@ class SettingsViewModel
                     editor.update { it.copy(iconCornerRadius = null) }
                 }
 
+                is SettingsEvent.PreviewAnimationBatteryThreshold -> {
+                    if (event.value.isFinite()) {
+                        val threshold = AnimationPreferences.normalizeThreshold(event.value.roundToInt())
+                        editor.update { it.copy(animationBatteryThreshold = threshold) }
+                    }
+                }
+
+                SettingsEvent.CommitAnimationBatteryThreshold -> {
+                    editor.value.animationBatteryThreshold?.let {
+                        save(SettingsEvent.AnimationBatteryThreshold(it))
+                    }
+                    editor.update { it.copy(animationBatteryThreshold = null) }
+                }
+
                 SettingsEvent.DismissSettingsImport -> {
                     editor.update { it.copy(pendingImport = null) }
                 }
@@ -112,7 +128,14 @@ class SettingsViewModel
                 is SettingsEvent.ImportSettings -> {
                     viewModelScope.launch {
                         val needsFolderAccess = folders.restoreSettings(event.settings)
-                        editor.update { it.copy(iconSize = null, iconCornerRadius = null, importNeedsFolderAccess = needsFolderAccess) }
+                        editor.update {
+                            it.copy(
+                                iconSize = null,
+                                iconCornerRadius = null,
+                                animationBatteryThreshold = null,
+                                importNeedsFolderAccess = needsFolderAccess,
+                            )
+                        }
                     }
                 }
 

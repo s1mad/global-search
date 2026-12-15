@@ -14,6 +14,8 @@ internal enum class SettingsSlot {
     IconPreview,
     ThemeColors,
     ThemeMode,
+    ManualAnimation,
+    AutomaticAnimation,
     QuickCurrencyFrom,
     QuickCurrencyTo,
     AddFolder,

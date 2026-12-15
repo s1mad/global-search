@@ -1,6 +1,10 @@
 package com.simad.global_search
 
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -18,12 +22,15 @@ import androidx.savedstate.read
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import androidx.savedstate.write
+import com.simad.global_search.core.settings.AnimationPreferences
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.navigation.AppNavigationSavedState
 import com.simad.global_search.navigation.AppPage
 import com.simad.global_search.navigation.SettingsEntry
 import com.simad.global_search.ui.navigation.AnimatedPageHost
+import com.simad.global_search.ui.theme.LocalAnimationPolicy
 import kotlinx.serialization.PolymorphicSerializer
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -71,6 +78,44 @@ class AppNavigationStateTest {
         compose.runOnIdle { launchId.intValue = 2 }
         compose.onNodeWithText("Settings for launch 2").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf(1), cleared) }
+    }
+
+    @Test
+    fun disablingBackPreviewKeepsPageUntilCommitAndRespectsCancellation() {
+        lateinit var activity: ComponentActivity
+        val backStack = mutableStateListOf<NavKey>(AppPage.SEARCH, SettingsEntry())
+        val preferences = AnimationPreferences(
+            manualTypes = AnimationType.entries.toSet() - setOf(AnimationType.BACK_PREVIEW, AnimationType.PAGE_TRANSITIONS),
+        )
+        compose.setContent {
+            activity = LocalActivity.current as ComponentActivity
+            CompositionLocalProvider(LocalAnimationPolicy provides preferences.resolve(null, false, false)) {
+                AnimatedPageHost(backStack = backStack) { page, _ ->
+                    Text(if (page is SettingsEntry) "Settings screen" else "Search screen")
+                }
+            }
+        }
+        compose.onNodeWithText("Settings screen").assertIsDisplayed()
+
+        val event = BackEventCompat(touchX = 0f, touchY = 200f, progress = 0.6f, swipeEdge = BackEventCompat.EDGE_LEFT)
+        compose.runOnIdle {
+            activity.onBackPressedDispatcher.dispatchOnBackStarted(event)
+            activity.onBackPressedDispatcher.dispatchOnBackProgressed(event)
+        }
+        compose.onNodeWithText("Search screen").assertDoesNotExist()
+        compose.onNodeWithText("Settings screen").assertIsDisplayed()
+
+        compose.runOnIdle { activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        compose.onNodeWithText("Settings screen").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(2, backStack.size) }
+
+        compose.runOnIdle {
+            activity.onBackPressedDispatcher.dispatchOnBackStarted(event)
+            activity.onBackPressedDispatcher.dispatchOnBackProgressed(event)
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
+        compose.onNodeWithText("Search screen").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf(AppPage.SEARCH), backStack.toList()) }
     }
 
     private class SettingsFixture(

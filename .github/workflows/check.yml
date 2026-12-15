@@ -91,6 +91,15 @@ jobs:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew check :app:assembleRelease --continue --console=plain
+      - name: Upload failed check reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-check-reports
+          path: |
+            app/build/test-results/**/TEST-*.xml
+            app/build/reports/lint-results-*.html
+          if-no-files-found: ignore
 
   check:
     name: ${{ github.event.pull_request.draft && 'check (draft)' || 'check' }}

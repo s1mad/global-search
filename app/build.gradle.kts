@@ -103,11 +103,7 @@ dependencies {
 }
 
 tasks.named("preBuild") {
-    dependsOn(":spotlessApply", prepareLicenseAssets)
-}
-
-tasks.named("check") {
-    dependsOn(":spotlessApply")
+    dependsOn(prepareLicenseAssets)
 }
 
 baselineProfile {

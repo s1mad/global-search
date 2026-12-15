@@ -13,7 +13,7 @@ plugins {
 
 tasks.named("check") {
     dependsOn(
-        "spotlessApply",
+        "spotlessCheck",
         ":app:lintRelease",
         ":app:testDebugUnitTest",
         ":benchmark:assembleBenchmarkRelease",

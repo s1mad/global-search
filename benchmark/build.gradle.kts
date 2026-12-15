@@ -35,7 +35,3 @@ dependencies {
     implementation(libs.androidx.test.uiautomator)
     implementation(libs.androidx.benchmark.macro.junit4)
 }
-
-tasks.named("preBuild") {
-    dependsOn(":spotlessApply")
-}

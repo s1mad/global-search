@@ -61,16 +61,17 @@ def mock_gh(args):
         head = pr["head"]["sha"]
         assert mutation["expectedHeadOid"] == head
         assert mutation["branch"]["branchName"] == BRANCH
-        addition, = mutation["fileChanges"]["additions"]
-        assert addition["path"] == "version-code.txt"
+        additions = {
+            entry["path"]: base64.b64decode(entry["contents"]).decode()
+            for entry in mutation["fileChanges"]["additions"]
+        }
+        assert "version-code.txt" in additions
+        assert set(additions) <= {"version-code.txt", "CHANGELOG.md"}
         state["counter_updates"] = state.get("counter_updates", 0) + 1
         new_head = state["updated_head"]
         pr["head"]["sha"] = new_head
-        state["files"][new_head] = sorted({*state["files"][head], addition["path"]})
-        state["contents"][new_head] = {
-            **state["contents"][head],
-            addition["path"]: base64.b64decode(addition["contents"]).decode(),
-        }
+        state["files"][new_head] = sorted({*state["files"][head], *additions})
+        state["contents"][new_head] = {**state["contents"][head], **additions}
         output = new_head
     elif args[0] == "api" and args[1].startswith(prefix + "git/commits/"):
         sha = args[1].split("/")[-1]
@@ -215,6 +216,11 @@ class ReleaseTest(unittest.TestCase):
             **changes,
         }
 
+    def pending_nightly(self, published, pending):
+        release = self.nightly(published)
+        release["body"] += f"\n<!-- global-search-nightly-pending:{self.target}:{pending} -->"
+        return release
+
     def test_source_version_only_allows_preparing_a_release_pr(self):
         self.state.write_text(json.dumps({
             "releases": [self.nightly(2)],
@@ -234,15 +240,25 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(result, "0\n")
         self.state.write_text(json.dumps({"releases": [self.nightly(2)]}))
         self.assertEqual(self.run_release_output("nightly-code"), "2\n")
+        self.state.write_text(json.dumps({"releases": [self.pending_nightly(2, 4)]}))
+        self.assertEqual(self.run_release_output("nightly-code"), "4\n")
+        self.state.write_text(json.dumps({"releases": [self.nightly(2, draft=True)]}))
+        self.assertEqual(self.run_release_output("nightly-code"), "0\n")
         marker = self.nightly(2)["body"]
+        pending_marker = self.pending_nightly(2, 4)["body"].splitlines()[-1]
         invalid = (
-            self.nightly(2, draft=True),
+            self.nightly(2, draft=True, author={"login": "github-actions[bot]"}),
             self.nightly(2, prerelease=False),
             self.nightly(2, author={"login": "github-actions[bot]"}),
             self.nightly(2, body="Missing marker"),
             self.nightly(2, body=f"{marker}\n{marker}"),
             self.nightly(2, body="<!-- global-search-nightly:invalid:2 -->"),
             self.nightly("02"), self.nightly("2100000001"),
+            self.pending_nightly(2, 1), self.pending_nightly(2, 2),
+            self.pending_nightly(2, "2100000001"),
+            self.nightly(2, body=f"{marker}\n{pending_marker}\n{pending_marker}"),
+            self.nightly(2, body=f"{marker}\n<!-- global-search-nightly-pending:invalid:4 -->"),
+            self.nightly(2, body=pending_marker),
         )
         for release in invalid:
             with self.subTest(release=release):
@@ -281,7 +297,15 @@ class ReleaseTest(unittest.TestCase):
             "files": {head: METADATA_FILES[:]},
             "contents": {
                 self.target: {"version.txt": "0.0.1\n", "version-code.txt": base_code + "\n"},
-                head: {"version.txt": version + "\n", ".release-please-manifest.json": json.dumps({".": version})},
+                head: {
+                    "version.txt": version + "\n",
+                    ".release-please-manifest.json": json.dumps({".": version}),
+                    "CHANGELOG.md": (
+                        f"# Changelog\n\n## [{version}]"
+                        f"(https://github.com/{REPO}/compare/v0.0.1...v{version}) (2026-12-17)\n"
+                        "\n[Another link](https://example.invalid/details)\n\n"
+                    ),
+                },
             },
             "updated_head": "c" * 40,
             "merge_sha": "d" * 40,
@@ -296,6 +320,10 @@ class ReleaseTest(unittest.TestCase):
         updated = state["updated_head"]
         self.assertEqual(state["counter_updates"], 1)
         self.assertEqual(state["contents"][updated]["version-code.txt"], "2\n")
+        self.assertEqual(
+            state["contents"][updated]["CHANGELOG.md"],
+            "# Changelog\n\n## 24.6.1 (2026-12-17)\n\n[Another link](https://example.invalid/details)\n\n",
+        )
         self.assertNotIn("merges", state)
         state["check_state"] = "SUCCESS"
         self.state.write_text(json.dumps(state))
@@ -313,11 +341,11 @@ class ReleaseTest(unittest.TestCase):
         state = json.loads(self.state.read_text())
         self.assertEqual(state["contents"][state["updated_head"]]["version-code.txt"], "2\n")
 
-        state.update(releases=[self.nightly(2)], updated_head="e" * 40)
+        state.update(releases=[self.pending_nightly(2, 3)], updated_head="e" * 40)
         self.state.write_text(json.dumps(state))
         self.run_release("merge", status=1)
         state = json.loads(self.state.read_text())
-        self.assertEqual(state["contents"][state["updated_head"]]["version-code.txt"], "3\n")
+        self.assertEqual(state["contents"][state["updated_head"]]["version-code.txt"], "4\n")
         self.assertEqual(state["counter_updates"], 2)
 
         state["check_state"] = "SUCCESS"
@@ -348,6 +376,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_merged_release_retries_use_the_same_commit_and_clear_the_label(self):
         self.set_version("0.1.0", "3")
+        (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## 0.1.0 (2026-12-17)\n\nRelease notes\n")
         merged = self.commit("chore(master): release 0.1.0")
         latest = self.commit("Advance master after release PR")
         state = self.prepare_pr("0.1.0")
@@ -364,7 +393,7 @@ class ReleaseTest(unittest.TestCase):
         apk = self.root / "global-search-0.1.0.apk"
         apk.write_bytes(b"mock artifact")
         state = json.loads(self.state.read_text())
-        state["releases"][0] = self.nightly(3)
+        state["releases"][0] = self.pending_nightly(2, 3)
         self.state.write_text(json.dumps(state))
         self.run_release("pending", status=1, GITHUB_SHA=latest)
         self.run_release("publish", status=1, APK_PATH=str(apk), **release)

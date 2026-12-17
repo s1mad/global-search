@@ -47,19 +47,42 @@ find_release() {
 }
 
 nightly_version_code() {
-  local release code
+  local release codes published pending
   release=$(find_release nightly) || return
   if [[ "$release" == null ]]; then
     printf '0\n'
     return
   fi
-  code=$(jq -er --arg actor "${APP_SLUG:?}[bot]" '
-    select(.draft == false and .prerelease == true and .author.login == $actor) |
-    (.body // "") | split("\n") | map(select(contains("<!-- global-search-nightly:"))) |
-    select(length == 1) | .[0] |
-    capture("^<!-- global-search-nightly:[0-9a-f]{40}:(?<code>[1-9][0-9]{0,9}) -->$").code
+  codes=$(jq -er --arg actor "${APP_SLUG:?}[bot]" '
+    def code($kind):
+      ("<!-- global-search-nightly" + $kind + ":") as $prefix |
+      ($prefix + "[0-9a-f]{40}:(?<code>[1-9][0-9]{0,9}) -->$") as $pattern |
+      map(select(contains($prefix))) |
+      if length == 0 then null
+      elif length == 1 and (.[0] | test("^" + $pattern)) then .[0] | capture($pattern).code
+      else error("Invalid Nightly release marker")
+      end;
+    select(.prerelease == true and .author.login == $actor) |
+    if .draft == true then "0"
+    elif .draft == false then
+      (.body // "") | split("\n") |
+      [code(""), code("-pending")] | select(.[0] != null) | @tsv
+    else empty
+    end
   ' <<< "$release") || fail "The Nightly release has invalid version metadata."
-  version_code "$code"
+  if [[ "$codes" == 0 ]]; then
+    printf '0\n'
+    return
+  fi
+  read -r published pending <<< "$codes"
+  published=$(version_code "$published") || return
+  if [[ -n "$pending" ]]; then
+    pending=$(version_code "$pending") || return
+    ((pending > published)) || fail "The Nightly reservation must advance the published code."
+    printf '%s\n' "$pending"
+  else
+    printf '%s\n' "$published"
+  fi
 }
 
 next_version_code() {
@@ -200,16 +223,17 @@ read_remote_file() {
 }
 
 write_release_code() {
-  local head=$1 code=$2 payload
+  local head=$1 code=$2 changelog=$3 payload
   payload=$(jq -n --arg repo "$GITHUB_REPOSITORY" --arg branch "$release_branch" \
-    --arg head "$head" --arg contents "$(printf '%s\n' "$code" | base64)" '
+    --arg head "$head" --arg contents "$(printf '%s\n' "$code" | base64)" --arg changelog "$changelog" '
     {
       query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
       variables: {input: {
         branch: {repositoryNameWithOwner: $repo, branchName: $branch},
         expectedHeadOid: $head,
         message: {headline: "build: increment Android version code"},
-        fileChanges: {additions: [{path: "version-code.txt", contents: $contents}]}
+        fileChanges: {additions: ([{path: "version-code.txt", contents: $contents}] +
+          if $changelog == "" then [] else [{path: "CHANGELOG.md", contents: $changelog}] end)}
       }}
     }
   ')
@@ -273,8 +297,22 @@ merge_release_pr() {
     ((code > old_code && code <= next_code)) ||
       fail "The release PR has an invalid Android version code."
   fi
-  if ((code < next_code)); then
-    head=$(write_release_code "$head" "$next_code")
+  local changelog="" original normalized comparison
+  if [[ "$old_version" == "$source_version" ]]; then
+    comparison="## [$version](https://github.com/$GITHUB_REPOSITORY/compare/v$source_version...v$version)"
+    original=$(read_remote_file "$head" CHANGELOG.md | jq -Rs .)
+    normalized=$(jq -c --arg link "$comparison" --arg title "## $version" '
+      split("\n") | (map(startswith("## ")) | index(true)) as $first |
+      if $first != null and (.[$first] | startswith($link)) then
+        .[$first] |= ($title + ltrimstr($link))
+      else . end | join("\n")
+    ' <<< "$original")
+    if [[ "$normalized" != "$original" ]]; then
+      changelog=$(jq -r '@base64' <<< "$normalized")
+    fi
+  fi
+  if ((code < next_code)) || [[ -n "$changelog" ]]; then
+    head=$(write_release_code "$head" "$next_code" "$changelog")
     [[ "$head" =~ $commit_sha ]]
     files=$(release_pr_files "$base" "$head")
   fi
@@ -362,7 +400,8 @@ reserve_draft() {
   notes=$(awk -v version="$RELEASE_VERSION" '
     /^## / {
       if (matched) exit
-      matched = $0 == "## " version || index($0, "## [" version "](") == 1
+      matched = $0 == "## " version || index($0, "## " version " (") == 1 ||
+        index($0, "## [" version "](") == 1
       next
     }
     matched { print }

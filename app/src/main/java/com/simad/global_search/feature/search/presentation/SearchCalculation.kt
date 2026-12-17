@@ -8,6 +8,11 @@ import com.simad.global_search.core.search.SourceQuery
 import com.simad.global_search.feature.search.model.SearchAnalysis
 import com.simad.global_search.feature.search.model.SearchProviderPhase
 
+internal enum class SearchKeyboardAction {
+    SubmitResult,
+    InsertLineBreak,
+}
+
 internal data class SearchCalculation(
     val numericKeyboard: Boolean = false,
     val drafts: SearchDrafts = SearchDrafts(),
@@ -24,15 +29,12 @@ internal data class SearchCalculation(
     val focusedDraftId: Int? get() = drafts.focusedId
     val showControls: Boolean get() = available && (startsWithDigit || calculatorMode || focusedDraftId != null)
 
-    fun edit(
-        text: String,
-        insertedLineBreak: Boolean,
-    ): SearchTextEdit? {
+    val keyboardAction: SearchKeyboardAction
+        get() = if (calculatorMode) SearchKeyboardAction.InsertLineBreak else SearchKeyboardAction.SubmitResult
+
+    fun edit(text: String): SearchTextEdit {
         val limited = text.take(MAX_SEARCH_QUERY_LENGTH)
-        val hasLineBreak = '\n' in limited || '\r' in limited
-        val acceptsLineBreaks = (insertedLineBreak || hasLineBreak) && acceptsLineBreaks(limited)
-        if (insertedLineBreak && !calculatorMode && !acceptsLineBreaks) return null
-        return if (hasLineBreak && acceptsLineBreaks) {
+        return if (('\n' in limited || '\r' in limited) && acceptsLineBreaks(limited)) {
             normalizeCalculation(limited)
         } else {
             SearchTextEdit(limited.replace('\n', ' ').replace('\r', ' '))

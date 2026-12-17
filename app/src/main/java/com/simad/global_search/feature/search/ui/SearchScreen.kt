@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -29,9 +30,12 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AnimationType
+import com.simad.global_search.feature.search.model.SearchInput
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.CopiedResult
 import com.simad.global_search.feature.search.presentation.SearchDraft
+import com.simad.global_search.feature.search.presentation.SearchKeyboardAction
+import com.simad.global_search.feature.search.presentation.SearchTextEdit
 import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.answerDisplay
 import com.simad.global_search.feature.search.ui.animations.rememberSearchSectionMotion
@@ -43,6 +47,7 @@ import com.simad.global_search.feature.search.ui.elements.SearchGridContent
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
 import com.simad.global_search.feature.search.ui.input.SearchEditor
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
+import com.simad.global_search.feature.search.ui.input.insertMath
 import com.simad.global_search.feature.search.ui.input.rememberSearchEditor
 import com.simad.global_search.feature.search.ui.input.rememberSearchImeDismissal
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
@@ -57,9 +62,8 @@ import com.simad.global_search.ui.components.rankStartsAtLayoutStart
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
 import com.simad.global_search.ui.theme.MotionBox
 import com.simad.global_search.ui.theme.animationsEnabled
-import kotlinx.coroutines.delay
-
-private const val STARTUP_PROGRESS_DELAY_MS = 200L
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 internal fun SearchScreen(
@@ -73,6 +77,8 @@ internal fun SearchScreen(
     onSubmitResult: (SearchResult) -> Unit,
     onOpenSettings: () -> Unit,
     onConfigureAccess: (SearchSource) -> Unit,
+    editorInput: StateFlow<SearchInput>? = null,
+    editorModifier: Modifier = Modifier,
 ) {
     var motionReady by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.appsReadyForInitialDisplay) {
@@ -82,52 +88,61 @@ internal fun SearchScreen(
         }
     }
     val viewport = screenState.viewport
-    val editor = rememberSearchEditor(screenState.selection)
+    val editor = rememberSearchEditor(screenState.queryField)
+    val queryResets = remember { Channel<String>(Channel.CONFLATED) }
+    val latestViewport by rememberUpdatedState(viewport)
+    LaunchedEffect(queryResets) {
+        for (nextQuery in queryResets) latestViewport.resetPosition(nextQuery)
+    }
     val keyboardDismissal = rememberSearchImeDismissal(active || LocalScreenReceivingInput.current)
-    val query = editor.value(uiState.input.text)
     val calculation = uiState.calculation
     val focusedDraft = calculation.drafts.drafts
         .firstOrNull { it.id == calculation.focusedDraftId }
         .takeIf { calculation.workspaceVisible }
 
     val layout = uiState.sections
-    val loadingInitialResults = layout.showLoading && !uiState.displayReady && query.text.isBlank()
-    var startupProgressVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(loadingInitialResults) {
-        if (loadingInitialResults) {
-            delay(STARTUP_PROGRESS_DELAY_MS)
-            startupProgressVisible = true
-        }
-    }
     val rankAtStart = rankStartsAtLayoutStart(uiState.preferences.leftHanded, LocalLayoutDirection.current)
     val sections = rememberSearchSectionLayouts(layout, rankAtStart)
     val entries = remember(sections, layout.hasStatus) { sections.gridItems(showStatus = layout.hasStatus) }
     val results = remember(sections) { sections.flatMap { it.keyboardResults } }
-    val primary = if (query.text.isNotBlank() && focusedDraft == null) viewport.selectedResult(results) else null
+    val primary = if (uiState.input.text.isNotBlank() && focusedDraft == null) viewport.selectedResult(results) else null
     val submit = primary?.takeIf { uiState.resultsCurrent && uiState.hasCurrentResults(it.source) }
     val density = LocalDensity.current
     val placement = remember(sections, entries, density) {
         searchPlacementLayout(sections, entries, density, SearchGridItem::key)
     }
-    val motion = rememberSearchSectionMotion(
-        grid = viewport.grid,
-        collapse = viewport.collapseMotion,
-        placement = placement,
-        enabled = motionReady && animationsEnabled(AnimationType.SEARCH_RESULTS),
-        generation = rememberSearchGridGeneration(entries),
-        selectedId = primary?.id,
-    )
+
+    fun currentQuery(): String = editorInput?.value?.text ?: uiState.input.text
 
     fun editQuery(
+        text: String,
+        editQuery: (String) -> SearchTextEdit,
+    ): SearchTextEdit {
+        val previous = currentQuery()
+        val edit = editQuery(text)
+        if (previous != edit.text) queryResets.trySend(edit.text)
+        return edit
+    }
+
+    fun editQueryField(
         value: TextFieldValue,
-        insertedLineBreak: Boolean,
+        edit: (String) -> SearchTextEdit,
     ) {
-        val edit = inputActions.editQuery(value.text, insertedLineBreak)
-        if (edit == null) {
-            submit?.let(onSubmitResult)
-        } else {
-            editor.applyEdit(value, edit)
-            if (query.text != edit.text) viewport.resetPosition(nextQuery = edit.text)
+        editor.applyEdit(value, editQuery(value.text, edit))
+    }
+
+    fun performKeyboardAction() {
+        val currentQuery = currentQuery()
+        if (editor.queryField.text.toString() != currentQuery) return
+        when (inputActions.keyboardAction?.invoke() ?: calculation.keyboardAction) {
+            SearchKeyboardAction.SubmitResult -> {
+                if (currentQuery == uiState.input.text) submit?.let(onSubmitResult)
+            }
+
+            SearchKeyboardAction.InsertLineBreak -> {
+                val value = editor.value(currentQuery).insertMath("\n", cursorBack = 0)
+                editQueryField(value, inputActions.editCalculationQuery)
+            }
         }
     }
 
@@ -138,17 +153,18 @@ internal fun SearchScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .inputBottomInsets()
             .onPreviewKeyEvent { event ->
-                if (!active || focusedDraft != null || results.isEmpty() || event.type != KeyEventType.KeyDown) {
+                if (!active || focusedDraft != null || event.type != KeyEventType.KeyDown) {
                     false
                 } else {
                     when (event.key) {
                         Key.DirectionUp, Key.DirectionDown -> {
-                            viewport.moveSelection(results, up = event.key == Key.DirectionUp)
-                            true
+                            if (results.isNotEmpty()) viewport.moveSelection(results, up = event.key == Key.DirectionUp)
+                            results.isNotEmpty()
                         }
 
                         Key.Enter, Key.NumPadEnter -> {
-                            !calculation.calculatorMode && submit?.let(onSubmitResult) != null
+                            performKeyboardAction()
+                            true
                         }
 
                         else -> {
@@ -158,6 +174,17 @@ internal fun SearchScreen(
                 }
             },
     ) {
+        val motion = rememberSearchSectionMotion(
+            grid = viewport.grid,
+            collapse = viewport.collapseMotion,
+            placement = placement,
+            appResultQuery = uiState.results.providers[SearchSource.APPS]
+                ?.origin
+                ?.query,
+            enabled = motionReady && animationsEnabled(AnimationType.SEARCH_RESULTS),
+            generation = rememberSearchGridGeneration(entries),
+            selectedId = primary?.id,
+        )
         Column(modifier = Modifier.fillMaxSize()) {
             SearchResultsGrid(
                 viewport = viewport,
@@ -167,7 +194,6 @@ internal fun SearchScreen(
                 active = active,
                 keyboardDismissal = keyboardDismissal,
                 fieldOverlap = if (calculation.showControls) 0 else editor.height,
-                measurementIdentity = uiState.results.query,
                 status = uiState.message?.text,
                 emptyMessage = layout.emptyMessage,
                 onOpenSettings = onOpenSettings,
@@ -179,10 +205,13 @@ internal fun SearchScreen(
             ) { entry, modifier ->
                 SearchGridContent(
                     entry = entry,
+                    resultQuery = entry.result?.source?.let { uiState.sources[it]?.origin?.query },
                     selected = entry.result?.id == primary?.id && primary != null,
                     actions = resultActions,
                     calculationResultEnabled = entry.result?.source?.let(uiState::hasCurrentResults) == true,
-                    onQueryReplacement = { text -> editQuery(TextFieldValue(text = text, selection = TextRange(text.length)), false) },
+                    onQueryReplacement = { text ->
+                        editQueryField(TextFieldValue(text = text, selection = TextRange(text.length)), inputActions.replaceQuery)
+                    },
                     draftContent = { item, draftModifier ->
                         val draft = item.draft
                         CalculationDraftSearchElement(
@@ -206,14 +235,17 @@ internal fun SearchScreen(
             }
             SearchEditor(
                 state = editor,
-                query = query,
-                searching = layout.showLoading && (!loadingInitialResults || startupProgressVisible),
+                displayedQuery = uiState.input.text,
+                editorInput = editorInput,
+                modifier = editorModifier,
                 calculation = calculation,
                 focusedDraft = focusedDraft,
                 active = active,
                 keyboardDismissal = keyboardDismissal,
                 actions = inputActions,
-                onQueryEdit = ::editQuery,
+                onQueryInput = { editQuery(it, inputActions.editQuery) },
+                onQueryEdit = { editQueryField(it, inputActions.editQuery) },
+                onKeyboardAction = ::performKeyboardAction,
             )
         }
     }

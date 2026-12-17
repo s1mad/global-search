@@ -2,7 +2,6 @@ package com.simad.global_search.feature.search.ui.animations
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationSource
 import androidx.compose.foundation.layout.imeAnimationTarget
@@ -17,7 +16,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInParent
@@ -36,14 +37,16 @@ internal data class SearchSectionMotion(
     val grid: LazyGridState,
     val placement: SearchPlacementLayout,
     val motion: SearchPlacementMotion?,
-    val collapsing: Boolean,
     val enabled: Boolean,
     val generation: Int,
-    val viewportResizing: Boolean,
     val selectedId: String?,
     val visibility: SearchVisibilityFrame,
     val upperEdgeKeys: State<Set<Any>>,
+    val revealSpace: State<SearchRevealSpace>?,
+    private val positioned: State<Boolean>,
 ) {
+    fun canMove(): Boolean = positioned.value
+
     fun pulseTileReplacement(key: Any) {
         if (enabled && motion?.returnsOnCollapse(key) != true) visibility.state.pulseTileReplacement(key)
     }
@@ -59,17 +62,18 @@ internal fun Modifier.searchSectionMotion(
     appEdge: Boolean = false,
 ): Modifier = with(sectionMotion) {
     val key = entry.key()
-    val reflow = LocalLayoutReflow.current
-
-    fun canMove() = motion != null && enabled && !viewportResizing && (
-        collapsing || (!grid.isScrollInProgress && reflow?.isRunning != true)
-    )
     val card = key in sectionMotion.placement.cards
     val pinned = if (card && enabled) keepUpperEdgeItem(key in upperEdgeKeys.value || motion?.keepsUpperEdgeItem(key) == true) else false
     val placementModifier = when {
         motion == null || !enabled -> Modifier
+
         pinned -> Modifier.placeUpperEdgeItem(grid, key, motion, ::canMove)
-        else -> Modifier.absoluteOffset { motion.place(key, grid.layoutInfo, positioned = canMove()) }
+
+        else -> Modifier.graphicsLayer {
+            val offset = motion.place(key, grid.layoutInfo, positioned = canMove())
+            translationX = offset.x.toFloat()
+            translationY = offset.y.toFloat()
+        }
     }
     val display = this@searchSectionMotion
         .searchResultMotion(
@@ -90,7 +94,7 @@ internal fun Modifier.searchSectionMotion(
             motion = motion,
             appEdge = appEdge,
             tile = key in sectionMotion.placement.tiles,
-            usePlacement = ::canMove,
+            revealSpace = revealSpace,
         )
     } else {
         display
@@ -133,6 +137,7 @@ internal fun rememberSearchSectionMotion(
     grid: LazyGridState,
     collapse: SearchPlacementMotion?,
     placement: SearchPlacementLayout,
+    appResultQuery: String?,
     enabled: Boolean,
     generation: Int,
     selectedId: String?,
@@ -140,7 +145,7 @@ internal fun rememberSearchSectionMotion(
     SideEffect { collapse?.updateDestination(placement) }
     val resizing = keyboardIsResizingResults()
     val visibility = rememberSearchItemVisibility(grid, placement, enabled)
-    val move = rememberSearchPlacement(grid, placement, enabled = enabled && !resizing, collapse = collapse, visibility = visibility.state)
+    val move = rememberSearchPlacement(grid, placement, appResultQuery, enabled = enabled && !resizing, collapse = collapse, visibility = visibility.state)
     val upperEdgeKeys = remember(grid) {
         derivedStateOf {
             val layout = grid.layoutInfo
@@ -149,45 +154,66 @@ internal fun rememberSearchSectionMotion(
                 .mapTo(mutableSetOf()) { it.key }
         }
     }
+    val motion = collapse ?: move
+    val layoutReflow = LocalLayoutReflow.current
+    val positioned = remember(grid, motion, collapse, enabled, resizing, layoutReflow) {
+        derivedStateOf {
+            motion != null && enabled && !resizing && (collapse != null || (!grid.isScrollInProgress && layoutReflow?.isRunning != true))
+        }
+    }
+    val revealSpace = remember(grid, motion, positioned, visibility) {
+        motion?.let { derivedStateOf { it.revealSpace(grid.layoutInfo, positioned.value, visibility) } }
+    }
     return SearchSectionMotion(
         grid = grid,
         placement = placement,
-        motion = collapse ?: move,
-        collapsing = collapse != null,
+        motion = motion,
         enabled = enabled,
         generation = generation,
-        viewportResizing = resizing,
         selectedId = selectedId,
         visibility = visibility,
         upperEdgeKeys = upperEdgeKeys,
+        revealSpace = revealSpace,
+        positioned = positioned,
     )
 }
 
 private class SearchPlacementHistory {
     var layout: SearchPlacementLayout? = null
     var motion: SearchPlacementMotion? = null
+    var appResultQuery: String? = null
 }
 
 @Composable
 private fun rememberSearchPlacement(
     grid: LazyGridState,
     layout: SearchPlacementLayout,
+    appResultQuery: String?,
     enabled: Boolean,
     collapse: SearchPlacementMotion?,
     visibility: SearchItemVisibility,
 ): SearchPlacementMotion? {
     val history = remember(grid) { SearchPlacementHistory() }
     val motion = remember(layout, enabled, collapse) {
-        val old = history.layout
-        if (enabled && collapse == null && old != null && old != layout && !grid.isScrollInProgress) {
-            grid.captureSearchPlacement(old, layout, previousMotion = history.motion, stillPainted = visibility::paints)
-        } else {
-            null
+        Snapshot.withoutReadObservation {
+            val old = history.layout
+            if (enabled && collapse == null && old != null && old != layout && !grid.isScrollInProgress) {
+                grid.captureSearchPlacement(
+                    old,
+                    layout,
+                    previousMotion = history.motion,
+                    appQueryChanged = history.appResultQuery != null && appResultQuery != null && history.appResultQuery != appResultQuery,
+                    stillPainted = visibility::paints,
+                )
+            } else {
+                null
+            }
         }
     }
     SideEffect {
         history.layout = layout
         history.motion = collapse ?: motion
+        history.appResultQuery = appResultQuery
     }
     LaunchedEffect(motion) {
         motion?.run(grid, visibility::paints)

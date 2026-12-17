@@ -11,13 +11,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.input.TextFieldValue
 import com.simad.global_search.ui.components.bottomHalfBackground
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
@@ -25,11 +26,11 @@ import com.simad.global_search.ui.theme.rememberLayoutVisibility
 
 @Composable
 internal fun SearchInputBar(
-    query: TextFieldValue,
+    query: TextFieldState,
+    inputTransformation: InputTransformation,
     focusRequester: FocusRequester,
-    onQueryChange: (TextFieldValue) -> Unit,
-    onSubmit: () -> Unit,
-    searching: Boolean,
+    onClearQuery: () -> Unit,
+    onKeyboardAction: () -> Unit,
     calculatorMode: Boolean,
     showCalculatorControls: Boolean,
     numericKeyboard: Boolean,
@@ -66,11 +67,11 @@ internal fun SearchInputBar(
             .bottomHalfBackground(MaterialTheme.colorScheme.background),
     ) {
         SearchField(
-            value = query,
-            onValueChange = onQueryChange,
-            onSubmit = onSubmit,
+            state = query,
+            inputTransformation = inputTransformation,
+            onClearQuery = onClearQuery,
+            onKeyboardAction = onKeyboardAction,
             focusRequester = focusRequester,
-            searching = searching,
             numericKeyboard = showCalculatorControls && numericKeyboard,
             multiline = calculatorMode,
             onFocused = onFocus,

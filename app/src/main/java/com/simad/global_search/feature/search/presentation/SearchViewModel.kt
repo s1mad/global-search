@@ -3,6 +3,7 @@ package com.simad.global_search.feature.search.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.simad.global_search.core.math.calculator.MathInput
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.data.device.DeviceDataRepository
 import com.simad.global_search.data.preferences.PreferencesRepository
@@ -10,6 +11,7 @@ import com.simad.global_search.data.web.WebsiteArtwork
 import com.simad.global_search.di.CpuDispatcher
 import com.simad.global_search.feature.search.engine.SearchCoordinator
 import com.simad.global_search.feature.search.engine.SearchUpdate
+import com.simad.global_search.feature.search.engine.searchConfiguration
 import com.simad.global_search.feature.search.model.ConversionAction
 import com.simad.global_search.feature.search.model.ResultAction
 import com.simad.global_search.feature.search.model.SearchInput
@@ -57,6 +59,8 @@ class SearchViewModel
         private val initialPreferences = preferences.state.value
         private val websiteIcons = websiteArtwork.observe()
         private val initialInput = if (isNewLaunch) SearchInput.start(initialQuery) else restoreInput(initialQuery)
+        private val _editorInput = MutableStateFlow(initialInput)
+        internal val editorInput = _editorInput.asStateFlow()
         private val _uiState = MutableStateFlow(
             SearchUiState(
                 input = initialInput,
@@ -76,7 +80,10 @@ class SearchViewModel
         internal val uiState = _uiState.asStateFlow()
 
         private val sessions = MutableStateFlow(_uiState.value.session())
-        private var latestUpdate: SearchUpdate? = null
+        internal val pendingInputRevision: Long?
+            get() = sessions.value.inputRevision.takeUnless { it == _uiState.value.inputRevision }
+
+        private var displayedUpdate: SearchUpdate? = null
         private var copyFeedback: Job? = null
         private var copySequence = 0L
         private val draftJobs = mutableMapOf<Int, Job>()
@@ -84,18 +91,26 @@ class SearchViewModel
         internal fun resultForKeyboardSelection(
             displayedState: SearchUiState,
             result: SearchResult,
-        ): SearchResult? = resultForKeyboardSelection(displayedState, uiState.value, result)
+        ): SearchResult? {
+            val current = _uiState.value
+            if (current.session() != sessions.value) return null
+            val latest = current.copy(preferences = preferences.state.value, device = device.state.value)
+            return resultForKeyboardSelection(displayedState, latest, result)
+        }
 
         internal fun actionForSelection(selection: SearchResultSelection): ResultAction? = actionForSelection(selection, uiState.value.preferences)
 
         internal fun changeConversion(
             result: SearchResult,
             action: ConversionAction,
-        ): String? = changeConversion(result, action, _uiState.value.input)
+        ): String? {
+            if (_uiState.value.session() != sessions.value) return null
+            return changeConversion(result, action, editorInput.value)
+        }
 
         init {
             val state = _uiState.value
-            if (isNewLaunch) saveInput(state)
+            if (isNewLaunch) saveInput(initialInput)
             if (isNewLaunch) {
                 savedState[KEY_LAUNCH_ID] = launchId
                 savedState.remove<ArrayList<String>>(KEY_EXPANSION)
@@ -107,7 +122,14 @@ class SearchViewModel
                 .forEach(::assessDraft)
             viewModelScope.launch {
                 preferences.state.collect { updated ->
-                    publish(_uiState.value.copy(preferences = updated))
+                    val configuration = updated.searchConfiguration()
+                    val updatedState = _uiState.value.copy(preferences = updated)
+                    if (configuration != sessions.value.configuration) {
+                        sessions.value = sessions.value.copy(configuration = configuration)
+                        publishInput(updatedState)
+                    } else {
+                        publish(updatedState)
+                    }
                 }
             }
             viewModelScope.launch {
@@ -126,8 +148,7 @@ class SearchViewModel
                                 }
                                 coordinator.search(sessions).collect { update ->
                                     if (update.session == sessions.value) {
-                                        latestUpdate = update
-                                        publish(_uiState.value)
+                                        publishInput(_uiState.value, update)
                                     }
                                 }
                             }
@@ -149,12 +170,20 @@ class SearchViewModel
             return true
         }
 
-        internal fun editQuery(
-            text: String,
-            insertedLineBreak: Boolean,
-        ): SearchTextEdit? {
-            val edit = _uiState.value.calculation.edit(text, insertedLineBreak) ?: return null
-            if (edit.text != _uiState.value.input.text) onEvent(SearchEvent.QueryChanged(edit.text))
+        internal fun editQuery(text: String): SearchTextEdit = applyQueryEdit(_uiState.value.calculation.edit(text), manual = true)
+
+        internal fun replaceQuery(text: String): SearchTextEdit = applyQueryEdit(_uiState.value.calculation.edit(text))
+
+        internal fun editCalculationQuery(text: String): SearchTextEdit = applyQueryEdit(normalizeCalculation(text))
+
+        private fun applyQueryEdit(
+            edit: SearchTextEdit,
+            manual: Boolean = false,
+        ): SearchTextEdit {
+            val next = editorInput.value.changeQuery(edit.text)
+            if (next != editorInput.value || (!manual && pendingInputRevision != null)) {
+                changeInput(next, manual = manual)
+            }
             return edit
         }
 
@@ -230,7 +259,7 @@ class SearchViewModel
         fun onEvent(event: SearchEvent) {
             when (event) {
                 is SearchEvent.QueryChanged -> {
-                    changeInput(clearMessage = true) { it.changeQuery(event.query) }
+                    changeInput(editorInput.value.changeQuery(event.query))
                 }
 
                 is SearchEvent.ResultOpened -> {
@@ -280,51 +309,97 @@ class SearchViewModel
             }
         }
 
-        private fun publish(state: SearchUiState) {
+        private fun publish(
+            state: SearchUiState,
+            update: SearchUpdate? = null,
+        ) {
+            if (update != null) {
+                displayedUpdate = displayedUpdate?.let(update::keepPendingSectionsFrom) ?: update
+            }
             val session = state.session()
-            val update = latestUpdate
-            val current = update?.session == session
-            val displayed = update?.forSession(session) ?: session.emptyState()
-            val candidate = state.copy(results = displayed, resultsCurrent = current)
+            val displayed = displayedUpdate
+            val candidate = state.copy(
+                results = displayed?.forSession(session) ?: session.emptyState(),
+                resultsCurrent = displayed?.session == session,
+            )
             val expansion = candidate.expansion?.withCurrentResults(candidate)
             if (expansion != candidate.expansion || expansion?.save() != savedState.get<ArrayList<String>>(KEY_EXPANSION)) {
                 savedState[KEY_EXPANSION] = expansion?.save()
             }
-            _uiState.value = candidate
+            val prepared = candidate
                 .copy(
                     displayReady = candidate.displayReady || candidate.appsReadyForInitialDisplay,
                     expansion = expansion,
                     calculation = candidate.calculation.prepare(candidate),
                 ).prepareSections(previous = _uiState.value)
-            sessions.value = session
+            _uiState.value = if (session != sessions.value && !prepared.sections.showLoading) {
+                prepared.copy(sections = prepared.sections.copy(showLoading = true))
+            } else {
+                prepared
+            }
         }
 
         private fun changeInput(
-            clearMessage: Boolean = false,
-            transform: (SearchInput) -> SearchInput,
+            next: SearchInput,
+            manual: Boolean = false,
         ) {
-            val previous = _uiState.value
-            val next = transform(previous.input)
-            val queryChanged = next.text != previous.input.text
-            val updated = previous.copy(
-                input = next,
-                message = if (clearMessage) null else previous.message,
-                copiedResult = if (queryChanged) null else previous.copiedResult,
-                calculation = if (queryChanged && next.text.isBlank()) previous.calculation.copy(numericKeyboard = false) else previous.calculation,
-            )
-            saveInput(updated)
-            savedState[KEY_NUMERIC_KEYBOARD] = updated.calculation.numericKeyboard
-            publish(updated)
+            val currentInput = editorInput.value
+            val state = _uiState.value
+            val changed = next != currentInput
+            saveInput(next)
+            if (changed) {
+                val current = sessions.value
+                sessions.value = current.copy(input = next, inputRevision = current.inputRevision + 1)
+                _editorInput.value = next
+            }
+            val feedback = state.copy(message = null, copiedResult = state.copiedResult.takeUnless { changed })
+            if (changed && manual && canKeepDisplayedInput(currentInput, next, state)) {
+                _uiState.value = feedback.copy(sections = feedback.sections.copy(showLoading = true, hasStatus = false))
+            } else {
+                publishInput(feedback)
+            }
         }
 
-        private fun saveInput(state: SearchUiState) {
-            val input = state.input
+        private fun canKeepDisplayedInput(
+            previous: SearchInput,
+            next: SearchInput,
+            state: SearchUiState,
+        ): Boolean {
+            val (query, source) = next.parsed
+            if (query.isBlank() || source != previous.parsed.source || state.calculation.calculatorMode) return false
+            if (source == SearchSource.CALCULATOR || source == SearchSource.CONVERTER) return false
+            if (source != null) return true
+            val enabled = state.preferences.enabled
+            val calculator = SearchSource.CALCULATOR in enabled
+            val converter = SearchSource.CONVERTER in enabled
+            val term = query.trimStart()
+            if ((calculator || converter) && term.first().isDigit()) return false
+            if (calculator && MathInput.looksLikeCalculation(term)) return false
+            return !converter || !conversionPrefix.containsMatchIn(term)
+        }
+
+        private fun publishInput(
+            state: SearchUiState,
+            update: SearchUpdate? = null,
+        ) {
+            val session = sessions.value
+            val calculation = if (session.input != state.input && session.input.text.isBlank()) {
+                savedState[KEY_NUMERIC_KEYBOARD] = false
+                state.calculation.copy(numericKeyboard = false)
+            } else {
+                state.calculation
+            }
+            publish(state.copy(input = session.input, inputRevision = session.inputRevision, calculation = calculation), update)
+        }
+
+        private fun saveInput(input: SearchInput) {
             savedState[KEY_QUERY] = input.text
         }
 
         private fun restoreInput(initialQuery: String) = SearchInput.start(savedState.get<String>(KEY_QUERY) ?: initialQuery)
 
         private companion object {
+            val conversionPrefix = Regex("""^(?:[\p{L}]*[\p{Sc}◎°]|[+−–.(\-]\s*\d|[\p{L}]+\s+[+−–\-]?\d)""")
             const val KEY_LAUNCH_ID = "launchId"
             const val KEY_QUERY = "query"
             const val KEY_EXPANSION = "searchExpansion"

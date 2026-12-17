@@ -270,15 +270,15 @@ def changelog(repository, sha, stable_sha):
     return lines
 
 
-def body_for(sha, code, version, stable=None, asset=None, previous_sha=None):
+def body_for(sha, code, version, stable=None, asset_name=None, previous_sha=None):
     repository = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
     lines = [
         f"Android Nightly {version} (version code {code}).",
         "This preview may be unstable.",
         "",
     ]
-    if asset:
-        lines.append(f"- [Download APK]({asset['browser_download_url']})")
+    if asset_name:
+        lines.append(f"- [Download APK]({repository}/releases/download/nightly/{asset_name})")
     lines += [
         f"- [Source code]({repository}/tree/{sha})",
         f"- [Full commit history]({repository}/commits/{sha})",
@@ -358,7 +358,7 @@ def publish(sha, version, code, release, current, pending, stable):
     if not master_is(sha):
         print("Master advanced during upload. Start a new Nightly run.")
         return
-    body = body_for(sha, code, version, stable, asset, None if draft else current[0])
+    body = body_for(sha, code, version, stable, asset["name"], None if draft else current[0])
     if draft:
         attachments = assets_for(release)
         require(all(asset_owned(item) for item in attachments), "The Nightly draft contains foreign attachments.")

@@ -12,6 +12,7 @@ from unittest.mock import patch
 SCRIPT = Path(__file__).with_name("nightly.py").resolve()
 BOT = "release-app[bot]"
 DOWNLOAD = "https://github.com/s1mad/global-search/releases/download/nightly/"
+DRAFT_DOWNLOAD = "https://github.com/s1mad/global-search/releases/download/untagged-fixture/"
 
 
 def mock_gh(args):
@@ -28,7 +29,7 @@ def mock_gh(args):
             "name": apk.name,
             "state": "uploaded",
             "digest": "sha256:" + (("0" * 64) if state.get("bad_digest") else digest),
-            "browser_download_url": DOWNLOAD + apk.name,
+            "browser_download_url": (DRAFT_DOWNLOAD if state["release"]["draft"] else DOWNLOAD) + apk.name,
             "uploader": {"login": BOT},
         })
         state["events"].append("upload")
@@ -72,11 +73,14 @@ def mock_gh(args):
     elif endpoint == "releases/70" and method == "PATCH":
         if payload.get("draft") is False:
             assert payload["prerelease"] and payload["make_latest"] == "false"
-            assert any(asset["browser_download_url"] in payload["body"] for asset in state["assets"])
+            assert any(f"[Download APK]({DOWNLOAD}{asset['name']})" in payload["body"] for asset in state["assets"])
             if state.get("fail_publish"):
                 return 1
             if release["draft"]:
                 assert len(state["assets"]) == 1
+                asset = state["assets"][0]
+                assert asset["browser_download_url"] == DRAFT_DOWNLOAD + asset["name"]
+                asset["browser_download_url"] = DOWNLOAD + asset["name"]
                 state["tags"]["nightly"] = payload["target_commitish"]
             assert state["tags"]["nightly"] == payload["target_commitish"]
             state["events"].append("publish")
@@ -173,6 +177,13 @@ class NightlyTest(unittest.TestCase):
         self.assertIn("### Documentation", self.get_state()["release"]["body"])
         self.assertEqual(self.get_state()["events"], ["draft", "upload", "publish", "reserve", "upload", "move",
                                                        "publish", "delete"])
+
+    def test_first_publish_uses_the_public_download_url_for_the_draft_asset(self):
+        self.publish()
+        state = self.get_state()
+        asset_name = state["assets"][0]["name"]
+        self.assertIn(f"[Download APK]({DOWNLOAD}{asset_name})", state["release"]["body"])
+        self.assertNotIn(DRAFT_DOWNLOAD, state["release"]["body"])
 
     def test_update_preserves_release_and_foreign_assets(self):
         self.publish()

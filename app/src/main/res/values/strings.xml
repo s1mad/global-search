@@ -63,7 +63,6 @@
     <string name="look_ahead">Look ahead</string>
     <string name="alias_placeholder">Additional name</string>
     <string name="alias_remove_field">Remove field</string>
-    <string name="alias_clear_name">Clear name</string>
     <string name="alias_no_apps_found">No apps found</string>
     <string name="add_a_name">Add an alternative name</string>
     <string name="alias_done">Done</string>

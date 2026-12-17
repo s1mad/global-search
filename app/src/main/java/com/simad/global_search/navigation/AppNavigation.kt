@@ -43,8 +43,10 @@ internal fun AppNavigation(
         alias: AppEntry? = null,
     ) {
         if (backStack.lastOrNull() != AppPage.SEARCH) return
-        keyboard?.hide()
-        focusManager.clearFocus()
+        if (alias == null) {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }
         backStack.add(
             SettingsEntry(
                 destination = alias?.aliasDestination() ?: SettingsDestination.Page(section = SettingsCatalog.pageFor(target, supportsSharedStorage = SharedStorageAccess.canRequest(context)) ?: SettingsSection.MAIN),
@@ -57,6 +59,10 @@ internal fun AppNavigation(
         backStack = backStack,
         sessionId = launch.id,
         entryDecorators = listOf(rememberViewModelStoreNavEntryDecorator()),
+        transferInputDuringTransition = { from, to ->
+            (from == AppPage.SEARCH && (to as? SettingsEntry)?.destination is SettingsDestination.EditAliases) ||
+                (to == AppPage.SEARCH && (from as? SettingsEntry)?.destination is SettingsDestination.EditAliases)
+        },
     ) { page, goBack ->
         when (page) {
             AppPage.SEARCH -> {

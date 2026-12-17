@@ -53,6 +53,7 @@ private class BackPreview<Route>(val stack: List<Route>) {
     val destination = stack[stack.lastIndex - 1]
     var progress by mutableFloatStateOf(0f)
     var exit by mutableFloatStateOf(0f)
+    var exiting by mutableStateOf(false)
     var committed by mutableStateOf(false)
     var deltaY by mutableFloatStateOf(0f)
         private set
@@ -72,6 +73,7 @@ private class ForwardPage<Route>(val destination: Route) {
     var offset by mutableFloatStateOf(1.035f)
     var scale by mutableFloatStateOf(BACK_PREVIEW_SCALE)
     var placed by mutableStateOf(false)
+    var arrived by mutableStateOf(false)
 }
 
 private class PageTransitions<Route>(initial: Route) {
@@ -88,6 +90,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
     sessionId: Int? = null,
     onRootBack: (() -> Unit)? = null,
     entryDecorators: List<NavEntryDecorator<Route>> = emptyList(),
+    transferInputDuringTransition: (Route, Route) -> Boolean = { _, _ -> false },
     content: @Composable (Route, () -> Unit) -> Unit,
 ) {
     val parentActive = LocalScreenActive.current
@@ -144,6 +147,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
                             targetValue = 1f,
                             animationSpec = tween(80),
                         ) { value, _ -> preview.progress = value }
+                        preview.exiting = true
                         animate(
                             initialValue = 0f,
                             targetValue = 1f,
@@ -182,7 +186,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
     }
 
     val latestContent by rememberUpdatedState(content)
-    val latestBack by rememberUpdatedState(::requestBack)
+    val latestBack by key(sessionId) { rememberUpdatedState(::requestBack) }
     val pagesInStack = backStack.toList()
     val entries = rememberDecoratedNavEntries(
         entries = remember(pagesInStack, sessionId) {
@@ -213,6 +217,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
             ) { value, _ ->
                 forward.offset = value
             }
+            forward.arrived = true
             animate(
                 initialValue = BACK_PREVIEW_SCALE,
                 targetValue = 1f,
@@ -255,6 +260,11 @@ internal fun <Route : NavKey> AnimatedPageHost(
             key(entry.contentKey) {
                 val active = parentActive && lifecycle == Lifecycle.State.RESUMED &&
                     preview == null && forward == null && page == current
+                val receivingInput = parentActive && lifecycle == Lifecycle.State.RESUMED && when {
+                    preview != null -> preview.exiting && page == preview.destination && transferInputDuringTransition(preview.departing, page)
+                    forward?.arrived == true -> page == forward.destination && transferInputDuringTransition(transitions.visiblePage, page)
+                    else -> false
+                }
                 val motion = when {
                     preview?.departing == page -> {
                         Modifier.graphicsLayer {
@@ -302,7 +312,10 @@ internal fun <Route : NavKey> AnimatedPageHost(
                             motion,
                         ).background(MaterialTheme.colorScheme.background),
                 ) {
-                    CompositionLocalProvider(LocalScreenActive provides active) {
+                    CompositionLocalProvider(
+                        LocalScreenActive provides active,
+                        LocalScreenReceivingInput provides receivingInput,
+                    ) {
                         entry.Content()
                     }
                     if (!active) {

@@ -61,7 +61,6 @@
     <string name="look_ahead">Горизонт событий</string>
     <string name="alias_placeholder">Дополнительное название</string>
     <string name="alias_remove_field">Удалить поле</string>
-    <string name="alias_clear_name">Очистить название</string>
     <string name="alias_no_apps_found">Приложения не найдены</string>
     <string name="add_a_name">Добавить дополнительное название</string>
     <string name="alias_done">Готово</string>

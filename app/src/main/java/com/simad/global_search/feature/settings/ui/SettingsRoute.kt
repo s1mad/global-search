@@ -41,7 +41,6 @@ internal fun SettingsRoute(
             state = state,
             onEvent = viewModel::onEvent,
             onBack = onDismiss,
-            focusEmptyName = false,
         )
         return
     }

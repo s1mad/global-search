@@ -34,8 +34,8 @@ internal data class AliasDraft(
     val canAddEmpty: Boolean
         get() = fields.size < MAX_ALIAS_COUNT && fields.none { it.text.isBlank() }
 
-    fun removeEmpty(id: Int): AliasDraft = copy(
-        fields = fields.filterNot { it.id == id && it.text.isEmpty() },
+    fun remove(id: Int): AliasDraft = copy(
+        fields = fields.filterNot { it.id == id },
     )
 
     fun addEmpty(): AliasDraft = if (canAddEmpty) withNewField(fields) else this

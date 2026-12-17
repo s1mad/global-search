@@ -5,6 +5,8 @@ import com.simad.global_search.feature.search.model.ResultAction
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.SearchResultCard
 import com.simad.global_search.feature.search.presentation.SearchResultItem
+import com.simad.global_search.presentation.ServiceArtwork
+import com.simad.global_search.presentation.ServiceIcon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -49,7 +51,12 @@ class SearchResultSlotsTest {
     ): SearchGridItem.Result = SearchGridItem.Result(
         item = SearchResultItem(
             result = SearchResult(id, id, "", SearchSource.WEB, 0, ResultAction.None),
-            card = SearchResultCard.Web(service = null, browserUrl = null),
+            card = SearchResultCard.Web(
+                title = id,
+                localizedTitles = emptyMap(),
+                icon = ServiceIcon(ServiceArtwork(), null),
+                browserUrl = null,
+            ),
         ),
         row = row,
         rowCount = 2,

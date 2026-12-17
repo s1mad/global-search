@@ -4,7 +4,7 @@
 
 Find yesterday’s PDF, message a contact or check tomorrow’s calendar from one search field. Global Search brings results down to the keyboard, with the closest match within reach of your thumb.
 
-**[Latest release](https://github.com/s1mad/global-search/releases/latest)** · Android 8 and later · [Report a bug](https://github.com/s1mad/global-search/issues/new?template=bug.yml)
+**[Builds and releases](https://github.com/s1mad/global-search/releases)** · Android 8 and later · [Report a bug](https://github.com/s1mad/global-search/issues/new?template=bug.yml)
 
 | Device search | Unit conversion | Appearance |
 |:---:|:---:|:---:|

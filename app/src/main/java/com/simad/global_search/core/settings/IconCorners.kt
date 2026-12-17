@@ -18,15 +18,5 @@ object IconCorners {
 
     internal fun clampRadius(radius: Float): Float = radius.coerceIn(radiusRange)
 
-    fun restore(
-        radius: Double?,
-        legacyPercent: Int,
-        size: Int,
-    ): Float {
-        val boundedSize = clampSize(size)
-        val percent = legacyPercent.coerceIn(minimumValue = 0, maximumValue = 50)
-        val restored = radius?.toFloat() ?: (percent * boundedSize / 100f)
-        if (!restored.isFinite()) return DEFAULT_RADIUS
-        return clampRadius(restored)
-    }
+    internal fun restoreRadius(radius: Float): Float = if (radius.isFinite()) clampRadius(radius) else DEFAULT_RADIUS
 }

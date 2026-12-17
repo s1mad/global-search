@@ -2013,7 +2013,7 @@ class SearchFeaturesTest {
         )
         val original = preferences().optString(
             "palette",
-            if (preferences().optBoolean("dynamicColor")) "SYSTEM" else "BLUE",
+            "SYSTEM",
         )
         val labels = mapOf(
             "SYSTEM" to "Wallpaper",

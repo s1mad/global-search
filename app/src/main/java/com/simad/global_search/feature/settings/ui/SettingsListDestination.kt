@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -27,7 +28,9 @@ import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsSystemAction
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
+import com.simad.global_search.feature.settings.ui.components.LocalReorderViewport
 import com.simad.global_search.feature.settings.ui.components.LocalSettingsArrival
+import com.simad.global_search.feature.settings.ui.components.ReorderViewport
 import com.simad.global_search.feature.settings.ui.components.SettingsArrival
 import com.simad.global_search.feature.settings.ui.components.SettingsBindings
 import com.simad.global_search.feature.settings.ui.components.SettingsHelpButton
@@ -104,6 +107,8 @@ internal fun SettingsListPage(
     val active = LocalScreenActive.current
     val bottomPadding = screenBottomPadding()
     val navigationInset = with(LocalDensity.current) { (bottomPadding - AppDimensions.BottomSpacing).toPx() }
+    val reorderViewport = remember(listState, navigationInset) { ReorderViewport(listState, navigationInset) }
+    val hasReorderableBlock = entries.any { it.reorderable }
     var positioned by rememberSaveable(targetKey) { mutableStateOf(false) }
     val highlight = rememberSettingsHighlight(targetKey = targetKey.takeIf { targetIndex >= 0 }, active = active && positioned)
     val arrival = remember(targetKey, highlight) { targetKey?.let { SettingsArrival(it, highlight) } }
@@ -125,7 +130,9 @@ internal fun SettingsListPage(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().then(
+                if (hasReorderableBlock) Modifier.onGloballyPositioned { reorderViewport.coordinates = it } else Modifier,
+            ),
             verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsRowGap),
             contentPadding = PaddingValues(
                 start = AppDimensions.SettingsSideInset,
@@ -137,7 +144,13 @@ internal fun SettingsListPage(
             items(entries, key = { it.key }, contentType = { it.contentType }) { entry ->
                 val entryArrival = arrival?.takeIf { target -> entry.targets.any { it.id == target.id } }
                 CompositionLocalProvider(LocalSettingsArrival provides entryArrival) {
-                    entry.content()
+                    if (entry.reorderable) {
+                        CompositionLocalProvider(LocalReorderViewport provides reorderViewport) {
+                            entry.content()
+                        }
+                    } else {
+                        entry.content()
+                    }
                 }
             }
         }

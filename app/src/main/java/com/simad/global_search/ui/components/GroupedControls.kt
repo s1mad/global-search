@@ -82,9 +82,9 @@ internal fun HandedActionRow(
 
 @Composable
 internal fun SettingsActions(
-    secondary: String,
+    secondary: String? = null,
     primary: String,
-    onSecondary: () -> Unit,
+    onSecondary: () -> Unit = {},
     onPrimary: () -> Unit,
     modifier: Modifier = Modifier,
     secondaryEnabled: Boolean = true,
@@ -93,9 +93,9 @@ internal fun SettingsActions(
     secondaryModifier: @Composable (Shape) -> Modifier = { Modifier },
     primaryModifier: @Composable (Shape) -> Modifier = { Modifier },
 ) {
-    HandedActionRow(count = 2, modifier = modifier, minHeight = minHeight) { index, buttonModifier, shape ->
+    HandedActionRow(count = if (secondary == null) 1 else 2, modifier = modifier, minHeight = minHeight) { index, buttonModifier, shape ->
         val padding = PaddingValues(horizontal = AppDimensions.CardInset)
-        if (index == 0) {
+        if (index == 0 && secondary != null) {
             FilledTonalButton(
                 onClick = onSecondary,
                 modifier = buttonModifier.then(secondaryModifier(shape)),

@@ -55,7 +55,7 @@ internal fun mainPage(): SettingsPage = listPage(SettingsSection.MAIN) {
         SettingsElement(
             title = title,
             action = null,
-            accessory = { SettingsHelpButton(title = title, text = stringResource(R.string.default_search_help)) },
+            help = { SettingsHelpButton(title = title, text = stringResource(R.string.default_search_help)) },
         )
     }
 }

@@ -62,7 +62,7 @@ internal fun SearchAppArtwork(
     }
 }
 
-private fun Bitmap.sampleBackground(): Color {
+internal fun Bitmap.sampleBackground(): Color {
     if (config == Bitmap.Config.HARDWARE || isRecycled) return Color.Unspecified
     val left = width / 8
     val right = width - 1 - left

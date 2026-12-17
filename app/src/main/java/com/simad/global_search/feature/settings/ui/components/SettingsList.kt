@@ -38,6 +38,7 @@ internal class SettingsListScope {
         val key: String,
         val contentType: String,
         val targets: List<SettingsItem>,
+        val reorderable: Boolean,
         val content: @Composable () -> Unit,
     )
 
@@ -59,10 +60,11 @@ internal class SettingsListScope {
         key: String,
         separated: Boolean = false,
         targets: List<SettingsItem> = emptyList(),
+        reorderable: Boolean = false,
         content: @Composable SettingsBindings.() -> Unit,
     ) {
         block { bindings ->
-            listOf(settingsListItem(key, separated, targets = targets) { content(bindings) })
+            listOf(settingsListItem(key, separated, targets = targets, reorderable = reorderable) { content(bindings) })
         }
     }
 
@@ -95,8 +97,9 @@ internal fun settingsListItem(
     separated: Boolean,
     contentType: String = "settingsBlock",
     targets: List<SettingsItem>,
+    reorderable: Boolean = false,
     content: @Composable () -> Unit,
-) = SettingsListScope.Item(key, contentType, targets) {
+) = SettingsListScope.Item(key, contentType, targets, reorderable) {
     if (separated) {
         Box(modifier = Modifier.fillMaxWidth().padding(top = AppDimensions.SettingsGroupGap - AppDimensions.SettingsRowGap)) {
             content()

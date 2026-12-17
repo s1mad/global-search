@@ -18,6 +18,8 @@ data class SearchPreferences(
     val historyEnabled: Boolean = true,
     val usageRanking: Boolean = true,
     val searchServices: List<SearchService> = emptyList(),
+    val previousSearchServices: List<SearchService> = emptyList(),
+    val webRows: Int = 2,
     val appearance: Appearance = Appearance.SYSTEM,
     val palette: ThemePalette = ThemePalette.SYSTEM,
     val expandedResultLimit: Int = ResultExpansion.DEFAULT,

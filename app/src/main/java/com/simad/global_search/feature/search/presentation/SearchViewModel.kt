@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.data.device.DeviceDataRepository
 import com.simad.global_search.data.preferences.PreferencesRepository
+import com.simad.global_search.data.web.WebsiteArtwork
 import com.simad.global_search.di.CpuDispatcher
 import com.simad.global_search.feature.search.engine.SearchCoordinator
 import com.simad.global_search.feature.search.engine.SearchUpdate
@@ -39,6 +40,7 @@ class SearchViewModel
         private val preferences: PreferencesRepository,
         private val device: DeviceDataRepository,
         private val savedState: SavedStateHandle,
+        websiteArtwork: WebsiteArtwork,
         @CpuDispatcher private val cpuDispatcher: CoroutineDispatcher = Dispatchers.Default,
         @Assisted initialQuery: String = "",
         @Assisted launchId: Int = 0,
@@ -53,12 +55,14 @@ class SearchViewModel
 
         internal val isNewLaunch = launchId != 0 && savedState.get<Int>(KEY_LAUNCH_ID) != launchId
         private val initialPreferences = preferences.state.value
+        private val websiteIcons = websiteArtwork.observe()
         private val initialInput = if (isNewLaunch) SearchInput.start(initialQuery) else restoreInput(initialQuery)
         private val _uiState = MutableStateFlow(
             SearchUiState(
                 input = initialInput,
                 preferences = initialPreferences,
                 device = device.state.value,
+                websiteIcons = websiteIcons.value,
                 calculation = SearchCalculation(
                     drafts = if (isNewLaunch) SearchDrafts() else savedState.get<ArrayList<String>>(KEY_DRAFTS)?.let(SearchDrafts::restore) ?: SearchDrafts(),
                     numericKeyboard = !isNewLaunch && savedState.get<Boolean>(KEY_NUMERIC_KEYBOARD) == true,
@@ -114,6 +118,12 @@ class SearchViewModel
                         if (command == SharingCommand.START) {
                             coroutineScope {
                                 launch { device.state.collect { publish(_uiState.value.copy(device = it)) } }
+                                launch {
+                                    websiteIcons.collect { icons ->
+                                        val current = _uiState.value
+                                        if (icons != current.websiteIcons) _uiState.value = current.copy(websiteIcons = icons).prepareSections(previous = current)
+                                    }
+                                }
                                 coordinator.search(sessions).collect { update ->
                                     if (update.session == sessions.value) {
                                         latestUpdate = update

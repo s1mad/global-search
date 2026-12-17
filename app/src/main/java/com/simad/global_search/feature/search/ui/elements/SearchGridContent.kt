@@ -16,6 +16,7 @@ import com.simad.global_search.feature.search.ui.layout.toComposeShape
 import com.simad.global_search.feature.search.ui.presentation.calculationProblemText
 import com.simad.global_search.feature.search.ui.presentation.calendarTimeLabel
 import com.simad.global_search.feature.search.ui.presentation.label
+import com.simad.global_search.presentation.ServiceArtwork
 import com.simad.global_search.ui.components.SearchServiceIcon
 import com.simad.global_search.ui.components.TileSearchElement
 import com.simad.global_search.ui.components.animatedGroupedRowShape
@@ -91,7 +92,7 @@ internal fun SearchGridContent(
                 SearchResultCard.GenericTile -> TileSearchElement(
                     title = entry.value.title,
                     selected = selected,
-                    icon = { size -> SearchServiceIcon(service = null, size = size) },
+                    icon = { size -> SearchServiceIcon(artwork = ServiceArtwork(), size = size) },
                     onClick = { actions.execute(item.action) },
                 )
 

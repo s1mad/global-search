@@ -13,6 +13,7 @@ import com.simad.global_search.data.calendar.CalendarResultDetails
 import com.simad.global_search.data.device.DevicePermissions
 import com.simad.global_search.data.device.SourceStatus
 import com.simad.global_search.data.index.IndexIssue
+import com.simad.global_search.data.web.WebsiteArtwork
 import com.simad.global_search.feature.search.engine.SearchCoordinator
 import com.simad.global_search.feature.search.model.ConversionAction
 import com.simad.global_search.feature.search.model.ConversionSide
@@ -33,6 +34,7 @@ import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import org.junit.After
 import org.junit.Assert.*
@@ -84,6 +86,7 @@ class SearchViewModelTest {
             preferences,
             device,
             savedState,
+            websiteArtwork = WebsiteArtwork { MutableStateFlow(emptyMap()) },
             cpuDispatcher = main.dispatcher,
             initialQuery = initialQuery,
             launchId = launchId,

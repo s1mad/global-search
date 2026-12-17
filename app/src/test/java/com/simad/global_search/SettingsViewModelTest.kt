@@ -10,9 +10,11 @@ import com.simad.global_search.data.calendar.DeviceCalendar
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.SearchActivityHistory
 import com.simad.global_search.data.preferences.SettingsTransfer
+import com.simad.global_search.data.web.WebsiteArtwork
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsViewModel
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.test.*
 import org.junit.After
@@ -34,6 +36,7 @@ class SettingsViewModelTest {
             device = device,
             folders = indexedFolders(),
             transfer = SettingsTransfer({ null }, { null }, StandardTestDispatcher(testScheduler)),
+            websiteArtwork = WebsiteArtwork { MutableStateFlow(emptyMap()) },
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect() }
         runCurrent()

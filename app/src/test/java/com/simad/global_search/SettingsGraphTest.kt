@@ -74,7 +74,7 @@ class SettingsGraphTest {
             preferences = SearchPreferences(
                 calendarDays = 14,
                 calendarDisplay = defaults.preferences.calendarDisplay.copy(countdownHours = 2, soonMinutes = 20),
-                searchServices = SearchServiceCatalog.services,
+                searchServices = SearchServiceCatalog.defaults,
             ),
         )
         for (supported in listOf(false, true)) {
@@ -111,8 +111,8 @@ class SettingsGraphTest {
             title = "Custom search service",
             destination = SearchServiceDestination.Url("https://example.com/?q={query}"),
         )
-        val state = SettingsUiState(preferences = SearchPreferences(searchServices = listOf(preset, service), folders = listOf(folder)))
-        val services = renderedItems(SettingsSection.SERVICES, SettingsBindings(state, supportsSharedStorage = true)).flatMap { it.targets }
+        val state = SettingsUiState(preferences = SearchPreferences(searchServices = listOf(preset.copy(enabled = true), service.copy(enabled = true)), folders = listOf(folder)))
+        val services = renderedItems(SettingsSection.SERVICE_CATALOG, SettingsBindings(state, supportsSharedStorage = true)).flatMap { it.targets }
         val folders = renderedItems(SettingsSection.FILE_FOLDERS, SettingsBindings(state, supportsSharedStorage = true)).flatMap { it.targets }
 
         assertEquals(1, services.count { it.id == "preset:${preset.id}" })

@@ -21,8 +21,12 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -34,18 +38,22 @@ import androidx.compose.ui.unit.dp
 import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.SearchPreferences
+import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsItem
 import com.simad.global_search.feature.settings.catalog.SettingsSlot
 import com.simad.global_search.feature.settings.catalog.SettingsText
+import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.feature.settings.ui.SettingsGraph
 import com.simad.global_search.feature.settings.ui.SettingsListDestination
 import com.simad.global_search.feature.settings.ui.SettingsListPage
+import com.simad.global_search.feature.settings.ui.SettingsNavigation
 import com.simad.global_search.feature.settings.ui.components.ReorderRows
 import com.simad.global_search.feature.settings.ui.components.SettingsBindings
 import com.simad.global_search.feature.settings.ui.components.SettingsElement
@@ -233,14 +241,187 @@ class SettingsElementUiTest {
     }
 
     @Test
-    fun presetButtonAddsTheNamedService() {
+    fun presetRowAddsTheNamedService() {
         val events = mutableListOf<SettingsEvent>()
         val first = SearchServiceCatalog.services.first()
-        displaySettings(page = SettingsSection.SERVICES, onEvent = events::add)
-        compose.onNodeWithText(first.title).assertIsDisplayed()
-        compose.onNodeWithContentDescription("Add ${first.title}").performClick()
+        displayServiceNavigation(SettingsSection.SERVICE_CATALOG, SearchPreferences(searchServices = emptyList()), events::add)
+        compose.onNodeWithText(first.title).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Add").performClick()
         compose.runOnIdle {
-            assertEquals(listOf(SettingsEvent.SaveService(first.copy(enabled = true))), events)
+            assertEquals(listOf(SettingsEvent.AddServicePreset(first.id)), events)
+        }
+    }
+
+    @Test
+    fun serviceSettingsExposeTheCatalogAndItsCustomServiceActions() {
+        val destination = mutableStateOf<SettingsDestination>(SettingsDestination.Page(SettingsSection.SERVICES))
+        val events = mutableListOf<SettingsDestination>()
+        compose.setContent {
+            MaterialTheme {
+                val page = destination.value as SettingsDestination.Page
+                SettingsListDestination(
+                    state = SettingsUiState(),
+                    page = SettingsGraph.definition(page.section) as SettingsPage.ListPage,
+                    onEvent = {},
+                    onNavigate = {
+                        if (it is SettingsDestination.Page) destination.value = it else events.add(it)
+                    },
+                    onBack = {},
+                    onSystemAction = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Add service").performClick()
+        compose.onNodeWithText("Add an app").performClick()
+        compose.onNodeWithText("Add a website").performClick()
+        compose.runOnIdle {
+            assertEquals(
+                listOf(SettingsDestination.PickServiceApp(), SettingsDestination.NewWebsiteService),
+                events,
+            )
+        }
+    }
+
+    @Test
+    fun serviceDraggedAboveItsListStaysBelowNavigationAndMovesFirst() {
+        val services = sampleServices(3)
+        val events = mutableListOf<SettingsEvent>()
+        displaySettings(SettingsSection.SERVICES, SearchPreferences(searchServices = services), onEvent = events::add)
+        val moving = services[1]
+        val previous = compose.onNodeWithText("Previously added").fetchSemanticsNode().boundsInRoot
+        val scroll = compose.onNode(hasScrollAction())
+        val viewport = scroll.fetchSemanticsNode().boundsInRoot
+        val handle = compose
+            .onNode(
+                hasContentDescription("Reorder") and hasAnyAncestor(hasContentDescription("Edit ${moving.title}")),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode()
+            .boundsInRoot
+        compose.mainClock.autoAdvance = false
+        try {
+            scroll.performTouchInput {
+                down(handle.center - viewport.topLeft)
+                moveTo(Offset(handle.center.x, previous.center.y) - viewport.topLeft)
+            }
+            compose.mainClock.advanceTimeBy(96)
+            val row = compose.onNodeWithText(moving.title).fetchSemanticsNode().boundsInRoot
+            assertTrue(row.top >= previous.bottom)
+            scroll.performTouchInput { up() }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.runOnIdle {
+            assertEquals(listOf(SettingsEvent.ServiceOrder(listOf(moving.id, services[0].id, services[2].id))), events)
+        }
+    }
+
+    @Test
+    fun draggingAServiceAtTheBottomScrollsTheListUntilDrop() {
+        val services = sampleServices(12)
+        val events = mutableListOf<SettingsEvent>()
+        displaySettings(SettingsSection.SERVICES, SearchPreferences(searchServices = services), onEvent = events::add)
+        val moving = services.first()
+        val scroll = compose.onNode(hasScrollAction())
+        val viewport = scroll.fetchSemanticsNode().boundsInRoot
+        val handle = compose
+            .onNode(
+                hasContentDescription("Reorder") and hasAnyAncestor(hasContentDescription("Edit ${moving.title}")),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode()
+            .boundsInRoot
+        compose.mainClock.autoAdvance = false
+        try {
+            scroll.performTouchInput {
+                down(handle.center - viewport.topLeft)
+                moveTo(Offset(handle.center.x, viewport.bottom - 1f) - viewport.topLeft)
+            }
+            compose.mainClock.advanceTimeBy(2200)
+            compose.onNodeWithText(services.last().title).assertIsDisplayed()
+            scroll.performTouchInput { up() }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.runOnIdle {
+            assertEquals(listOf(SettingsEvent.ServiceOrder(services.drop(1).map { it.id } + moving.id)), events)
+        }
+    }
+
+    @Test
+    fun archivedServiceRowKeepsRestoreAndPermanentRemovalSeparate() {
+        val title = "A research service with a long descriptive name for finding published papers"
+        val service = SearchService(
+            id = "archive",
+            title = title,
+            destination = SearchServiceDestination.Url("https://example.com/search?q={query}"),
+        )
+        val events = mutableListOf<SettingsEvent>()
+        displayServiceNavigation(SettingsSection.PREVIOUS_SERVICES, SearchPreferences(previousSearchServices = listOf(service)), events::add)
+
+        compose.onNodeWithText(title).assertIsDisplayed().performClick()
+        val delete = hasText("Delete permanently") and hasClickAction()
+        compose.onNode(delete and !hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertTrue(events.isEmpty()) }
+
+        compose.onNodeWithText("Restore").performClick()
+        compose.runOnIdle { assertEquals(listOf(SettingsEvent.RestoreService(service.id)), events) }
+
+        compose.onNodeWithText(title).performClick()
+        compose.onNode(delete and !hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(delete and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(SettingsEvent.RestoreService(service.id), SettingsEvent.ForgetService(service.id)), events)
+        }
+    }
+
+    @Test
+    fun readyToUseServiceCanBeRemovedAndRestoredWithoutAnEditor() {
+        val google = SearchServiceCatalog.defaults.first()
+        val preferences = mutableStateOf(SearchPreferences(searchServices = listOf(google)))
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(preferences = preferences.value),
+                    onEvent = { event ->
+                        if (event is SettingsEvent.PreferenceChange) preferences.value = SettingsChanges.apply(preferences.value, event)
+                    },
+                    onDismiss = {},
+                    onSystemAction = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.SERVICES),
+                )
+            }
+        }
+        compose.onNodeWithText(google.title).performClick()
+        compose.onNodeWithText("Name").assertDoesNotExist()
+        compose.onNodeWithText("Search URL").assertDoesNotExist()
+        val delete = hasText("Delete") and hasClickAction()
+        compose.onNode(delete and !hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(delete and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("No active search services").assertIsDisplayed()
+        compose.onNodeWithText("Previously added").performClick()
+        compose.onNodeWithText(google.title).performClick()
+        compose.onNodeWithText("Delete permanently").assertDoesNotExist()
+        compose.onNodeWithText("Restore").performClick()
+        compose.onNodeWithText("No previously added services").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText(google.title).assertIsDisplayed()
+    }
+
+    private fun displayServiceNavigation(
+        section: SettingsSection,
+        preferences: SearchPreferences,
+        onEvent: (SettingsEvent) -> Unit,
+    ) {
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(preferences = preferences),
+                    onEvent = onEvent,
+                    onDismiss = {},
+                    onSystemAction = {},
+                    initialDestination = SettingsDestination.Page(section),
+                )
+            }
         }
     }
 
@@ -333,6 +514,14 @@ class SettingsElementUiTest {
         second.performClick()
         compose.onNodeWithText("Revoke access").performClick()
         compose.runOnIdle { assertEquals(listOf(SettingsEvent.FolderRemoved(folders.last())), events) }
+    }
+
+    private fun sampleServices(count: Int): List<SearchService> = List(count) { index ->
+        SearchService(
+            id = "service-$index",
+            title = "Example service $index",
+            destination = SearchServiceDestination.Url("https://example.com/search?q={query}"),
+        )
     }
 
     private fun displaySettings(

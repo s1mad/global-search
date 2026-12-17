@@ -239,6 +239,23 @@ class SearchSectionPreviewTest {
     }
 
     @Test
+    fun previewRowsKeepTheServiceOrderAndExpandIndependently() {
+        val services = results(source = SearchSource.WEB, count = 24).reversed()
+        val sections = mapOf(SearchSource.WEB to services)
+        for (rows in 1..5) {
+            val layout = layout(sections, webRows = rows)
+            val web = layout.sections.single()
+            assertEquals(4, web.columns)
+            assertEquals(services.take(rows * 4), web.items.map { it.result })
+            assertTrue(web.hasMore)
+        }
+        val expanded = layout(sections, webRows = 5, expandedResults = mapOf(SearchSource.WEB to 8)).sections.single()
+        assertEquals(services, expanded.items.map { it.result })
+        assertTrue(expanded.expanded)
+        assertFalse(expanded.hasMore)
+    }
+
+    @Test
     fun prioritizesAvailableCalculationsWithoutReorderingOtherSources() {
         val apps = results(SearchSource.APPS, 2)
         val settings = results(SearchSource.SETTINGS, 1)
@@ -286,9 +303,10 @@ class SearchSectionPreviewTest {
         prioritizeCalculations: Boolean = true,
         order: List<SearchSource> = SearchSource.entries.toList(),
         granted: Boolean = true,
+        webRows: Int = 1,
     ) = SearchUiState(
         input = SearchInput(text = "query"),
-        preferences = SearchPreferences(appRows = 2, resultColumns = columns, prioritizeCalculations = prioritizeCalculations, order = order, folders = listOf("folder")),
+        preferences = SearchPreferences(appRows = 2, webRows = webRows, resultColumns = columns, prioritizeCalculations = prioritizeCalculations, order = order, folders = listOf("folder")),
         device = DeviceData(permissions = DevicePermissions(calendar = granted, contacts = granted, readableFolders = setOf("folder").takeIf { granted }.orEmpty(), sms = granted)),
         results = SearchState(
             query = "query",

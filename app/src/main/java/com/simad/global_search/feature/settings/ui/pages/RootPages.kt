@@ -1,6 +1,7 @@
 package com.simad.global_search.feature.settings.ui.pages
 
 import androidx.compose.ui.res.stringResource
+import com.simad.global_search.R
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.data.apps.AppEntry
@@ -9,7 +10,9 @@ import com.simad.global_search.feature.settings.catalog.SettingsSlot
 import com.simad.global_search.feature.settings.navigation.aliasDestination
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsSystemAction
+import com.simad.global_search.feature.settings.ui.components.SettingsElement
 import com.simad.global_search.feature.settings.ui.components.SettingsElementAction
+import com.simad.global_search.feature.settings.ui.components.SettingsHelpButton
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
 import com.simad.global_search.localization.rateSourceShortLabel
@@ -47,6 +50,14 @@ internal fun mainPage(): SettingsPage = listPage(SettingsSection.MAIN) {
         onPrimary = { onSystemAction(SettingsSystemAction.Import) },
         separated = true,
     )
+    settingsBlock(key = "defaultSearchHelp", separated = true) {
+        val title = stringResource(R.string.default_search_title)
+        SettingsElement(
+            title = title,
+            action = null,
+            accessory = { SettingsHelpButton(title = title, text = stringResource(R.string.default_search_help)) },
+        )
+    }
 }
 
 internal fun aliasesPage(): SettingsPage = SettingsPage.AppPicker(SettingsCatalog.title(SettingsSection.ALIASES), AppEntry::aliasDestination)

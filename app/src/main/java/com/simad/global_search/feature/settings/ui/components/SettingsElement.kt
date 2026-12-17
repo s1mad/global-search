@@ -111,7 +111,7 @@ internal fun SettingsElementShape.toComposeShape(): RoundedCornerShape {
 @Composable
 internal fun SettingsElement(
     title: String,
-    action: SettingsElementAction,
+    action: SettingsElementAction?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     shape: SettingsElementShape = SettingsElementShape.Single,
@@ -206,7 +206,7 @@ internal fun SettingsElement(
                         SettingsChevron()
                     }
 
-                    is SettingsElementAction.Slider -> {
+                    is SettingsElementAction.Slider, null -> {
                         Unit
                     }
                 }
@@ -215,7 +215,7 @@ internal fun SettingsElement(
     }
 }
 
-private fun Modifier.settingsRowInteraction(action: SettingsElementAction): Modifier = when (action) {
+private fun Modifier.settingsRowInteraction(action: SettingsElementAction?): Modifier = when (action) {
     is SettingsElementAction.Chevron -> {
         clickable(role = Role.Button, onClick = action.onClick)
     }
@@ -245,7 +245,7 @@ private fun Modifier.settingsRowInteraction(action: SettingsElementAction): Modi
             .semantics { contentDescription = action.navigationLabel }
     }
 
-    is SettingsElementAction.Slider -> {
+    is SettingsElementAction.Slider, null -> {
         this
     }
 }

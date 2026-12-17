@@ -66,11 +66,13 @@ class ServiceArtworkTest {
         val sibling = selected.copy(component = ComponentName(selected.component.packageName, "example.selected.Other"))
         val custom = SearchService(
             id = "selected",
-            title = "Selected",
+            title = "Old shortcut",
+            localizedTitles = mapOf("ru" to "Старое имя"),
             destination = SearchServiceDestination.App(selected.component.flattenToShortString()),
         )
-        assertArtwork(custom, listOf(sibling, selected), selected.component)
-        assertArtwork(custom, listOf(sibling))
+        assertArtwork(custom, listOf(sibling, selected), selected.component, title = "Selected")
+        assertArtwork(custom, listOf(sibling), title = "example.selected")
+        assertArtwork(custom, listOf(selected.copy(label = "Updated")), selected.component, title = "Updated")
     }
 
     private fun assertArtwork(
@@ -78,6 +80,7 @@ class ServiceArtworkTest {
         apps: List<AppEntry>,
         component: ComponentName? = null,
         brand: SearchBrandArtwork? = null,
+        title: String = service.titleFor("ru"),
     ) {
         val device = DeviceData(apps = apps)
         val preferences = SearchPreferences(searchServices = listOf(service), previousSearchServices = listOf(service))
@@ -95,10 +98,18 @@ class ServiceArtworkTest {
         val presented = SearchUiState(preferences = preferences, device = device).presentResult(result)
         val card = presented.card as SearchResultCard.Web
         assertEquals(action, presented.result.action)
+        val active = settings.activeServices.single().presentation
+        val previous = settings.previousServices.single().presentation
+        assertEquals(title, active.titleFor("ru"))
+        assertEquals(title, previous.titleFor("ru"))
+        assertEquals(title, card.titleFor("ru"))
         val icons = listOfNotNull(
-            settings.activeServices.single().icon,
-            settings.previousServices.single().icon,
-            settings.serviceCatalog.firstOrNull { it.service == service }?.icon,
+            active.icon,
+            previous.icon,
+            settings.serviceCatalog
+                .firstOrNull { it.service == service }
+                ?.presentation
+                ?.icon,
             card.icon,
         )
         for (icon in icons) {

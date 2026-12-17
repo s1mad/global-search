@@ -15,7 +15,6 @@ import com.simad.global_search.feature.settings.ui.components.InstalledAppPicker
 import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.feature.settings.ui.pages.AppAliasesPage
 import com.simad.global_search.feature.settings.ui.pages.SettingsPage
-import com.simad.global_search.feature.settings.ui.services.ServiceAppSelection
 import com.simad.global_search.feature.settings.ui.services.ServiceDetails
 import com.simad.global_search.feature.settings.ui.services.ServiceEditor
 import com.simad.global_search.feature.settings.ui.services.rememberServiceEditorEntry
@@ -62,6 +61,8 @@ internal fun SettingsNavigation(
                 } else {
                     ServiceEditor(
                         draft = draft,
+                        selectedApp = draft.service.takeIf { draft.opensApp && it.destination.valid }?.let(state::present),
+                        originalApp = draft.original?.takeIf { draft.opensApp }?.let(state::present),
                         onChooseApp = { navigate(SettingsDestination.PickServiceApp(editor = destination)) },
                         onBack = animatedBack,
                         onSave = {
@@ -86,7 +87,7 @@ internal fun SettingsNavigation(
                     state = state,
                     onAppSelected = { app ->
                         if (route == backStack.lastOrNull() && editorDestination == destination.editor && editor != null) {
-                            editor.chosenApp = ServiceAppSelection(componentId = app.component.flattenToString(), label = app.label)
+                            editor.chosenAppComponent = app.component.flattenToString()
                             animatedBack()
                         }
                     },

@@ -213,7 +213,7 @@
     <string name="add_app_search_service">Add an app</string>
     <string name="choose_search_app">Choose an app</string>
     <string name="copy_and_open_app">Copy and open app</string>
-    <string name="copy_and_open_app_help">Choosing this service copies the search text and opens the selected app. Paste the text where you want to use it. Leave the name empty to use the app name.</string>
+    <string name="copy_and_open_app_help">Choosing this service copies the search text and opens the selected app. Paste the text where you want to use it.</string>
     <string name="chatgpt_service_help">Opens ChatGPT and shares the query if the app can accept it. Otherwise, the query is copied for you to paste.</string>
     <string name="claude_service_help">Copies the query and opens Claude. Paste the query there.</string>
     <string name="edit_search_service">Edit %1$s</string>

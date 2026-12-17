@@ -213,7 +213,7 @@
     <string name="add_app_search_service">Добавить приложение</string>
     <string name="choose_search_app">Выбрать приложение</string>
     <string name="copy_and_open_app">Копировать и открыть приложение</string>
-    <string name="copy_and_open_app_help">При выборе сервиса запрос копируется, а выбранное приложение открывается. Вставьте туда текст. Оставьте название пустым, чтобы использовать имя приложения.</string>
+    <string name="copy_and_open_app_help">При выборе сервиса запрос копируется, а выбранное приложение открывается. Вставьте туда текст.</string>
     <string name="chatgpt_service_help">Открывает ChatGPT и передаёт запрос, если приложение может его принять. Иначе запрос копируется в буфер, откуда его можно вставить.</string>
     <string name="claude_service_help">Копирует запрос и открывает Claude. Вставьте запрос в Claude.</string>
     <string name="edit_search_service">Изменить %1$s</string>

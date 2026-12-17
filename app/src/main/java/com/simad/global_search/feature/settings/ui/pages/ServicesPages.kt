@@ -44,8 +44,8 @@ internal fun servicesPage(): SettingsPage = listPage(SettingsSection.SERVICES, h
                 val moveLater = stringResource(R.string.move_service_later)
                 val moveEarlier = stringResource(R.string.move_service_earlier)
                 ReorderRows(ids = services.keys.toList(), reorder = { onEvent(SettingsEvent.ServiceOrder(it)) }, handleSize = AppDimensions.SearchServiceBadgeSize) { id, shape, handle ->
-                    val (service, editable, moves, icon) = services.getValue(id)
-                    val label = SettingsCatalog.serviceItem(service).title.resolve(LocalContext.current)
+                    val (service, editable, moves, presentation) = services.getValue(id)
+                    val label = SettingsCatalog.serviceItem(service, presentation::titleFor).title.resolve(LocalContext.current)
                     SettingsElement(
                         title = label,
                         modifier = if (moves.isEmpty()) {
@@ -70,7 +70,7 @@ internal fun servicesPage(): SettingsPage = listPage(SettingsSection.SERVICES, h
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (moves.isNotEmpty()) handle()
-                                SearchServiceBadge(icon = icon, modifier = Modifier.testTag("service_badge"))
+                                SearchServiceBadge(icon = presentation.icon, modifier = Modifier.testTag("service_badge"))
                             }
                         },
                         shape = shape,
@@ -103,7 +103,7 @@ internal fun serviceCatalogPage(): SettingsPage = listPage(SettingsSection.SERVI
     settingsBlock(key = "service_catalog_heading", separated = true) { SettingsServiceHeading(R.string.available_search_services) }
     dynamicBlock { bindings ->
         settingsGroup {
-            bindings.state.serviceCatalog.forEach { (service, status, icon) ->
+            bindings.state.serviceCatalog.forEach { (service, status, presentation) ->
                 this += SettingsRow(
                     item = SettingsCatalog.item("preset:${service.id}"),
                     subtitle = {
@@ -113,7 +113,7 @@ internal fun serviceCatalogPage(): SettingsPage = listPage(SettingsSection.SERVI
                             ServicePresetStatus.PREVIOUS -> stringResource(R.string.previous_search_services)
                         }
                     },
-                    leading = { SearchServiceBadge(icon = icon) },
+                    leading = { SearchServiceBadge(icon = presentation.icon) },
                     action = { SettingsElementAction.Chevron { onNavigate(SettingsDestination.ServiceDetails(service.id)) } },
                 )
             }
@@ -128,12 +128,12 @@ internal fun previousServicesPage(): SettingsPage = listPage(SettingsSection.PRE
             settingsBlock(key = "previous_services_empty") { SettingsServiceHeading(R.string.no_previous_search_services) }
         }
         settingsGroup {
-            previous.forEach { (service, _, _, icon) ->
+            previous.forEach { (service, _, _, presentation) ->
                 this += SettingsRow(
-                    item = SettingsCatalog.serviceItem(service),
+                    item = SettingsCatalog.serviceItem(service, presentation::titleFor),
                     key = service.id,
                     searchable = false,
-                    leading = { SearchServiceBadge(icon = icon) },
+                    leading = { SearchServiceBadge(icon = presentation.icon) },
                     action = { SettingsElementAction.Chevron { onNavigate(SettingsDestination.ServiceDetails(service.id)) } },
                 )
             }

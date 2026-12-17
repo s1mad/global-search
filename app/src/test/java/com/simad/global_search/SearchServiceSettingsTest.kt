@@ -14,6 +14,7 @@ import com.simad.global_search.feature.settings.presentation.ServicePresetStatus
 import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
+import com.simad.global_search.presentation.monogram
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -24,6 +25,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SearchServiceSettingsTest {
+    @Test
+    fun appServicesDeriveTheirStoredTitleFromTheComponentAcrossUpdateAndImport() {
+        val old = PreferencesCodec
+            .readSettings(
+                """{"searchServices":[{"id":"app","title":"Old shortcut","localizedTitles":{"ru":"Старое имя"},"handoff":"COPY_AND_OPEN_APP","appComponent":"app.test/.Main","enabled":true}]}""",
+            ).preferences
+        val app = old.searchServices.single()
+        assertEquals("app.test", app.titleFor("ru"))
+        assertTrue(app.valid)
+
+        val edited = app.edit(displayedTitle = "Old shortcut", name = "Ignored", template = "", component = "app.next/.Next")
+        val changed = SettingsChanges.apply(old, SettingsEvent.SaveService(edited))
+        assertEquals(app.id, changed.searchServices.single().id)
+        assertEquals("app.next", changed.searchServices.single().title)
+        val exported = Json.parseToJsonElement(PreferencesCodec.encodeSettings(changed)).jsonObject
+        val exportedApp = exported
+            .getValue("searchServices")
+            .jsonArray
+            .single()
+            .jsonObject
+        val legacyExport = JsonObject(exported + ("searchServices" to JsonArray(listOf(JsonObject(exportedApp + ("title" to JsonPrimitive("Legacy name")))))))
+        val reopened = PreferencesCodec.decodeImportedSettings(legacyExport.toString())
+        assertEquals(changed.searchServices, reopened?.searchServices)
+    }
+
     @Test
     fun freshInstallActivatesSixServicesInOrderAndShowsTwoRows() {
         val fresh = PreferencesCodec.decodeSettings(null)
@@ -113,7 +139,7 @@ class SearchServiceSettingsTest {
             SettingsChanges.apply(settings, SettingsEvent.SaveService(service))
         }
         val restored = PreferencesCodec.decodeSettings(PreferencesCodec.encodeSettings(edited))
-        assertEquals(start.searchServices + listOf(editedWebsite, editedApp), restored.searchServices)
+        assertEquals(start.searchServices + listOf(editedWebsite, editedApp.copy(title = "example.app")), restored.searchServices)
         assertEquals(start.searchServices, restored.searchServices.take(start.searchServices.size))
     }
 
@@ -354,11 +380,11 @@ class SearchServiceSettingsTest {
     @Test
     fun monogramsUseOneUppercaseLetterOrDigitFromTheDisplayedTitle() {
         val service = SearchService("custom", " / ßearch", SearchServiceDestination.App(null), localizedTitles = mapOf("ru" to "- Яндекс"))
-        assertEquals("ß", service.monogram("en"))
-        assertEquals("Я", service.monogram("ru"))
-        assertEquals("4", service.copy(title = " 4 sites").monogram("en"))
-        assertEquals("𐐀", service.copy(title = "𐐨 site").monogram("en"))
-        assertNull(service.copy(title = "--").monogram("en"))
+        assertEquals("ß", service.titleFor("en").monogram())
+        assertEquals("Я", service.titleFor("ru").monogram())
+        assertEquals("4", service.copy(title = " 4 sites").titleFor("en").monogram())
+        assertEquals("𐐀", service.copy(title = "𐐨 site").titleFor("en").monogram())
+        assertNull(service.copy(title = "--").titleFor("en").monogram())
     }
 
     @Test

@@ -64,7 +64,7 @@ class WebTemplatesTest {
         )
         val prefs = PreferencesCodec.decodeSettings(settings = "{}").copy(searchServices = listOf(service))
         val restored = PreferencesCodec.decodeSettings(settings = PreferencesCodec.encodeSettings(prefs))
-        assertEquals(service, restored.searchServices.single())
+        assertEquals(service.copy(title = "com.example.app"), restored.searchServices.single())
         assertTrue(service.valid)
         assertFalse(service.copy(destination = SearchServiceDestination.App(null)).valid)
         assertFalse(service.copy(destination = SearchServiceDestination.App("com.example.app/")).valid)

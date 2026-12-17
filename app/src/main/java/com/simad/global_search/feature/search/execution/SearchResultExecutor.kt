@@ -135,10 +135,11 @@ internal class SearchResultExecutor(
 
             is ResultAction.CopyAndOpenApp -> {
                 val intent = Intent.makeMainActivity(action.component)
-                if (context.packageManager.resolveActivity(intent, 0) == null) {
+                val app = context.packageManager.resolveActivity(intent, 0)
+                if (app == null) {
                     ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
                 } else {
-                    copyServiceQuery(result.title, action.text)
+                    copyServiceQuery(app.loadLabel(context.packageManager).toString(), action.text)
                     context.startExternalActivity(intent)
                     ExecutionResult.Opened()
                 }

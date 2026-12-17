@@ -1396,23 +1396,36 @@ class SearchFeaturesTest {
 
     @Test
     fun customAppServiceCopiesTheQueryBeforeOpeningTheSelectedApp() {
-        val name = uniqueServiceTitle("Clipboard shortcut test")
+        val name = "Settings"
         val query = "sample text & 42"
         openAppSettings()
         compose.onNodeWithText("Search services").performClick()
         compose.onNodeWithText("Add service").performClick()
         compose.onNodeWithText("Add an app").performClick()
         compose.onNodeWithText("Save").assertIsNotEnabled()
-        compose.onNode(hasSetTextAction() and hasText("Name")).performTextReplacement(name)
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
         compose.onNodeWithText("Choose an app").performClick()
         compose.waitUntil(timeoutMillis = 5000) { compose.onNodeWithText("Find an app").isDisplayed() }
-        compose.onNode(hasSetTextAction()).performTextReplacement("com.android.settings")
+        compose.onNode(hasSetTextAction()).performTextReplacement(cameraComponent().packageName)
         activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
-        compose.onNode(hasSetTextAction()).assertTextContains("com.android.settings")
-        compose.onNodeWithText("Settings").performClick()
-        compose.onNode(hasSetTextAction()).assertTextContains(name)
+        compose.onNode(hasSetTextAction()).assertTextContains(cameraComponent().packageName)
+        compose.onNode(hasText("Camera") and hasClickAction()).performClick()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Camera").assertIsDisplayed()
+        activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
+        compose.onNodeWithText("Camera").assertIsDisplayed()
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Camera"))
+        compose.onNodeWithText("Camera").performClick()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Camera").assertIsDisplayed()
+        compose.onNodeWithText("Choose an app").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("com.android.settings")
+        compose.onNodeWithText(name).performClick()
+        compose.onNodeWithText(name).assertIsDisplayed()
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Camera").assertDoesNotExist()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(name))
         compose.onNodeWithText(name).assertIsDisplayed()
         activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
@@ -1488,20 +1501,19 @@ class SearchFeaturesTest {
         val addApp = compose.onNodeWithText("Add an app")
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add an app"))
         addApp.performClick()
-        val name = compose.onNode(hasSetTextAction())
-        name.performTextReplacement("Temporary app service")
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
         compose.onNodeWithText("Choose an app").performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("com.android.settings")
         compose.onNodeWithText("Settings").performClick()
-        name.assertTextContains("Temporary app service")
+        compose.onNodeWithText("Settings").assertIsDisplayed()
         compose.onNodeWithText("Save").assertIsEnabled()
 
         compose.onNodeWithContentDescription("Back").performClick()
         addApp.performClick()
 
-        compose.onNode(hasSetTextAction() and hasText("Name")).assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
         compose.onNodeWithText("Save").assertIsNotEnabled()
-        compose.onNodeWithText("Temporary app service").assertDoesNotExist()
+        compose.onNodeWithText("Settings").assertDoesNotExist()
     }
 
     @Test

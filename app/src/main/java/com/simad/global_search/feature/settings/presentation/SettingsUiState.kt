@@ -12,8 +12,8 @@ import com.simad.global_search.data.device.canSearch
 import com.simad.global_search.data.device.fileSearchMode
 import com.simad.global_search.platform.access.AccessPurpose
 import com.simad.global_search.platform.access.SearchAccessRequest
-import com.simad.global_search.presentation.ServiceIcon
-import com.simad.global_search.presentation.presentServiceIcon
+import com.simad.global_search.presentation.ServicePresentation
+import com.simad.global_search.presentation.presentService
 
 data class SettingsEditorState(
     val iconSize: Float? = null,
@@ -29,6 +29,8 @@ data class SettingsUiState(
     val editor: SettingsEditorState = SettingsEditorState(),
     val websiteIcons: Map<SearchServiceDestination, Bitmap> = emptyMap(),
 ) {
+    internal fun present(service: SearchService): ServicePresentation = presentService(service, websiteIcons, device.apps)
+
     internal val serviceCatalog: List<ServicePreset>
         get() {
             val active = preferences.searchServices.mapTo(mutableSetOf()) { it.id }
@@ -39,7 +41,7 @@ data class SettingsUiState(
                     in previous -> ServicePresetStatus.PREVIOUS
                     else -> ServicePresetStatus.AVAILABLE
                 }
-                ServicePreset(service, status, presentServiceIcon(service, websiteIcons, device.apps))
+                ServicePreset(service, status, present(service))
             }
         }
 
@@ -49,7 +51,7 @@ data class SettingsUiState(
                 service = service,
                 editable = !SearchServiceCatalog.isOriginal(service),
                 moves = ServiceMoveDirection.entries.filter { it.isAvailable(index, preferences.searchServices.size) },
-                icon = presentServiceIcon(service, websiteIcons, device.apps),
+                presentation = present(service),
             )
         }
 
@@ -59,7 +61,7 @@ data class SettingsUiState(
                 service = it,
                 canRestore = it.valid,
                 canForget = !SearchServiceCatalog.isOriginal(it),
-                icon = presentServiceIcon(it, websiteIcons, device.apps),
+                presentation = present(it),
             )
         }
 
@@ -113,21 +115,21 @@ internal enum class ServicePresetStatus { AVAILABLE, ACTIVE, PREVIOUS }
 internal data class ServicePreset(
     val service: SearchService,
     val status: ServicePresetStatus,
-    val icon: ServiceIcon,
+    val presentation: ServicePresentation,
 )
 
 internal data class PreviousService(
     val service: SearchService,
     val canRestore: Boolean,
     val canForget: Boolean,
-    val icon: ServiceIcon,
+    val presentation: ServicePresentation,
 )
 
 internal data class ActiveService(
     val service: SearchService,
     val editable: Boolean,
     val moves: List<ServiceMoveDirection>,
-    val icon: ServiceIcon,
+    val presentation: ServicePresentation,
 )
 
 internal enum class ServiceMoveDirection(val offset: Int) {

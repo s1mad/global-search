@@ -3,13 +3,15 @@ package com.simad.global_search.feature.search.presentation
 import android.content.ComponentName
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.CalendarColorSource
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.data.calendar.CalendarResultDetails
 import com.simad.global_search.feature.search.model.ResultAction
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.model.selection
+import com.simad.global_search.presentation.ServiceArtwork
 import com.simad.global_search.presentation.ServiceIcon
-import com.simad.global_search.presentation.presentServiceIcon
+import com.simad.global_search.presentation.presentService
 
 internal data class SearchResultItem(
     val result: SearchResult,
@@ -81,15 +83,20 @@ internal fun SearchUiState.presentResult(
 
         SearchSource.ACTIONS, SearchSource.SETTINGS -> result.commandCard()
     }
-    return SearchResultItem(result, card)
+    val displayedResult = if (card is SearchResultCard.Web && result.webService?.destination is SearchServiceDestination.App) {
+        result.copy(title = card.title)
+    } else {
+        result
+    }
+    return SearchResultItem(displayedResult, card)
 }
 
 private fun SearchUiState.webCard(result: SearchResult): SearchResultCard.Web {
-    val service = result.webService
+    val service = result.webService?.let { presentService(it, websiteIcons, device.apps) }
     return SearchResultCard.Web(
         title = service?.title ?: result.title,
         localizedTitles = service?.localizedTitles.orEmpty(),
-        icon = presentServiceIcon(service, websiteIcons, device.apps),
+        icon = service?.icon ?: ServiceIcon(ServiceArtwork(), null),
         browserUrl = (result.action as? ResultAction.OpenUrl)?.url,
     )
 }

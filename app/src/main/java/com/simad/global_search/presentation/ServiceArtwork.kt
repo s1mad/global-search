@@ -25,37 +25,45 @@ internal data class ServiceIcon(
     val websiteIcon: Bitmap?,
 )
 
-internal fun presentServiceIcon(
-    service: SearchService?,
+internal data class ServicePresentation(
+    val title: String,
+    val localizedTitles: Map<String, String>,
+    val icon: ServiceIcon,
+) {
+    fun titleFor(language: String): String = localizedTitles[language] ?: title
+}
+
+internal fun SearchServiceDestination.App.installedApp(apps: List<AppEntry>): AppEntry? {
+    val component = componentId?.let(ComponentName::unflattenFromString) ?: return null
+    return apps.firstOrNull { it.component == component }
+}
+
+internal fun presentService(
+    service: SearchService,
     websiteIcons: Map<SearchServiceDestination, Bitmap>,
     installedApps: List<AppEntry>,
-): ServiceIcon {
-    val destination = service?.destination
-    val brand = destination?.let(SearchServiceCatalog::brandId)?.let(SearchBrandArtwork::valueOf)
-    val component = when (destination) {
-        is SearchServiceDestination.App -> {
-            val selected = destination.componentId?.let(ComponentName::unflattenFromString)
-            installedApps.firstOrNull { it.component == selected }?.component
-        }
-
-        else -> {
-            brand?.appPackages?.firstNotNullOfOrNull { packageName ->
-                installedApps.firstOrNull { it.component.packageName == packageName }?.component
-            }
-        }
+): ServicePresentation {
+    val destination = service.destination
+    val brand = SearchServiceCatalog.brandId(destination)?.let(SearchBrandArtwork::valueOf)
+    val app = (destination as? SearchServiceDestination.App)?.installedApp(installedApps)
+    val title = if (destination is SearchServiceDestination.App) app?.label ?: destination.packageName.orEmpty() else service.title
+    val localizedTitles = if (destination is SearchServiceDestination.App) emptyMap() else service.localizedTitles
+    val component = app?.component ?: brand?.appPackages?.firstNotNullOfOrNull { packageName ->
+        installedApps.firstOrNull { it.component.packageName == packageName }?.component
     }
     val artwork = ServiceArtwork(
         brand = brand.takeIf { component == null },
         component = component,
-        baseLabel = service?.monogram(""),
-        localizedLabels = service
-            ?.localizedTitles
-            ?.keys
-            ?.associateWith(service::monogram)
-            .orEmpty(),
-        websiteIdentity = if (brand == null && component == null) service?.let(WebsiteIconLocation::origin)?.toString() else null,
+        baseLabel = title.monogram(),
+        localizedLabels = localizedTitles.mapValues { (_, label) -> label.monogram() },
+        websiteIdentity = if (brand == null && component == null) WebsiteIconLocation.origin(service)?.toString() else null,
     )
-    return ServiceIcon(artwork, destination?.let(websiteIcons::get))
+    return ServicePresentation(title, localizedTitles, ServiceIcon(artwork, websiteIcons[destination]))
+}
+
+internal fun String.monogram(): String? {
+    val first = codePoints().filter(Character::isLetterOrDigit).findFirst()
+    return if (first.isPresent) String(Character.toChars(Character.toUpperCase(first.asInt))) else null
 }
 
 internal enum class SearchBrandArtwork(

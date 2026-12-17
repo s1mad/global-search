@@ -13,7 +13,10 @@ sealed interface SearchServiceDestination {
         val kind: SearchUrlKind = SearchUrlKind.WEBSITE,
     ) : SearchServiceDestination
 
-    data class App(val componentId: String?) : SearchServiceDestination
+    data class App(val componentId: String?) : SearchServiceDestination {
+        internal val packageName: String?
+            get() = componentId?.substringBefore('/', missingDelimiterValue = "")?.takeIf(String::isNotEmpty)
+    }
 
     enum class Assistant(
         val packageName: String,
@@ -43,42 +46,44 @@ data class SearchService(
 ) {
     fun titleFor(language: String): String = localizedTitles[language] ?: title
 
-    internal fun monogram(language: String): String? {
-        val first = titleFor(language).codePoints().filter(Character::isLetterOrDigit).findFirst()
-        return if (first.isPresent) String(Character.toChars(Character.toUpperCase(first.asInt))) else null
-    }
-
     internal fun edit(
         displayedTitle: String,
         name: String,
         template: String,
         component: String?,
-        componentLabel: String,
     ): SearchService {
-        val enteredName = name.trim().ifEmpty { if (destination is SearchServiceDestination.App) componentLabel else "" }
+        val target = destination
+        if (target is SearchServiceDestination.App) {
+            return copy(destination = target.copy(componentId = component)).normalizedForSearch()
+        }
+        val enteredName = name.trim()
         val renamed = enteredName != displayedTitle
         return copy(
             title = if (renamed) enteredName else title,
-            destination = when (val target = destination) {
-                is SearchServiceDestination.Url -> target.copy(template = template)
-                is SearchServiceDestination.App -> target.copy(componentId = component)
-                is SearchServiceDestination.Assistant -> target
-            },
+            destination = if (target is SearchServiceDestination.Url) target.copy(template = template) else target,
             localizedTitles = if (renamed) emptyMap() else localizedTitles,
         ).normalizedForSearch()
     }
 
-    internal fun normalizedForSearch(): SearchService = copy(
-        enabled = true,
-        title = title.trim().take(MAX_TITLE_LENGTH),
-        destination = when (val target = destination) {
-            is SearchServiceDestination.Url -> target.copy(template = target.template.trim().take(MAX_TEMPLATE_LENGTH))
-            else -> target
-        },
-    )
+    internal fun normalizedForSearch(): SearchService {
+        if (destination is SearchServiceDestination.App) return withoutAppCustomTitle().copy(enabled = true)
+        return copy(
+            enabled = true,
+            title = title.trim().take(MAX_TITLE_LENGTH),
+            destination = when (val target = destination) {
+                is SearchServiceDestination.Url -> target.copy(template = target.template.trim().take(MAX_TEMPLATE_LENGTH))
+                else -> target
+            },
+        )
+    }
+
+    internal fun withoutAppCustomTitle(): SearchService = when (destination) {
+        is SearchServiceDestination.App -> copy(title = destination.packageName.orEmpty(), localizedTitles = emptyMap())
+        else -> this
+    }
 
     val valid: Boolean
-        get() = title.isNotBlank() && destination.valid
+        get() = destination.valid && (destination is SearchServiceDestination.App || title.isNotBlank())
 
     internal companion object {
         const val MAX_TITLE_LENGTH = 80
@@ -109,7 +114,8 @@ internal object SearchServiceSerializer : KSerializer<SearchService> {
         encoder: Encoder,
         value: SearchService,
     ) {
-        val target = value.destination
+        val service = value.withoutAppCustomTitle()
+        val target = service.destination
         val handoff = when (target) {
             SearchServiceDestination.Assistant.CHATGPT -> StoredHandoff.CHATGPT
 
@@ -126,13 +132,13 @@ internal object SearchServiceSerializer : KSerializer<SearchService> {
         encoder.encodeSerializableValue(
             serializer = delegate,
             value = StoredSearchService(
-                id = value.id,
-                title = value.title,
+                id = service.id,
+                title = service.title,
                 template = (target as? SearchServiceDestination.Url)?.template.orEmpty(),
                 handoff = handoff,
-                badge = value.badge,
-                enabled = value.enabled,
-                localizedTitles = value.localizedTitles,
+                badge = service.badge,
+                enabled = service.enabled,
+                localizedTitles = service.localizedTitles,
                 appComponent = (target as? SearchServiceDestination.App)?.componentId,
             ),
         )
@@ -155,6 +161,6 @@ internal object SearchServiceSerializer : KSerializer<SearchService> {
             badge = saved.badge,
             enabled = saved.enabled,
             localizedTitles = saved.localizedTitles,
-        )
+        ).withoutAppCustomTitle()
     }
 }

@@ -97,7 +97,7 @@ internal object SettingsCatalog {
             SettingsSection.SERVICE_CATALOG to buildList {
                 add(SettingsItem("service_website", settingsText(R.string.add_search_service)))
                 add(SettingsItem("service_app", settingsText(R.string.add_app_search_service)))
-                SearchServiceCatalog.services.mapTo(this, ::serviceItem)
+                SearchServiceCatalog.services.mapTo(this) { serviceItem(it) }
             },
             SettingsSection.PREVIOUS_SERVICES to emptyList(),
             SettingsSection.MATH to buildList {
@@ -304,10 +304,13 @@ internal object SettingsCatalog {
         }
     }
 
-    fun serviceItem(service: SearchService) = SettingsItem(
+    fun serviceItem(
+        service: SearchService,
+        titleFor: (String) -> String = service::titleFor,
+    ) = SettingsItem(
         id = "preset:${service.id}",
         title = SettingsText {
-            service.titleFor(
+            titleFor(
                 it.resources.configuration.locales[0]
                     .language,
             )

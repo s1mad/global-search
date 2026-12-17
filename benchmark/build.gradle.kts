@@ -6,7 +6,15 @@ plugins {
 android {
     namespace = "com.simad.global_search.benchmark"
     compileSdk = 37
+    buildFeatures {
+        buildConfig = true
+    }
     defaultConfig {
+        val searchPackage = providers
+            .gradleProperty(
+                "reviewApplicationId",
+            ).getOrElse("com.simad.global_search")
+        buildConfigField("String", "SEARCH_PACKAGE", "\"$searchPackage\"")
         minSdk = 28
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

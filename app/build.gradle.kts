@@ -7,6 +7,29 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 
+abstract class GenerateShortcutResources : DefaultTask() {
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val file = outputDirectory.file("xml/shortcuts.xml").get().asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+                <shortcut android:shortcutId="search" android:shortcutShortLabel="@string/search_shortcut" android:icon="@mipmap/ic_launcher">
+                    <intent android:action="android.search.action.GLOBAL_SEARCH" android:targetPackage="${applicationId.get()}" android:targetClass="com.simad.global_search.SearchActivity" />
+                </shortcut>
+            </shortcuts>
+            """.trimIndent(),
+        )
+    }
+}
+
 val releaseVersion = providers
     .fileContents(rootProject.layout.projectDirectory.file("version.txt"))
     .asText
@@ -30,6 +53,20 @@ val prepareLicenseAssets by tasks.registering(Sync::class) {
     into(licenseAssetsDir)
 }
 
+val reviewApplicationId = providers.gradleProperty("reviewApplicationId").orNull
+val reviewAppName = providers.gradleProperty("reviewAppName").orNull
+require((reviewApplicationId == null) == (reviewAppName == null)) {
+    "Set both reviewApplicationId and reviewAppName for a review build."
+}
+require(
+    reviewApplicationId == null ||
+        reviewApplicationId.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")),
+) {
+    "reviewApplicationId must be a valid Android application ID."
+}
+require(reviewAppName == null || reviewAppName.isNotBlank()) { "reviewAppName must not be blank." }
+val baseApplicationId = reviewApplicationId ?: "com.simad.global_search"
+
 android {
     sourceSets.named("main") {
         assets.srcDir(licenseAssetsDir)
@@ -43,7 +80,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.simad.global_search"
+        manifestPlaceholders["launcherLabel"] = "@string/launcher_name"
+        applicationId = baseApplicationId
+        if (reviewAppName != null) manifestPlaceholders["launcherLabel"] = reviewAppName
         minSdk = 26
         targetSdk = 37
         versionCode = androidVersionCode
@@ -64,6 +103,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            if (reviewAppName != null) {
+                manifestPlaceholders["launcherLabel"] = "$reviewAppName Debug"
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -71,6 +116,8 @@ android {
         }
         create("uiTest") {
             initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            if (reviewAppName != null) manifestPlaceholders["launcherLabel"] = "$reviewAppName Test"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
             proguardFiles("compose-test-rules.pro")
@@ -84,6 +131,20 @@ android {
     buildFeatures { compose = true }
     androidResources {
         localeFilters += listOf("en", "ru")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val generateShortcuts = tasks.register<GenerateShortcutResources>(
+            "generate${variant.name.replaceFirstChar(Char::uppercase)}Shortcuts",
+        ) {
+            applicationId.set(variant.applicationId)
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(
+            generateShortcuts,
+            GenerateShortcutResources::outputDirectory,
+        )
     }
 }
 

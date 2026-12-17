@@ -17,7 +17,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.util.regex.Pattern
 
-internal const val SEARCH_PACKAGE = "com.simad.global_search"
+internal const val SEARCH_PACKAGE = BuildConfig.SEARCH_PACKAGE
+internal const val SEARCH_ACTIVITY = "com.simad.global_search.SearchActivity"
 private const val TIMEOUT = 5_000L
 
 internal fun MacrobenchmarkScope.openSearch(query: String = "") {
@@ -25,7 +26,7 @@ internal fun MacrobenchmarkScope.openSearch(query: String = "") {
         Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
             .setClassName(
                 SEARCH_PACKAGE,
-                "$SEARCH_PACKAGE.SearchActivity",
+                SEARCH_ACTIVITY,
             ).putExtra(
                 SearchManager.QUERY,
                 query,

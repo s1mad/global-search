@@ -54,19 +54,19 @@ jobs:
           ./gradlew :app:assembleRelease --console=plain \
             -PnightlyVersion="$RELEASE_VERSION" -PnightlyVersionCode="$RELEASE_VERSION_CODE"
       - id: app
-        if: steps.plan.outputs.sha != ''
+        if: steps.plan.outputs.sha != '' || steps.plan.outputs.repair != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
-      - name: Verify the publication target
+      - name: Verify the publication target or restore the Nightly tag
         id: verify
-        if: steps.plan.outputs.sha != ''
+        if: steps.plan.outputs.sha != '' || steps.plan.outputs.repair != ''
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
-          RELEASE_SHA: ${{ steps.plan.outputs.sha }}
+          RELEASE_SHA: ${{ steps.plan.outputs.sha || steps.plan.outputs.repair }}
           RELEASE_VERSION: ${{ steps.plan.outputs.version }}
           RELEASE_VERSION_CODE: ${{ steps.plan.outputs.code }}
         run: python3 tools/release/nightly.py verify

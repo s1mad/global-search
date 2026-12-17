@@ -293,6 +293,9 @@
     <string name="messenger_copies_number">Copies the number</string>
     <string name="contact_columns">Two columns for contacts</string>
     <string name="file_columns">Two columns for files</string>
+    <string name="sms_source">SMS</string>
+    <string name="sms_unknown_sender">Unknown sender</string>
+    <string name="sms_timestamp">%1$s, %2$s</string>
     <string name="sms_columns">Two columns for SMS</string>
     <string name="setting_columns">Two columns for settings</string>
     <string name="command_columns">Two columns for commands</string>
@@ -310,9 +313,6 @@
     <string name="search_result_limit_help">Sets how many results are added when a section is expanded. The number can be adjusted to fill complete rows.</string>
     <string name="search_app_rows_help">Sets the number of application rows shown before expanding the section.</string>
     <string name="search_calculation_rank_help">Places calculation results ahead of other sections when a query can be calculated.</string>
-    <string name="sms_source">SMS</string>
-    <string name="sms_unknown_sender">Unknown sender</string>
-    <string name="sms_timestamp">%1$s, %2$s</string>
     <string name="default_search_title">Default global search</string>
     <string name="default_search_help">Some launchers let you choose a search provider. Look for “Search provider” or “Home screen search bar” in your phone or home screen settings and choose Global Search if it appears in the list.\n\nOn Xiaomi with HyperOS, open Home screen settings → Home screen search bar. Turn on the bar, tap Search provider and choose Global Search if it is listed.\n\nSome launchers do not let you change the provider. You can still open Global Search from its app icon.</string>
 </resources>

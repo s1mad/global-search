@@ -69,6 +69,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.ResultColumns
@@ -847,6 +848,46 @@ class SearchResultsGridMotionTest {
         compose.onNodeWithText("Draft 80").assertDoesNotExist()
         compose.runOnIdle { viewport.scrollToKey(targetKey) }
         compose.onNodeWithText("Draft 80").assertIsDisplayed()
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
+    fun swipingDownFromScrolledResultsDismissesTheKeyboard() {
+        val apps = List(60) { app(it + 1) }
+        val keyboardSettled = AtomicBoolean(false)
+        val opened = mutableListOf<SearchResult>()
+        lateinit var viewport: SearchViewportState
+        showSearch(
+            results = mutableStateOf(apps),
+            currentSource = { SearchSource.APPS },
+            active = true,
+            onViewport = { viewport = it },
+            onImeSettled = keyboardSettled::set,
+            onExecute = { opened += it },
+        )
+        compose.waitUntil(5_000) { keyboardSettled.get() }
+        val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+        val field = compose.onNode(hasSetTextAction())
+        val initialBottom = field.fetchSemanticsNode().boundsInRoot.bottom
+        compose.onNode(hasText(apps.first().title) and hasClickAction()).performTouchInput { click() }
+        compose.runOnIdle { assertEquals(listOf(apps.first()), opened) }
+
+        grid.performScrollToIndex(28)
+        val scrolledIndex = compose.runOnIdle { viewport.grid.firstVisibleItemIndex }
+        grid.performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.3f, durationMillis = 300) }
+        compose.runOnIdle {
+            assertTrue(viewport.grid.firstVisibleItemIndex < scrolledIndex)
+            assertTrue(viewport.grid.canScrollBackward)
+            assertTrue(keyboardSettled.get())
+        }
+        assertEquals(initialBottom, field.fetchSemanticsNode().boundsInRoot.bottom, 2f)
+
+        grid.performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.8f, durationMillis = 450) }
+        val density = InstrumentationRegistry
+            .getInstrumentation()
+            .targetContext.resources.displayMetrics.density
+        compose.waitUntil(5_000) { field.fetchSemanticsNode().boundsInRoot.bottom > initialBottom + 140 * density }
+        compose.runOnIdle { assertEquals(listOf(apps.first()), opened) }
     }
 
     @Test

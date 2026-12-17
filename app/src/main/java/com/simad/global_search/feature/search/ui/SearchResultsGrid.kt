@@ -34,6 +34,7 @@ import com.simad.global_search.feature.search.ui.animations.SearchSectionMotion
 import com.simad.global_search.feature.search.ui.animations.searchSectionMotion
 import com.simad.global_search.feature.search.ui.elements.SearchEmptyNotice
 import com.simad.global_search.feature.search.ui.gestures.PullForSettings
+import com.simad.global_search.feature.search.ui.input.SearchImeDismissal
 import com.simad.global_search.feature.search.ui.layout.ResultRowSpacing
 import com.simad.global_search.feature.search.ui.layout.SearchCollapseViewport
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
@@ -60,6 +61,7 @@ internal fun SearchResultsGrid(
     entries: List<SearchGridItem>,
     motion: SearchSectionMotion,
     active: Boolean,
+    keyboardDismissal: SearchImeDismissal,
     fieldOverlap: Int,
     measurementIdentity: String,
     @StringRes status: Int?,
@@ -89,6 +91,8 @@ internal fun SearchResultsGrid(
     PullForSettings(
         grid = viewport.grid,
         enabled = active,
+        keyboardDismissal = keyboardDismissal,
+        onDragStart = viewport::cancelAutoScroll,
         resultLabelInset = if (bottomTile) with(density) { IconTileLabelLineHeight.toDp() } else 0.dp,
         onOpenSettings = onOpenSettings,
     ) { gesture, indicator ->

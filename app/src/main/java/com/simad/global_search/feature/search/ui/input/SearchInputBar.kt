@@ -6,6 +6,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,8 @@ internal fun SearchInputBar(
     onInsertMath: (String, Int) -> Unit,
     onFocus: () -> Unit,
     onHeightChanged: (Int) -> Unit,
+    fieldInteractions: MutableInteractionSource,
+    fieldModifier: Modifier = Modifier,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = AppDimensions.SearchSideInset)) {
         AnimatedVisibility(
@@ -71,7 +74,8 @@ internal fun SearchInputBar(
             numericKeyboard = showCalculatorControls && numericKeyboard,
             multiline = calculatorMode,
             onFocused = onFocus,
-            modifier = Modifier.padding(horizontal = AppDimensions.SearchSideInset),
+            interactionSource = fieldInteractions,
+            modifier = Modifier.padding(horizontal = AppDimensions.SearchSideInset).then(fieldModifier),
         )
     }
 }

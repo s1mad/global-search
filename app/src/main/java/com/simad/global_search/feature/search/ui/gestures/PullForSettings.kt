@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -31,6 +32,8 @@ import com.simad.global_search.feature.search.ui.animations.PullRestFrame
 import com.simad.global_search.feature.search.ui.animations.animateSettingsPulse
 import com.simad.global_search.feature.search.ui.animations.settingsRevealDistance
 import com.simad.global_search.feature.search.ui.elements.SettingsPullIndicator
+import com.simad.global_search.feature.search.ui.input.SearchImeDismissal
+import com.simad.global_search.feature.search.ui.input.SearchImeDrag
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.TrackLayoutReflow
 import com.simad.global_search.ui.theme.animationsEnabled
@@ -84,12 +87,15 @@ internal fun PullForSettings(
     grid: LazyGridState,
     enabled: Boolean,
     resultLabelInset: Dp,
+    keyboardDismissal: SearchImeDismissal,
+    onDragStart: () -> Unit,
     onOpenSettings: () -> Unit,
     content: @Composable (Modifier, (@Composable () -> Unit)?) -> Unit,
 ) {
     val threshold = with(LocalDensity.current) { SettingsPullThreshold.toPx() }
     val state = remember(grid, threshold) { SettingsPullState(threshold = threshold) }
     val latestOnOpenSettings by rememberUpdatedState(onOpenSettings)
+    val latestOnDragStart by rememberUpdatedState(onDragStart)
     val label = stringResource(R.string.settings_open)
     val animated = animationsEnabled(AnimationType.PANELS)
     val revealDistance = if (animated) settingsRevealDistance(state.distance).value else state.distance
@@ -109,26 +115,24 @@ internal fun PullForSettings(
             settledCompletion === state.completion
         ) {
             state.reset()
+            keyboardDismissal.cancel()
             latestOnOpenSettings()
         }
     }
     val gesture = if (enabled) {
         Modifier
-            .pointerInput(grid, state) {
+            .pointerInput(grid, state, keyboardDismissal) {
+                var keyboardDrag: SearchImeDrag? = null
                 try {
                     awaitEachGesture {
                         val down = awaitFirstDown(
                             requireUnconsumed = false,
                             pass = PointerEventPass.Initial,
                         )
-                        if (state.confirmed || grid.canScrollBackward ||
-                            grid.isScrollInProgress
-                        ) {
-                            return@awaitEachGesture
-                        }
-                        state.begin()
+                        val canStartSettingsPull = !state.confirmed && !grid.canScrollBackward && !grid.isScrollInProgress
                         val slop = viewConfiguration.touchSlop
                         var dragging = false
+                        val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
                         while (true) {
                             val changes = awaitPointerEvent(pass = PointerEventPass.Initial).changes
                             val pointer = changes.firstOrNull { it.id == down.id }
@@ -137,42 +141,55 @@ internal fun PullForSettings(
                             ) {
                                 break
                             }
+                            val displacement = pointer.position - down.position
+                            velocity.addPosition(pointer.uptimeMillis, pointer.position)
                             if (!pointer.pressed) {
                                 if (dragging) {
                                     pointer.consume()
-                                    state.confirm()
+                                    val ime = keyboardDrag
+                                    if (ime != null) {
+                                        ime.release(downwardVelocity = velocity.calculateVelocity().y)
+                                    } else {
+                                        state.confirm()
+                                    }
                                 }
                                 break
                             }
-                            if (dragging) {
-                                state.dragBy(
-                                    pixels = pointer.previousPosition.y - pointer.position.y,
-                                )
-                            } else {
-                                val displacement = pointer.position - down.position
-                                if (maxOf(abs(displacement.x), abs(displacement.y)) <=
-                                    slop
-                                ) {
-                                    continue
-                                }
-                                if (displacement.y >= -abs(displacement.x) ||
-                                    grid.canScrollBackward
-                                ) {
-                                    break
+                            val starting = !dragging
+                            if (starting) {
+                                if (maxOf(abs(displacement.x), abs(displacement.y)) <= slop) continue
+                                when {
+                                    displacement.y > abs(displacement.x) -> keyboardDrag = keyboardDismissal.begin() ?: break
+
+                                    displacement.y < -abs(displacement.x) && canStartSettingsPull &&
+                                        !grid.canScrollBackward -> state.begin()
+
+                                    else -> break
                                 }
                                 dragging = true
-                                state.dragBy(pixels = -displacement.y - slop)
+                                latestOnDragStart()
+                            }
+                            val ime = keyboardDrag
+                            if (ime != null) {
+                                ime.moveTo(displacement.y - slop)
+                            } else {
+                                val delta = if (starting) -displacement.y - slop else pointer.previousPosition.y - pointer.position.y
+                                state.dragBy(pixels = delta)
                             }
                             pointer.consume()
                         }
+                        keyboardDrag?.cancel()
+                        keyboardDrag = null
                         if (!state.confirmed) state.cancel()
                     }
                 } finally {
+                    keyboardDrag?.cancel()
                     state.reset()
                 }
             }.semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(label) {
+                        keyboardDismissal.cancel()
                         latestOnOpenSettings()
                         true
                     },
@@ -182,7 +199,7 @@ internal fun PullForSettings(
         Modifier
     }
     val panelVisible = revealDistance > 0f || state.distance > 0f
-    TrackLayoutReflow(running = panelVisible)
+    TrackLayoutReflow(running = panelVisible || keyboardDismissal.isRunning)
     val indicator: (@Composable () -> Unit)? = if (panelVisible) {
         {
             val revealedFraction = (revealDistance / (threshold * SETTINGS_PANEL_FULL_REVEAL)).coerceAtMost(1f)

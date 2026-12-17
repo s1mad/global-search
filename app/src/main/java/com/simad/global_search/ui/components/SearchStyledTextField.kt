@@ -1,6 +1,7 @@
 package com.simad.global_search.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,6 +73,7 @@ internal fun SearchStyledTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     label: String? = null,
     errorMessage: String? = null,
+    interactionSource: MutableInteractionSource? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val textLayout = remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -83,6 +85,7 @@ internal fun SearchStyledTextField(
             .focusRequester(focusRequester)
             .onFocusChanged { if (it.isFocused) onFocused() }
             .then(if (errorMessage == null) Modifier else Modifier.semantics { error(errorMessage) }),
+        interactionSource = interactionSource,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         textStyle = textStyle.copy(color = colors.onSurface),

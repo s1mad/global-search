@@ -10,9 +10,7 @@ import android.view.WindowInsetsAnimationControlListener
 import android.view.WindowInsetsAnimationController
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Density
@@ -28,17 +26,16 @@ import android.view.WindowInsets as PlatformWindowInsets
 
 private const val FIRST_SHOW_TIMEOUT_MS = 1_500L
 private const val CONTROL_TIMEOUT_MS = 100L
-private const val INITIAL_CONTENT_TIMEOUT_MS = 300L
+private const val INITIAL_CONTENT_TIMEOUT_MS = 600L
 
 internal val LocalInitialSearchKeyboard = staticCompositionLocalOf<InitialSearchKeyboard?> { null }
 
-internal class InitialSearchKeyboard(
-    private val waitForPlatformShow: Boolean = false,
-    private val finishInLayout: Boolean = false,
-) {
+internal class InitialSearchKeyboard(val continueSearch: Boolean) {
+    private val finishInLayout = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    private val resultsReady = CompletableDeferred<Unit>()
     private val openingFinished = if (finishInLayout) CompletableDeferred<Unit>() else null
-    var initialContentVisible by mutableStateOf(!finishInLayout)
-        private set
+    private var revealStarted = !finishInLayout || continueSearch
+    private var controlledIme: WindowInsetsAnimationController? = null
     var pending = true
         private set
     var focusedBeforeDraw = false
@@ -50,18 +47,30 @@ internal class InitialSearchKeyboard(
         }
     }
 
-    suspend fun showInitialContentWhenReady(awaitInitialResults: suspend () -> Unit) {
+    fun onResultsReady() {
+        resultsReady.complete(Unit)
+    }
+
+    suspend fun awaitInitialContent() {
         val opening = openingFinished ?: return
         withTimeoutOrNull(INITIAL_CONTENT_TIMEOUT_MS) {
             opening.await()
-            awaitInitialResults()
+            resultsReady.await()
         }
-        Trace.beginSection("GlobalSearch.search.reveal")
-        try {
-            initialContentVisible = true
-        } finally {
-            Trace.endSection()
-        }
+        revealStarted = true
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun updateAlpha(alpha: Float) {
+        val animation = controlledIme ?: return
+        if (animation.isReady) animation.setInsetsAndAlpha(animation.shownStateInsets, alpha, alpha)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun finishReveal() {
+        revealStarted = true
+        controlledIme?.takeIf { it.isReady }?.finish(true)
+        controlledIme = null
     }
 
     suspend fun finishOpening(
@@ -77,8 +86,14 @@ internal class InitialSearchKeyboard(
             try {
                 withContext(Dispatchers.Main.immediate) {
                     finishFirstOpening(view, ime, target, density, showKeyboard)
-                    if (!initialContentVisible) {
-                        withTimeoutOrNull(CONTROL_TIMEOUT_MS) { awaitKeyboardLayout(view, ime, target, density) }
+                    if (!revealStarted) {
+                        val shown = controlledIme?.shownStateInsets?.bottom ?: 0
+                        withTimeoutOrNull(CONTROL_TIMEOUT_MS) {
+                            snapshotFlow {
+                                val bottom = ime.getBottom(density)
+                                bottom > 0 && bottom >= maxOf(shown, target.getBottom(density))
+                            }.first { it }
+                        }
                     }
                 }
             } finally {
@@ -97,10 +112,12 @@ internal class InitialSearchKeyboard(
         density: Density,
         showKeyboard: () -> Unit,
     ) {
+        val bottom = ime.getBottom(density)
+        if (bottom > 0 && bottom >= target.getBottom(density) && view.rootWindowInsets?.isVisible(PlatformWindowInsets.Type.ime()) == true) return
         val opening = withTimeoutOrNull(FIRST_SHOW_TIMEOUT_MS) { awaitOpening(view, ime, target, density) }
         if (opening != true || !view.hasWindowFocus()) return
-        if (!waitForPlatformShow && ime.getBottom(density) >= target.getBottom(density)) return
-        if (!finishImmediately(view) && view.hasWindowFocus() && ime.getBottom(density) < target.getBottom(density)) showKeyboard()
+        if (!finishInLayout && ime.getBottom(density) >= target.getBottom(density)) return
+        if (!controlOpening(view) && view.hasWindowFocus() && ime.getBottom(density) < target.getBottom(density)) showKeyboard()
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
@@ -113,10 +130,10 @@ internal class InitialSearchKeyboard(
         val root = view.rootView
         val imeType = PlatformWindowInsets.Type.ime()
         val animationStarted = mutableStateOf(false)
-        val launcherOpening = if (finishInLayout) CompletableDeferred<Unit>() else null
+        val layoutOpening = if (finishInLayout) CompletableDeferred<Unit>() else null
         var preparedIme: WindowInsetsAnimation? = null
         val observer = root.viewTreeObserver
-        val layoutListener = launcherOpening?.let { opening ->
+        val layoutListener = layoutOpening?.let { opening ->
             ViewTreeObserver.OnGlobalLayoutListener {
                 if (preparedIme != null && opening.isActive && root.hasWindowFocus() && root.rootWindowInsets?.isVisible(imeType) == true) {
                     opening.complete(Unit)
@@ -126,7 +143,7 @@ internal class InitialSearchKeyboard(
         layoutListener?.let(observer::addOnGlobalLayoutListener)
         root.setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
             override fun onPrepare(animation: WindowInsetsAnimation) {
-                if (launcherOpening != null && animation.typeMask and imeType != 0) {
+                if (layoutOpening != null && animation.typeMask and imeType != 0) {
                     preparedIme = animation
                     if (root.hasWindowFocus() && !root.isLayoutRequested) root.requestLayout()
                 }
@@ -140,9 +157,9 @@ internal class InitialSearchKeyboard(
                 animation: WindowInsetsAnimation,
                 bounds: WindowInsetsAnimation.Bounds,
             ): WindowInsetsAnimation.Bounds {
-                if (animation.typeMask and imeType != 0 && (!waitForPlatformShow || root.rootWindowInsets?.isVisible(imeType) == true)) {
+                if (animation.typeMask and imeType != 0 && (!finishInLayout || root.rootWindowInsets?.isVisible(imeType) == true)) {
                     root.post {
-                        if (launcherOpening != null) launcherOpening.complete(Unit) else animationStarted.value = true
+                        if (layoutOpening != null) layoutOpening.complete(Unit) else animationStarted.value = true
                     }
                 }
                 return bounds
@@ -154,12 +171,11 @@ internal class InitialSearchKeyboard(
             ): PlatformWindowInsets = insets
         })
         return try {
-            if (launcherOpening != null) {
-                launcherOpening.await()
+            if (layoutOpening != null) {
+                layoutOpening.await()
                 true
             } else {
                 snapshotFlow {
-                    if (waitForPlatformShow) return@snapshotFlow true.takeIf { animationStarted.value }
                     val bottom = ime.getBottom(density)
                     val end = target.getBottom(density)
                     when {
@@ -176,48 +192,7 @@ internal class InitialSearchKeyboard(
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
-    private suspend fun awaitKeyboardLayout(
-        view: View,
-        ime: WindowInsets,
-        target: WindowInsets,
-        density: Density,
-    ) {
-        val root = view.rootView
-        val observer = root.viewTreeObserver
-        val imeType = PlatformWindowInsets.Type.ime()
-        var onDraw: ViewTreeObserver.OnPreDrawListener? = null
-        var onCommit: Runnable? = null
-        try {
-            suspendCancellableCoroutine { continuation ->
-                onDraw = object : ViewTreeObserver.OnPreDrawListener {
-                    override fun onPreDraw(): Boolean {
-                        if (root.rootWindowInsets?.isVisible(imeType) != true) return true
-                        if (ime.getBottom(density) < target.getBottom(density)) return true
-                        observer.removeOnPreDrawListener(this)
-                        onDraw = null
-                        val commit = Runnable { if (continuation.isActive) continuation.resume(Unit) }
-                        onCommit = commit
-                        if (root.isHardwareAccelerated) {
-                            observer.registerFrameCommitCallback(commit)
-                        } else {
-                            root.post(commit)
-                        }
-                        return true
-                    }
-                }.also(observer::addOnPreDrawListener)
-                root.invalidate()
-            }
-        } finally {
-            if (observer.isAlive) {
-                onDraw?.let(observer::removeOnPreDrawListener)
-                onCommit?.let(observer::unregisterFrameCommitCallback)
-            }
-            onCommit?.let(root::removeCallbacks)
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.R)
-    private suspend fun finishImmediately(view: View): Boolean {
+    private suspend fun controlOpening(view: View): Boolean {
         val controller = view.windowInsetsController ?: return false
         val ime = PlatformWindowInsets.Type.ime()
 
@@ -237,6 +212,12 @@ internal class InitialSearchKeyboard(
                                 types: Int,
                             ) {
                                 if (!continuation.isActive) return
+                                if (!revealStarted && animation.shownStateInsets.bottom > 0) {
+                                    controlledIme = animation
+                                    updateAlpha(0f)
+                                    continuation.resume(true)
+                                    return
+                                }
                                 Trace.beginSection("GlobalSearch.ime.finish")
                                 try {
                                     animation.finish(true)

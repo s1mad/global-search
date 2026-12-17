@@ -1,6 +1,7 @@
 package com.simad.global_search.ui.theme
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -31,9 +32,18 @@ internal object AppMotion {
     const val SEARCH_QUERY_REFLOW_STIFFNESS = 6000f
     const val APP_TILE_REVEAL_SCALE = 0.89f
     const val APP_TILE_REPLACEMENT_VELOCITY = -6f
+    private val searchRevealEasing = CubicBezierEasing(0.26f, 0.26f, 0.38f, 1f)
     val spatialEasing = FastOutSlowInEasing
 
     fun <T> spatial(): FiniteAnimationSpec<T> = tween(durationMillis = SPATIAL_DURATION, easing = spatialEasing)
+
+    fun searchReveal(): FiniteAnimationSpec<Float> = tween(durationMillis = 280, easing = searchRevealEasing)
+
+    fun searchSplashExit(progress: Float): Float = (progress / 0.45f).coerceIn(0f, 1f)
+
+    fun searchWaveRadius(progress: Float): Float = 0.28f + 0.62f * progress
+
+    fun searchWaveEdge(progress: Float): Float = progress * (0.35f + 0.65f * progress)
 
     fun editorResize(): FiniteAnimationSpec<IntSize> = tween(durationMillis = 168, easing = LinearOutSlowInEasing)
 

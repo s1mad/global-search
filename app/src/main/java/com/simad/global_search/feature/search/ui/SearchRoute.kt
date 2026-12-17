@@ -29,6 +29,7 @@ import com.simad.global_search.feature.search.presentation.SearchEvent
 import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.feature.search.presentation.SearchViewModel
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
+import com.simad.global_search.feature.search.ui.input.LocalInitialSearchKeyboard
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
 import com.simad.global_search.feature.search.ui.menus.ContactResultMenu
 import com.simad.global_search.feature.search.ui.state.SearchResultFrame
@@ -68,6 +69,10 @@ internal fun SearchRoute(
     SideEffect { resultFrame.displayed(state) }
     if (active) {
         ReportDrawnWhen { state.appsReadyForInitialDisplay }
+        val keyboard = LocalInitialSearchKeyboard.current
+        if (keyboard != null && state.appsReadyForInitialDisplay) {
+            SideEffect { keyboard.onResultsReady() }
+        }
     }
     val initialSelection = remember(launch.id) {
         val length = viewModel.editorInput.value.text.length

@@ -30,7 +30,7 @@ internal class SmsSearchProvider
                         subtitle = message.excerpt,
                         source = source,
                         score = 1,
-                        action = ResultAction.OpenSmsConversation(message.address),
+                        action = ResultAction.OpenSmsConversation(address = message.address, messageId = message.id),
                         details = SearchResultDetails.Sms(message.timestamp, message.contactName, message.matches),
                     )
                 },

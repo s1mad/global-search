@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -161,7 +162,7 @@ internal class SearchResultExecutor(
             }
 
             is ResultAction.OpenSmsConversation -> {
-                openSmsConversation(action.address)
+                openSmsConversation(action)
             }
 
             is ResultAction.OpenUrlInBrowser -> {
@@ -227,9 +228,14 @@ internal class SearchResultExecutor(
         ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
     }
 
-    private fun openSmsConversation(address: String): ExecutionResult {
+    private fun openSmsConversation(action: ResultAction.OpenSmsConversation): ExecutionResult {
         val defaultApp = Telephony.Sms.getDefaultSmsPackage(context)
-        val recipient = address.takeIf(String::isNotBlank)?.let {
+        if (defaultApp != null && action.messageId != null) {
+            val uri = ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, action.messageId)
+            val message = Intent(Intent.ACTION_VIEW, uri).setPackage(defaultApp)
+            if (message.resolveActivity(context.packageManager) != null && tryOpen(message)) return ExecutionResult.Opened()
+        }
+        val recipient = action.address.takeIf(String::isNotBlank)?.let {
             Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", it, null))
         }
         val preferred = recipient?.let { intent -> defaultApp?.let { Intent(intent).setPackage(it) } }

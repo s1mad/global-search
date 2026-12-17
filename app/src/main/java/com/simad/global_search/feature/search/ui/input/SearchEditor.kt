@@ -1,5 +1,9 @@
 package com.simad.global_search.feature.search.ui.input
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -17,7 +21,10 @@ import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -72,6 +79,7 @@ internal fun SearchEditor(
     calculation: SearchCalculation,
     focusedDraft: SearchDraft?,
     active: Boolean,
+    keyboardDismissal: SearchImeDismissal,
     actions: SearchInputActions,
     onQueryEdit: (TextFieldValue, Boolean) -> Unit,
 ) {
@@ -81,6 +89,14 @@ internal fun SearchEditor(
     val density = LocalDensity.current
     val ime = WindowInsets.ime
     val imeTarget = WindowInsets.imeAnimationTarget
+    val fieldInteractions = remember { MutableInteractionSource() }
+    LaunchedEffect(active, keyboardDismissal, fieldInteractions) {
+        if (active) {
+            fieldInteractions.interactions.collect { interaction ->
+                if (interaction is PressInteraction.Release) keyboardDismissal.expectKeyboardOpening()
+            }
+        }
+    }
     SearchInputBar(
         query = query,
         focusRequester = state.focus,
@@ -105,21 +121,30 @@ internal fun SearchEditor(
         },
         onFocus = { actions.focusDraft(null) },
         onHeightChanged = { state.height = it },
+        fieldInteractions = fieldInteractions,
+        fieldModifier = Modifier.pointerInput(keyboardDismissal) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                keyboardDismissal.cancel()
+            }
+        },
     )
     if (active && calculation.focusedDraftId == null && initialKeyboard != null) {
         SideEffect { initialKeyboard.requestFocusBeforeDraw { state.focus.requestFocus() } }
     }
-    LaunchedEffect(active, initialKeyboard) {
+    LaunchedEffect(active, initialKeyboard, keyboardDismissal) {
         if (active && calculation.focusedDraftId == null) {
-            val focused = (
-                initialKeyboard?.pending == true &&
-                    (initialKeyboard.focusedBeforeDraw || state.focus.requestFocus())
-            ) || run {
-                withFrameNanos {}
-                state.focus.requestFocus()
+            keyboardDismissal.openAutomatically {
+                val focused = (
+                    initialKeyboard?.pending == true &&
+                        (initialKeyboard.focusedBeforeDraw || state.focus.requestFocus())
+                ) || run {
+                    withFrameNanos {}
+                    state.focus.requestFocus()
+                }
+                keyboard?.show()
+                if (focused) initialKeyboard?.finishOpening(view, ime, imeTarget, density) { keyboard?.show() }
             }
-            keyboard?.show()
-            if (focused) initialKeyboard?.finishOpening(view, ime, imeTarget, density) { keyboard?.show() }
         }
     }
 }

@@ -2,9 +2,12 @@ package com.simad.global_search
 
 import android.content.ComponentName
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -17,6 +20,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simad.global_search.platform.AppIcons
 import com.simad.global_search.ui.theme.AppDimensions
@@ -354,6 +358,76 @@ class SearchFeaturesTest {
         } finally {
             instrumentation.removeMonitor(monitor)
         }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
+    fun draggingTheResultsDownMovesReturnsAndDismissesTheKeyboard() {
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextReplacement("chrome")
+        val result = compose.onNode(hasText("Chrome") and hasClickAction())
+        compose.waitUntil(5_000) { result.isDisplayed() }
+
+        fun editorBounds() = field.fetchSemanticsNode().boundsInRoot
+
+        fun awaitStableKeyboard(): Rect {
+            var bounds = Rect.Zero
+            var stableSince = SystemClock.uptimeMillis()
+            compose.waitUntil(5_000) {
+                val visible = imeVisible()
+                val current = editorBounds()
+                val now = SystemClock.uptimeMillis()
+                if (!visible || current != bounds) {
+                    bounds = current
+                    stableSince = now
+                }
+                visible && now - stableSince >= 100L
+            }
+            return bounds
+        }
+
+        field.performTouchInput { click() }
+        val initial = awaitStableKeyboard()
+        val density = activity.resources.displayMetrics.density
+        val start = initial.topCenter - Offset(0f, 160f * density)
+        val root = compose.onNode(isRoot() and hasAnyDescendant(hasSetTextAction()))
+
+        fun editorMovedBy() = editorBounds().bottom - initial.bottom
+
+        root.performTouchInput {
+            down(start)
+            moveTo(start + Offset(0f, 55f * density), delayMillis = 300)
+        }
+        try {
+            compose.waitUntil(5_000) { editorMovedBy() in (24f * density)..(55f * density) }
+            val moved = editorMovedBy()
+            root.performTouchInput { moveTo(start + Offset(0f, 30f * density), delayMillis = 300) }
+            compose.waitUntil(5_000) { moved - editorMovedBy() in (22f * density)..(28f * density) }
+        } finally {
+            root.performTouchInput { up() }
+        }
+        org.junit.Assert.assertEquals(initial.bottom, awaitStableKeyboard().bottom, 2f)
+        field.assertTextEquals("chrome").assertIsFocused()
+
+        val end = start + Offset(0f, 140f * density)
+        root.performTouchInput {
+            down(start)
+            moveTo(end, delayMillis = 450)
+        }
+        try {
+            compose.waitUntil(5_000) { editorMovedBy() > 96f * density }
+        } finally {
+            root.performTouchInput { cancel() }
+        }
+        org.junit.Assert.assertEquals(initial.bottom, awaitStableKeyboard().bottom, 2f)
+
+        root.performTouchInput { swipe(start, end, durationMillis = 450) }
+        compose.waitUntil(5_000) { !imeVisible() }
+        field.assertTextEquals("chrome").assertIsFocused()
+        field.performTouchInput { click() }
+        awaitStableKeyboard()
+        result.assertIsDisplayed()
+        field.assertTextEquals("chrome").assertIsFocused()
     }
 
     @Test

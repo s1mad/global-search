@@ -3,6 +3,7 @@ package com.simad.global_search
 import android.app.SearchManager
 import android.content.Intent
 import android.view.WindowInsets
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -112,11 +113,12 @@ class SearchNavigationTest {
         val grid = compose.onNode(verticalGrid)
         val density = activity.resources.displayMetrics.density
 
-        fun swipeTowardSettings(distance: Int) {
+        fun dragResults(distance: Int) {
             val visibleBottom = input.fetchSemanticsNode().boundsInRoot.top - grid.fetchSemanticsNode().boundsInRoot.top
-            val start = visibleBottom - 16 * density
+            val start = visibleBottom - (16 + distance.coerceAtLeast(0)) * density
             grid.performTouchInput {
-                swipeUp(startY = start, endY = start - distance * density, durationMillis = 500)
+                val origin = Offset(centerX, start)
+                swipe(origin, origin.copy(y = start + distance * density), durationMillis = 500)
             }
         }
 
@@ -129,9 +131,22 @@ class SearchNavigationTest {
             repeat(2) { compose.onNodeWithContentDescription("Back").performClick() }
             currentInput("")
             compose.onNode(settingsEntry).assertDoesNotExist()
-            swipeTowardSettings(distance = 140)
+            dragResults(distance = -60)
+            historyPage.assertDoesNotExist()
             currentInput("")
-            swipeTowardSettings(distance = 310)
+            dragResults(distance = -310)
+            compose.waitUntil(5000) { runCatching { historyPage.isDisplayed() }.getOrDefault(false) }
+            compose.onNodeWithContentDescription("Back").performClick()
+            currentInput("")
+            dragResults(distance = 140)
+            compose.waitUntil(5000) {
+                activity.window.decorView.rootWindowInsets
+                    ?.isVisible(WindowInsets.Type.ime()) == false
+            }
+            input.assertIsFocused()
+            assertEquals("", input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            historyPage.assertDoesNotExist()
+            dragResults(distance = -310)
             compose.waitUntil(5000) { runCatching { historyPage.isDisplayed() }.getOrDefault(false) }
             compose.onNodeWithContentDescription("Back").performClick()
             currentInput("")

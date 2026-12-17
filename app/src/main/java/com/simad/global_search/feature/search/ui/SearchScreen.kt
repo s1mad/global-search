@@ -44,6 +44,7 @@ import com.simad.global_search.feature.search.ui.elements.SearchResultActions
 import com.simad.global_search.feature.search.ui.input.SearchEditor
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
 import com.simad.global_search.feature.search.ui.input.rememberSearchEditor
+import com.simad.global_search.feature.search.ui.input.rememberSearchImeDismissal
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.search.ui.layout.gridItems
 import com.simad.global_search.feature.search.ui.layout.key
@@ -81,6 +82,7 @@ internal fun SearchScreen(
     }
     val viewport = screenState.viewport
     val editor = rememberSearchEditor(screenState.selection)
+    val keyboardDismissal = rememberSearchImeDismissal(active)
     val query = editor.value(uiState.input.text)
     val calculation = uiState.calculation
     val focusedDraft = calculation.drafts.drafts
@@ -162,6 +164,7 @@ internal fun SearchScreen(
                 entries = entries,
                 motion = motion,
                 active = active,
+                keyboardDismissal = keyboardDismissal,
                 fieldOverlap = if (calculation.showControls) 0 else editor.height,
                 measurementIdentity = uiState.results.query,
                 status = uiState.message?.text,
@@ -207,6 +210,7 @@ internal fun SearchScreen(
                 calculation = calculation,
                 focusedDraft = focusedDraft,
                 active = active,
+                keyboardDismissal = keyboardDismissal,
                 actions = inputActions,
                 onQueryEdit = ::editQuery,
             )

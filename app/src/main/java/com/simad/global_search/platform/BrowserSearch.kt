@@ -43,14 +43,7 @@ fun browserSearchIntent(
     return if (intents.size == 1) {
         intents.first()
     } else {
-        Intent
-            .createChooser(
-                intents.first(),
-                null,
-            ).putExtra(
-                Intent.EXTRA_INITIAL_INTENTS,
-                intents.drop(1).toTypedArray(),
-            )
+        externalActivityChooser(intents)
     }
 }
 

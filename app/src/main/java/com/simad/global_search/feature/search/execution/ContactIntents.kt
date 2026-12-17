@@ -13,6 +13,7 @@ import androidx.core.net.toUri
 import com.simad.global_search.feature.search.model.ContactChannel
 import com.simad.global_search.feature.search.model.ContactNumber
 import com.simad.global_search.feature.search.model.ResultAction
+import com.simad.global_search.platform.externalActivityChooser
 import java.util.Locale
 
 private const val MAX_PACKAGE = "ru.oneme.app"
@@ -105,7 +106,7 @@ private fun Context.copyAndLaunch(
         ?: if (launches.size == 1) {
             launches.single()
         } else {
-            Intent.createChooser(launches.first(), null).putExtra(Intent.EXTRA_INITIAL_INTENTS, launches.drop(1).toTypedArray())
+            externalActivityChooser(launches)
         }
     return ContactLaunch(intent = intent, copiedNumber = dial)
 }

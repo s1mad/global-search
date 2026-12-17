@@ -59,7 +59,7 @@ internal fun AppNavigation(
         backStack = backStack,
         sessionId = launch.id,
         entryDecorators = listOf(rememberViewModelStoreNavEntryDecorator()),
-        keepKeyboardBetween = { from, to ->
+        transferInputDuringTransition = { from, to ->
             (from == AppPage.SEARCH && (to as? SettingsEntry)?.destination is SettingsDestination.EditAliases) ||
                 (to == AppPage.SEARCH && (from as? SettingsEntry)?.destination is SettingsDestination.EditAliases)
         },

@@ -38,6 +38,7 @@ internal fun SettingsNavigation(
     AnimatedPageHost(
         backStack = backStack,
         onRootBack = onDismiss,
+        transferInputDuringTransition = { _, to -> to is SettingsDestination.EditAliases },
     ) { route, animatedBack ->
         fun navigate(destination: SettingsDestination) {
             if (route == backStack.lastOrNull() && destination != route) backStack.add(destination)

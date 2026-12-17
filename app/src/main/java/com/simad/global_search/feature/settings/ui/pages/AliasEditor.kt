@@ -25,9 +25,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +83,7 @@ private fun AliasEditor(
         mutableStateOf(AliasDraft.open(values))
     }
     var focusedId by rememberSaveable(app.component) {
-        mutableStateOf(draft.fields.lastOrNull()?.id)
+        mutableStateOf(draft.fields.lastOrNull { it.text.isBlank() }?.id)
     }
     var requestedFocus by remember(app.component) { mutableStateOf(focusedId) }
     val receivingInput = LocalScreenReceivingInput.current
@@ -91,7 +92,7 @@ private fun AliasEditor(
     val listState = rememberLazyListState()
 
     fun focusField(id: Int?) {
-        focusedId = id
+        if (id == null) focusedId = null
         requestedFocus = id
         if (id != null) {
             val index = draft.fields.indexOfFirst { it.id == id }
@@ -154,6 +155,7 @@ private fun AliasEditor(
                 key = { it.id },
             ) { field ->
                 val focus = remember { FocusRequester() }
+                var isFocused by remember { mutableStateOf(false) }
                 var input by rememberSaveable(stateSaver = TextFieldValue.Saver) {
                     mutableStateOf(TextFieldValue(field.text))
                 }
@@ -179,26 +181,37 @@ private fun AliasEditor(
                         val index = draft.fields.indexOfFirst { it.id == field.id }
                         draft.fields.getOrNull(index + 1)?.let { focusField(it.id) }
                     }),
-                    onFocused = { focusedId = field.id },
-                    modifier = if (animationsEnabled(AnimationType.APPEARANCE)) {
-                        Modifier.animateItem(fadeInSpec = tween(110), fadeOutSpec = tween(85), placementSpec = AppMotion.spatial())
-                    } else {
-                        Modifier
-                    },
+                    modifier = Modifier
+                        .onFocusChanged {
+                            isFocused = it.isFocused
+                            if (isFocused) focusedId = field.id
+                        }.then(
+                            if (animationsEnabled(AnimationType.APPEARANCE)) {
+                                Modifier.animateItem(fadeInSpec = tween(110), fadeOutSpec = tween(85), placementSpec = AppMotion.spatial())
+                            } else {
+                                Modifier
+                            },
+                        ),
                     placeholder = stringResource(R.string.alias_placeholder),
                     clearDescription = stringResource(R.string.alias_remove_field),
                     onClear = {
-                        val index = draft.fields.indexOfFirst { it.id == field.id }
-                        if (index >= 0) {
+                        if (draft.fields.any { it.id == field.id }) {
+                            val wasFocused = isFocused
                             draft = draft.remove(field.id)
                             onNamesChanged(draft.fields.map(AliasInput::text))
-                            focusField((draft.fields.getOrNull(index) ?: draft.fields.lastOrNull())?.id)
+                            if (wasFocused) {
+                                focusField(draft.fields.lastOrNull { it.text.isBlank() }?.id)
+                            } else {
+                                if (focusedId == field.id) focusedId = null
+                                if (requestedFocus == field.id) requestedFocus = null
+                            }
                         }
                     },
                 )
                 LaunchedEffect(active, requestedFocus) {
                     if (active && requestedFocus == field.id) {
                         if (focus.requestFocus()) {
+                            input = input.copy(selection = TextRange(input.text.length), composition = null)
                             keyboard?.show()
                             requestedFocus = null
                         }

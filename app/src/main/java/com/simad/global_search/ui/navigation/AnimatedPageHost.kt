@@ -29,11 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -57,6 +53,7 @@ private class BackPreview<Route>(val stack: List<Route>) {
     val destination = stack[stack.lastIndex - 1]
     var progress by mutableFloatStateOf(0f)
     var exit by mutableFloatStateOf(0f)
+    var exiting by mutableStateOf(false)
     var committed by mutableStateOf(false)
     var deltaY by mutableFloatStateOf(0f)
         private set
@@ -76,6 +73,7 @@ private class ForwardPage<Route>(val destination: Route) {
     var offset by mutableFloatStateOf(1.035f)
     var scale by mutableFloatStateOf(BACK_PREVIEW_SCALE)
     var placed by mutableStateOf(false)
+    var arrived by mutableStateOf(false)
 }
 
 private class PageTransitions<Route>(initial: Route) {
@@ -92,15 +90,12 @@ internal fun <Route : NavKey> AnimatedPageHost(
     sessionId: Int? = null,
     onRootBack: (() -> Unit)? = null,
     entryDecorators: List<NavEntryDecorator<Route>> = emptyList(),
-    keepKeyboardBetween: (Route, Route) -> Boolean = { _, _ -> false },
+    transferInputDuringTransition: (Route, Route) -> Boolean = { _, _ -> false },
     content: @Composable (Route, () -> Unit) -> Unit,
 ) {
     val parentActive = LocalScreenActive.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val latestRootBack by rememberUpdatedState(onRootBack)
-    val latestKeepKeyboardBetween by rememberUpdatedState(keepKeyboardBetween)
-    val keyboard = LocalSoftwareKeyboardController.current
-    val view = LocalView.current
     val current = backStack.last()
     val scope = key(sessionId) { rememberCoroutineScope() }
     val corners = rememberScreenCorners()
@@ -132,18 +127,11 @@ internal fun <Route : NavKey> AnimatedPageHost(
         }
         transitions.backInProgress = true
         val preview = BackPreview(stack)
-        var openedKeyboardForPreview = false
         try {
             if (previewGesture && backAnimation) {
                 transitions.visiblePage = preview.departing
                 transitions.forwardPage = null
                 transitions.backPreview = preview
-                if (latestKeepKeyboardBetween(preview.departing, preview.destination) &&
-                    ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == false
-                ) {
-                    openedKeyboardForPreview = true
-                    keyboard?.show()
-                }
             }
             collectEvents { if (backAnimation) preview.update(it) }
             withContext(NonCancellable) {
@@ -159,6 +147,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
                             targetValue = 1f,
                             animationSpec = tween(80),
                         ) { value, _ -> preview.progress = value }
+                        preview.exiting = true
                         animate(
                             initialValue = 0f,
                             targetValue = 1f,
@@ -170,7 +159,6 @@ internal fun <Route : NavKey> AnimatedPageHost(
             }
         } catch (cancelled: CancellationException) {
             if (transitions.backPreview === preview && backAnimation && backStack.toList() == stack) {
-                if (openedKeyboardForPreview) keyboard?.hide()
                 withContext(NonCancellable) {
                     withAnimationEnabled({ backAnimation }) {
                         animate(
@@ -229,6 +217,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
             ) { value, _ ->
                 forward.offset = value
             }
+            forward.arrived = true
             animate(
                 initialValue = BACK_PREVIEW_SCALE,
                 targetValue = 1f,
@@ -272,8 +261,8 @@ internal fun <Route : NavKey> AnimatedPageHost(
                 val active = parentActive && lifecycle == Lifecycle.State.RESUMED &&
                     preview == null && forward == null && page == current
                 val receivingInput = parentActive && lifecycle == Lifecycle.State.RESUMED && when {
-                    preview?.committed == true -> page == preview.destination && keepKeyboardBetween(preview.departing, page)
-                    forward != null -> page == forward.destination && keepKeyboardBetween(transitions.visiblePage, page)
+                    preview != null -> preview.exiting && page == preview.destination && transferInputDuringTransition(preview.departing, page)
+                    forward?.arrived == true -> page == forward.destination && transferInputDuringTransition(transitions.visiblePage, page)
                     else -> false
                 }
                 val motion = when {

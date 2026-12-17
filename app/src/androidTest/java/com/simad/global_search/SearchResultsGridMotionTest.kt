@@ -1286,6 +1286,59 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
+    fun typingReordersConflictingAppTilesInTheirCellsAndCanInterruptTheBlend() {
+        val first = appWithArtwork(221, Color.Red)
+        val second = appWithArtwork(222, Color.Blue)
+        val initial = listOf(first) + List(4) { app(223 + it) } + second + List(2) { app(227 + it) }
+        val reordered = initial.toMutableList().apply {
+            this[0] = second
+            this[5] = first
+        }
+        val query = mutableStateOf("п")
+        val results = mutableStateOf(initial)
+        val opened = mutableListOf<SearchResult>()
+        showSearch(results, currentQuery = { query.value }, onExecute = { opened += it })
+        val slots = initial.map(::bounds)
+
+        fun artwork(): List<Color> {
+            val pixels = compose.onRoot().captureToImage().toPixelMap()
+            return listOf(slots[0], slots[5]).map { slot -> appArtworkRow(slot, pixels).let { it[it.size / 2] } }
+        }
+
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnUiThread {
+                query.value = "пп"
+                results.value = reordered
+            }
+            var blending = false
+            for (frame in 0 until 10) {
+                compose.mainClock.advanceTimeByFrame()
+                assertEquals(slots, reordered.map(::bounds))
+                if (artwork().all { it.red in 0.1f..0.9f && it.blue in 0.1f..0.9f }) {
+                    compose.onNode(hasText(second.title) and hasClickAction()).performClick()
+                    blending = true
+                    break
+                }
+            }
+            assertTrue("Both occupied slots should blend in the same frame", blending)
+            compose.runOnIdle { assertEquals(listOf(second), opened) }
+            compose.runOnUiThread {
+                query.value = "п"
+                results.value = initial
+            }
+            repeat(12) {
+                compose.mainClock.advanceTimeByFrame()
+                assertEquals(slots, initial.map(::bounds))
+            }
+            compose.mainClock.advanceTimeBy(500)
+            assertEquals(listOf(Color.Red, Color.Blue), artwork())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun aReplacementWithoutCachedArtworkTransitionsToThePlaceholder() {
         val initial = appWithArtwork(120, Color.Red)
         val next = app(121)

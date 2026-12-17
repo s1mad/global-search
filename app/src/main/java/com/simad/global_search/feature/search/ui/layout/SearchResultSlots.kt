@@ -24,7 +24,11 @@ internal fun rememberSearchSectionLayouts(
         sections.sectionLayouts(rankStartsAtStart) { section, items ->
             val previous = history.layouts.firstOrNull { it.section.source == section.source }
             if (section.source == SearchSource.APPS || section.source == SearchSource.WEB) {
-                items.reuseTileSlots(previous?.visualItems.orEmpty(), history.direction == direction)
+                items.reuseTileSlots(
+                    previous = previous?.visualItems.orEmpty(),
+                    sameDirection = history.direction == direction,
+                    changedQuery = section.changesQueryFrom(previous?.section),
+                )
             } else {
                 items.reuseRowSlots(section, previous)
             }
@@ -67,14 +71,18 @@ private fun SearchGridItem.rowPosition(): SearchRowPosition? = when (this) {
     else -> null
 }
 
+private fun SearchSection.changesQueryFrom(previous: SearchSection?): Boolean {
+    val oldOrigin = previous?.origin ?: return false
+    val newOrigin = origin ?: return false
+    return oldOrigin.sourceFilter == newOrigin.sourceFilter && oldOrigin.query != newOrigin.query
+}
+
 private fun List<SearchGridItem>.reuseRowSlots(
     section: SearchSection,
     previous: SearchSectionLayout?,
 ): List<SearchGridItem> {
     if (previous == null) return this
-    val oldOrigin = previous.section.origin
-    val origin = section.origin
-    val changedQuery = oldOrigin != null && origin != null && oldOrigin.sourceFilter == origin.sourceFilter && oldOrigin.query != origin.query
+    val changedQuery = section.changesQueryFrom(previous.section)
     val oldItems = previous.visualItems
     val oldAliases = oldItems.filter(SearchGridItem::hasRowSlotKey)
     if ((!changedQuery && oldAliases.isEmpty()) || none { it.rowPosition() != null }) return this
@@ -118,6 +126,19 @@ private data class SearchTilePosition(
     val column: Int,
 )
 
+private data class SearchTilePath(
+    val start: SearchTilePosition,
+    val end: SearchTilePosition,
+) {
+    private val rows = minOf(start.rowFromField, end.rowFromField)..maxOf(start.rowFromField, end.rowFromField)
+    private val columns = minOf(start.column, end.column)..maxOf(start.column, end.column)
+
+    fun covers(position: SearchTilePosition): Boolean = position.rowFromField in rows && position.column in columns
+
+    fun intersects(other: SearchTilePath): Boolean = rows.first <= other.rows.last && rows.last >= other.rows.first &&
+        columns.first <= other.columns.last && columns.last >= other.columns.first
+}
+
 private fun SearchGridItem.Result.tilePosition(): SearchTilePosition = SearchTilePosition(rowCount - 1 - row, column)
 
 private fun SearchGridItem.Result.hasTileArtwork(): Boolean = item.card is SearchResultCard.App || item.card is SearchResultCard.Web
@@ -125,14 +146,16 @@ private fun SearchGridItem.Result.hasTileArtwork(): Boolean = item.card is Searc
 internal fun List<SearchGridItem>.reuseTileSlots(
     previous: List<SearchGridItem>,
     sameDirection: Boolean,
+    changedQuery: Boolean,
 ): List<SearchGridItem> {
     val old = previous.filterIsInstance<SearchGridItem.Result>().filter { it.hasTileArtwork() }
     if (old.isEmpty()) return this
     val current = filterIsInstance<SearchGridItem.Result>().filter { it.hasTileArtwork() }
     val oldById = old.associateBy { it.value.id }
-    val currentIds = current.mapTo(mutableSetOf()) { it.value.id }
-    val departedByPosition = if (sameDirection) {
-        old.filter { it.value.id !in currentIds }.associateBy { it.tilePosition() }
+    val conflicting = if (changedQuery && sameDirection) conflictingTileMoves(oldById, current) else emptySet()
+    val retainedIds = current.mapNotNullTo(mutableSetOf()) { it.value.id.takeUnless(conflicting::contains) }
+    val replacedByPosition = if (sameDirection) {
+        old.filter { it.value.id !in retainedIds }.associateBy { it.tilePosition() }
     } else {
         emptyMap()
     }
@@ -141,7 +164,7 @@ internal fun List<SearchGridItem>.reuseTileSlots(
     return map { entry ->
         if (entry !is SearchGridItem.Result || !entry.hasTileArtwork()) return@map entry
         val id = entry.value.id
-        val retained = oldById[id] ?: departedByPosition[entry.tilePosition()]
+        val retained = oldById[id]?.takeIf { id in retainedIds } ?: replacedByPosition[entry.tilePosition()]
         val defaultKey = entry.key()
         val key = retained?.key() ?: if (defaultKey !in oldKeys && defaultKey !in assigned) {
             defaultKey
@@ -150,5 +173,23 @@ internal fun List<SearchGridItem>.reuseTileSlots(
         }
         assigned.add(key)
         if (key == defaultKey) entry else entry.copy(slotKey = key)
+    }
+}
+
+private fun conflictingTileMoves(
+    oldById: Map<String, SearchGridItem.Result>,
+    current: List<SearchGridItem.Result>,
+): Set<String> {
+    val occupied = oldById.values.map { it.tilePosition() }
+    val moves = current.mapNotNull { item ->
+        val id = item.value.id
+        val start = oldById[id]?.tilePosition() ?: return@mapNotNull null
+        val end = item.tilePosition()
+        if (start == end) null else id to SearchTilePath(start, end)
+    }
+    return moves.mapNotNullTo(mutableSetOf()) { (id, path) ->
+        val occupiedPath = occupied.any { it != path.start && path.covers(it) }
+        val crossingPath = moves.any { (otherId, otherPath) -> id != otherId && path.intersects(otherPath) }
+        id.takeIf { occupiedPath || crossingPath }
     }
 }

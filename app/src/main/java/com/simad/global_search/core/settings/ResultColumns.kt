@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 data class ResultColumns(
     val contacts: Int = 2,
     val files: Int = 2,
-    val settings: Int = 1,
-    val actions: Int = 1,
+    val settings: Int = 2,
+    val actions: Int = 2,
 ) {
     fun forSource(source: SearchSource): Int = when (source) {
         SearchSource.CONTACTS -> contacts

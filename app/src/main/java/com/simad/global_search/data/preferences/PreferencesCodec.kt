@@ -8,6 +8,7 @@ import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.IconCorners
+import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.core.settings.ResultExpansion
 import com.simad.global_search.core.settings.SearchLanguage
 import com.simad.global_search.core.settings.SearchPreferences
@@ -59,7 +60,7 @@ internal object PreferencesCodec {
     fun decodeImportedSettings(settings: String): SearchPreferences? {
         val document = parseObject(settings) ?: return null
         if (document.schemaVersion() != CURRENT_SCHEMA || !document.keys.containsAll(settingsFields(defaults).keys - ADDITIVE_V1_FIELDS)) return null
-        val imported = decodeObject<SearchPreferences>(document, decoder = importJson) ?: return null
+        val imported = decodeObject<SearchPreferences>(legacyDefaults(document), decoder = importJson) ?: return null
         if (imported.searchServices.distinctBy { it.id }.size != imported.searchServices.size) return null
         return normalize(imported, document, CURRENT_SCHEMA)
     }
@@ -166,11 +167,34 @@ internal object PreferencesCodec {
         )
     }
 
+    private fun legacyDefaults(document: JsonObject): JsonObject = JsonObject(
+        document.toMutableMap().apply {
+            if ("fileContents" !in this) put("fileContents", JsonPrimitive(false))
+            val columns = document["resultColumns"] as? JsonObject
+            if (columns == null && "resultColumns" !in document) {
+                put("resultColumns", json.encodeToJsonElement(ResultColumns(settings = 1, actions = 1)))
+            } else if (columns != null) {
+                put(
+                    "resultColumns",
+                    JsonObject(
+                        columns.toMutableMap().apply {
+                            putIfAbsent("settings", JsonPrimitive(1))
+                            putIfAbsent("actions", JsonPrimitive(1))
+                        },
+                    ),
+                )
+            }
+        },
+    )
+
     private fun migrate(
         saved: JsonObject,
         version: Int,
     ) = JsonObject(
-        saved.toMutableMap().apply {
+        legacyDefaults(saved).toMutableMap().apply {
+            if (saved.primitive("fileContents")?.takeUnless { it.isString }?.booleanOrNull == null) {
+                put("fileContents", JsonPrimitive(false))
+            }
             filterValues("enabled", SearchSource.entries.map { it.name })
             filterValues("order", SearchSource.entries.map { it.name })
             filterValues("languages", SearchLanguage.entries.map { it.tag })

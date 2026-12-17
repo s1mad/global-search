@@ -39,7 +39,7 @@ data class SettingsUiState(
         get() = preferences.calendarWidgetEnabled && sourceChecked(SearchSource.CALENDAR)
 
     internal val fileContentsChecked: Boolean
-        get() = preferences.fileContents && sourceChecked(SearchSource.FILES)
+        get() = preferences.fileContents
 
     internal val usesSharedStorage: Boolean
         get() = device.permissions.fileSearchMode(preferences) == FileAccessMode.SHARED_STORAGE

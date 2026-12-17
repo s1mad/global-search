@@ -131,7 +131,14 @@ internal fun SettingsElement(
             Column(
                 modifier = Modifier.padding(horizontal = AppDimensions.ScreenInset, vertical = AppDimensions.CardInset),
             ) {
-                SettingsElementText(title = title, subtitle = subtitle)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SettingsElementText(title = title, subtitle = subtitle, modifier = Modifier.weight(1f))
+                    accessory?.invoke()
+                }
                 val slider = remember(action.steps, action.valueRange) {
                     SliderState(value = action.value, steps = action.steps, trackRange = action.valueRange)
                 }

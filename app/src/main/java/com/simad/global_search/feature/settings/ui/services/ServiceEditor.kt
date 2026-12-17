@@ -47,7 +47,6 @@ internal fun ServiceEditor(
     val result = draft.service
     val title = stringResource(
         when {
-            opensApp && service == null -> R.string.add_app_search_service
             opensApp -> R.string.copy_and_open_app
             service != null -> R.string.search_service_editor
             else -> R.string.add_search_service

@@ -149,6 +149,49 @@ class SearchServiceSettingsTest {
     }
 
     @Test
+    fun addingAnAppKeepsItsComponentAndDoesNotDuplicateShortComponentRecords() {
+        val start = SearchPreferences(searchServices = emptyList())
+        val target = SearchServiceDestination.App("example.app/example.app.Main")
+        val added = SettingsChanges.apply(start, SettingsEvent.AddAppService(target, id = "first"))
+        val service = added.searchServices.single()
+        assertEquals(SearchService("first", "example.app", target, enabled = true), service)
+
+        val duplicate = SettingsEvent.AddAppService(SearchServiceDestination.App("example.app/.Main"), id = "second")
+        assertEquals(added, SettingsChanges.apply(added, duplicate))
+        val differentActivity = SearchServiceDestination.App("example.app/.Other")
+        val withSecondActivity = SettingsChanges.apply(added, SettingsEvent.AddAppService(differentActivity, id = "other"))
+        assertEquals(listOf(target, differentActivity), withSecondActivity.searchServices.map { it.destination })
+    }
+
+    @Test
+    fun addingAPreviouslyRemovedAppRestoresTheExistingRecord() {
+        val previous = SearchService("archived", "example.app", SearchServiceDestination.App("example.app/.Main"))
+        val start = SearchPreferences(previousSearchServices = listOf(previous))
+        val selected = SettingsEvent.AddAppService(SearchServiceDestination.App("example.app/example.app.Main"), id = "new")
+        val restored = SettingsChanges.apply(start, selected)
+        assertEquals(start.searchServices + previous.copy(enabled = true), restored.searchServices)
+        assertTrue(restored.previousSearchServices.isEmpty())
+        assertEquals(restored, SettingsChanges.apply(restored, selected))
+    }
+
+    @Test
+    fun aDuplicateArchivedAppCannotBeRestoredWhileTheComponentIsActive() {
+        val first = SearchService("first", "example.app", SearchServiceDestination.App("example.app/.Main"))
+        val second = first.copy(id = "second", destination = SearchServiceDestination.App("example.app/example.app.Main"))
+        val start = SearchPreferences(previousSearchServices = listOf(first, second))
+        val added = SettingsChanges.apply(start, SettingsEvent.AddAppService(second.destination as SearchServiceDestination.App))
+        assertEquals(start.searchServices + first.copy(enabled = true), added.searchServices)
+        assertEquals(listOf(second), added.previousSearchServices)
+        assertFalse(SettingsUiState(preferences = added).previousServices.single().canRestore)
+        assertEquals(added, SettingsChanges.apply(added, SettingsEvent.RestoreService(second.id)))
+
+        val removed = SettingsChanges.apply(added, SettingsEvent.RemoveService(first.id))
+        assertTrue(SettingsUiState(preferences = removed).previousServices.first().canRestore)
+        val restored = SettingsChanges.apply(removed, SettingsEvent.RestoreService(second.id))
+        assertEquals(start.searchServices + second.copy(enabled = true), restored.searchServices)
+    }
+
+    @Test
     fun customWebsiteAndAppCanBeEditedAndRestoredFromSavedSettings() {
         val start = PreferencesCodec.decodeSettings(null)
         val website = SearchService("website", "Website", SearchServiceDestination.Url("https://example.com/?q={query}"), enabled = true)

@@ -12,7 +12,9 @@ import com.simad.global_search.core.settings.ContactMessenger
 import com.simad.global_search.core.settings.SearchLanguage
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchService
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.ThemePalette
+import java.util.UUID
 
 sealed interface SettingsEvent {
     data object Opened : SettingsEvent
@@ -136,6 +138,11 @@ sealed interface SettingsEvent {
     data class AnimationBatteryThreshold(val percent: Int) : PreferenceChange
 
     data class AddServicePreset(val id: String) : PreferenceChange
+
+    data class AddAppService(
+        val target: SearchServiceDestination.App,
+        val id: String = UUID.randomUUID().toString(),
+    ) : PreferenceChange
 
     data class ServiceOrder(val ids: List<String>) : PreferenceChange
 

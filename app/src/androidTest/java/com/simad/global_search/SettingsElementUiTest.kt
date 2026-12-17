@@ -46,7 +46,6 @@ import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsItem
 import com.simad.global_search.feature.settings.catalog.SettingsSlot
 import com.simad.global_search.feature.settings.catalog.SettingsText
-import com.simad.global_search.feature.settings.navigation.NewServiceKind
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
@@ -277,7 +276,7 @@ class SettingsElementUiTest {
         compose.onNodeWithText("Add a website").performClick()
         compose.runOnIdle {
             assertEquals(
-                listOf(SettingsDestination.NewService(NewServiceKind.APPLICATION), SettingsDestination.NewService(NewServiceKind.WEBSITE)),
+                listOf(SettingsDestination.PickServiceApp(), SettingsDestination.NewWebsiteService),
                 events,
             )
         }

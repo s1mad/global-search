@@ -58,10 +58,10 @@ internal fun rememberServiceEditorEntry(
             service?.let { rememberServiceEditorDraft(original = it, target = it.destination) }
         }
 
-        is SettingsDestination.NewService -> {
+        SettingsDestination.NewWebsiteService -> {
             rememberServiceEditorDraft(
                 original = null,
-                target = destination.kind.destination,
+                target = SearchServiceDestination.Url(template = ""),
             )
         }
     }

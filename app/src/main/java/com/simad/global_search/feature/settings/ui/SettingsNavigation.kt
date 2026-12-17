@@ -1,9 +1,15 @@
 package com.simad.global_search.feature.settings.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.rememberNavBackStack
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.navigation.ServiceEditorDestination
@@ -19,6 +25,7 @@ import com.simad.global_search.feature.settings.ui.services.ServiceDetails
 import com.simad.global_search.feature.settings.ui.services.ServiceEditor
 import com.simad.global_search.feature.settings.ui.services.rememberServiceEditorEntry
 import com.simad.global_search.ui.navigation.AnimatedPageHost
+import com.simad.global_search.ui.navigation.LocalScreenActive
 
 @Composable
 internal fun SettingsNavigation(
@@ -63,7 +70,11 @@ internal fun SettingsNavigation(
                         draft = draft,
                         selectedApp = draft.service.takeIf { draft.opensApp && it.destination.valid }?.let(state::present),
                         originalApp = draft.original?.takeIf { draft.opensApp }?.let(state::present),
-                        onChooseApp = { navigate(SettingsDestination.PickServiceApp(editor = destination)) },
+                        onChooseApp = {
+                            if (destination is SettingsDestination.EditService) {
+                                navigate(SettingsDestination.PickServiceApp(editor = destination))
+                            }
+                        },
                         onBack = animatedBack,
                         onSave = {
                             onEvent(SettingsEvent.SaveService(it))
@@ -82,16 +93,31 @@ internal fun SettingsNavigation(
             }
 
             is SettingsDestination.PickServiceApp -> {
+                val active = LocalScreenActive.current
+                var selected by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(selected) {
+                    if (selected && route == backStack.lastOrNull()) animatedBack()
+                }
                 InstalledAppPicker(
                     title = R.string.choose_search_app,
                     state = state,
                     onAppSelected = { app ->
-                        if (route == backStack.lastOrNull() && editorDestination == destination.editor && editor != null) {
-                            editor.chosenAppComponent = app.component.flattenToString()
-                            animatedBack()
+                        if (active && !selected && route == backStack.lastOrNull()) {
+                            when {
+                                destination.editor == null -> {
+                                    selected = true
+                                    onEvent(SettingsEvent.AddAppService(SearchServiceDestination.App(app.component.flattenToString())))
+                                }
+
+                                editorDestination == destination.editor && editor != null -> {
+                                    selected = true
+                                    editor.chosenAppComponent = app.component.flattenToString()
+                                }
+                            }
                         }
                     },
                     onBack = animatedBack,
+                    excludedApps = state.excludedServiceApps(destination.editor?.id),
                 )
             }
 

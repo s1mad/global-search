@@ -6,7 +6,9 @@ import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.IconCorners
 import com.simad.global_search.core.settings.ResultExpansion
 import com.simad.global_search.core.settings.SearchPreferences
+import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.normalizedAliases
 
 object SettingsChanges {
@@ -238,6 +240,27 @@ object SettingsChanges {
             }
         }
 
+        is SettingsEvent.AddAppService -> {
+            val component = change.target.fullComponentId
+            val previous = value.previousSearchServices.find { it.appComponentId == component }
+            when {
+                component == null || value.searchServices.any { it.appComponentId == component } -> value
+
+                previous != null -> value.restoreService(previous.id)
+
+                else -> apply(
+                    value,
+                    SettingsEvent.SaveService(
+                        SearchService(
+                            id = change.id,
+                            title = "",
+                            destination = change.target,
+                        ),
+                    ),
+                )
+            }
+        }
+
         is SettingsEvent.ServiceOrder -> {
             val services = value.searchServices.associateBy { it.id }
             if (change.ids.size == services.size && change.ids.toSet() == services.keys) {
@@ -263,15 +286,7 @@ object SettingsChanges {
         }
 
         is SettingsEvent.RestoreService -> {
-            val service = value.previousSearchServices.find { it.id == change.id }
-            if (service?.valid == true && value.searchServices.none { it.id == change.id }) {
-                value.copy(
-                    searchServices = value.searchServices + service.copy(enabled = true),
-                    previousSearchServices = value.previousSearchServices.filterNot { it.id == change.id },
-                )
-            } else {
-                value
-            }
+            value.restoreService(change.id)
         }
 
         is SettingsEvent.ForgetService -> {
@@ -283,7 +298,13 @@ object SettingsChanges {
         is SettingsEvent.SaveService -> {
             val service = change.service.normalizedForSearch()
             val original = value.searchServices.find { it.id == service.id }
-            if (!service.valid || value.previousSearchServices.any { it.id == service.id } ||
+            val component = service.appComponentId
+            val appTaken = component != null && component != original?.appComponentId &&
+                (
+                    value.searchServices.any { it.appComponentId == component } ||
+                        value.previousSearchServices.any { it.appComponentId == component }
+                )
+            if (!service.valid || appTaken || value.previousSearchServices.any { it.id == service.id } ||
                 original?.let(SearchServiceCatalog::isOriginal) == true ||
                 (original == null && SearchServiceCatalog.preset(service.id) != null)
             ) {
@@ -364,4 +385,21 @@ object SettingsChanges {
         this -
             item
     }
+}
+
+internal val SearchService.appComponentId: String?
+    get() = (destination as? SearchServiceDestination.App)?.fullComponentId
+
+internal fun SearchPreferences.canRestoreService(service: SearchService): Boolean {
+    val component = service.appComponentId
+    return service.valid && searchServices.none { it.id == service.id || (component != null && it.appComponentId == component) }
+}
+
+private fun SearchPreferences.restoreService(id: String): SearchPreferences {
+    val service = previousSearchServices.find { it.id == id } ?: return this
+    if (!canRestoreService(service)) return this
+    return copy(
+        searchServices = searchServices + service.copy(enabled = true),
+        previousSearchServices = previousSearchServices.filterNot { it.id == id },
+    )
 }

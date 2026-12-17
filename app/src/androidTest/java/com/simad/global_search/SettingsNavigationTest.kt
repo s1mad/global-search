@@ -130,14 +130,14 @@ class SettingsNavigationTest {
                 )
             }
         }
-        compose.onNodeWithContentDescription("Edit Reader service").performClick()
+        compose.onNodeWithContentDescription("Edit ${app.label}").performClick()
         compose.onNodeWithText(app.label).assertIsDisplayed()
         compose.onNodeWithText("Save").performClick()
-        compose.runOnIdle { assertEquals(listOf(SettingsEvent.SaveService(service)), events) }
+        compose.runOnIdle { assertEquals(listOf(SettingsEvent.SaveService(service.copy(title = component.packageName))), events) }
     }
 
     @Test
-    fun customServiceEntriesUseStandardTextAlignmentAndOpenEditors() {
+    fun customServiceEntriesAlignWithOtherRowsAndOpenThePickerOrWebsiteEditor() {
         compose.setContent {
             MaterialTheme {
                 SettingsNavigation(
@@ -161,9 +161,48 @@ class SettingsNavigationTest {
         assertEquals(standardStart, textStart("Add a website"), 0.1f)
         compose.onNodeWithText("Add an app").performClick()
         compose.onNodeWithText("Choose an app").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithText("Save").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Add a website").performClick()
         compose.onNodeWithText("Search URL").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingTwoAppTilesBeforeThePickerClosesAddsOnlyTheFirst() {
+        val apps = listOf("Reader", "Notes").map { label ->
+            AppEntry(ComponentName("example.apps", "example.apps.$label"), label, emptyMap())
+        }
+        val preferences = mutableStateOf(SearchPreferences())
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(preferences = preferences.value, device = DeviceData(apps = apps)),
+                    onEvent = { event ->
+                        if (event is SettingsEvent.PreferenceChange) {
+                            preferences.value = SettingsChanges.apply(preferences.value, event)
+                        }
+                    },
+                    onSystemAction = {},
+                    onDismiss = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.SERVICE_CATALOG),
+                )
+            }
+        }
+        compose.onNodeWithText("Add an app").performClick()
+        val select = apps.map { app ->
+            val tile = compose.onNode(hasText(app.label) and hasClickAction()).assertIsDisplayed().fetchSemanticsNode()
+            checkNotNull(tile.config[SemanticsActions.OnClick].action)
+        }
+        compose.runOnIdle {
+            select.forEach { it() }
+        }
+        compose.onNodeWithText("Add an app").assertIsDisplayed()
+        compose.runOnIdle {
+            val added = preferences.value.searchServices.last()
+            assertEquals(SearchServiceDestination.App(apps.first().component.flattenToString()), added.destination)
+            assertEquals(SearchPreferences().searchServices + added, preferences.value.searchServices)
+        }
     }
 
     @Test

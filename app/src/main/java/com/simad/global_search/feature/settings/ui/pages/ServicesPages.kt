@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.semantics
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
-import com.simad.global_search.feature.settings.navigation.NewServiceKind
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.ServiceMoveDirection
 import com.simad.global_search.feature.settings.presentation.ServicePresetStatus
@@ -92,12 +91,12 @@ internal fun serviceCatalogPage(): SettingsPage = listPage(SettingsSection.SERVI
         this += SettingsRow(
             item = SettingsCatalog.item("service_app"),
             subtitle = { stringResource(R.string.copy_and_open_app) },
-            action = { SettingsElementAction.Chevron { onNavigate(SettingsDestination.NewService(NewServiceKind.APPLICATION)) } },
+            action = { SettingsElementAction.Chevron { onNavigate(SettingsDestination.PickServiceApp()) } },
         )
         this += SettingsRow(
             item = SettingsCatalog.item("service_website"),
             subtitle = { stringResource(R.string.add_search_website_description) },
-            action = { SettingsElementAction.Chevron { onNavigate(SettingsDestination.NewService(NewServiceKind.WEBSITE)) } },
+            action = { SettingsElementAction.Chevron { onNavigate(SettingsDestination.NewWebsiteService) } },
         )
     }
     settingsBlock(key = "service_catalog_heading", separated = true) { SettingsServiceHeading(R.string.available_search_services) }

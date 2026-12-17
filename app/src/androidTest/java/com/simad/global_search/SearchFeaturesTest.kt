@@ -26,6 +26,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simad.global_search.core.settings.SearchServiceCatalog
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.platform.AppIcons
 import com.simad.global_search.ui.theme.AppDimensions
@@ -1402,19 +1403,17 @@ class SearchFeaturesTest {
         compose.onNodeWithText("Search services").performClick()
         compose.onNodeWithText("Add service").performClick()
         compose.onNodeWithText("Add an app").performClick()
-        compose.onNodeWithText("Save").assertIsNotEnabled()
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        compose.onNodeWithText("Choose an app").performClick()
+        compose.onNodeWithText("Save").assertDoesNotExist()
         compose.waitUntil(timeoutMillis = 5000) { compose.onNodeWithText("Find an app").isDisplayed() }
-        compose.onNode(hasSetTextAction()).performTextReplacement(cameraComponent().packageName)
+        val camera = cameraComponent()
+        compose.onNode(hasSetTextAction()).performTextReplacement(camera.packageName)
         activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
-        compose.onNode(hasSetTextAction()).assertTextContains(cameraComponent().packageName)
+        compose.onNode(hasSetTextAction()).assertTextContains(camera.packageName)
         compose.onNode(hasText("Camera") and hasClickAction()).performClick()
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        compose.onNodeWithText("Camera").assertIsDisplayed()
+        compose.onNodeWithText("Add an app").assertIsDisplayed()
+        compose.onNodeWithText("Save").assertDoesNotExist()
         activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
-        compose.onNodeWithText("Camera").assertIsDisplayed()
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Add an app").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Camera"))
         compose.onNodeWithText("Camera").performClick()
@@ -1423,6 +1422,8 @@ class SearchFeaturesTest {
         compose.onNodeWithText("Choose an app").performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("com.android.settings")
         compose.onNodeWithText(name).performClick()
+        compose.onNodeWithText(name).assertIsDisplayed()
+        activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
         compose.onNodeWithText(name).assertIsDisplayed()
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("Camera").assertDoesNotExist()
@@ -1494,26 +1495,60 @@ class SearchFeaturesTest {
     }
 
     @Test
-    fun reopeningAnAppServiceEditorDiscardsItsUnsavedDraft() {
+    fun addingAnAppCanBeCancelledAndRestoresThePreviouslyAddedService() {
+        val camera = cameraComponent()
+        val target = SearchServiceDestination.App(camera.flattenToString())
+        val initial = activity.preferences.state.value
+        val addApp = compose.onNodeWithText("Add an app")
+        val picker = compose.onNode(hasSetTextAction())
+        val cameraTile = compose.onNode(hasText("Camera") and hasClickAction())
+        val back = compose.onNodeWithContentDescription("Back")
         openAppSettings()
         compose.onNodeWithText("Search services").performClick()
         compose.onNodeWithText("Add service").performClick()
-        val addApp = compose.onNodeWithText("Add an app")
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add an app"))
-        addApp.performClick()
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        compose.onNodeWithText("Choose an app").performClick()
-        compose.onNode(hasSetTextAction()).performTextReplacement("com.android.settings")
-        compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("Settings").assertIsDisplayed()
-        compose.onNodeWithText("Save").assertIsEnabled()
 
-        compose.onNodeWithContentDescription("Back").performClick()
         addApp.performClick()
+        picker.performTextReplacement(camera.packageName)
+        cameraTile.assertIsDisplayed().assertHasClickAction()
+        back.performClick()
+        addApp.assertIsDisplayed()
+        compose.runOnIdle {
+            val settings = activity.preferences.state.value
+            org.junit.Assert.assertEquals(initial.searchServices, settings.searchServices)
+            org.junit.Assert.assertEquals(initial.previousSearchServices, settings.previousSearchServices)
+        }
 
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        compose.onNodeWithText("Save").assertIsNotEnabled()
-        compose.onNodeWithText("Settings").assertDoesNotExist()
+        addApp.performClick()
+        compose.onNodeWithText("Find an app").assertIsDisplayed()
+        picker.performTextReplacement(camera.packageName)
+        cameraTile.performClick()
+        addApp.assertIsDisplayed()
+        val added = compose.runOnIdle {
+            activity.preferences.state.value.searchServices
+                .single { it.destination == target }
+        }
+
+        addApp.performClick()
+        picker.performTextReplacement(camera.packageName)
+        cameraTile.assertDoesNotExist()
+        back.performClick()
+        back.performClick()
+        deleteActiveSearchService("Camera")
+
+        compose.onNodeWithText("Add service").performClick()
+        addApp.performClick()
+        picker.performTextReplacement(camera.packageName)
+        cameraTile.performClick()
+        addApp.assertIsDisplayed()
+        compose.runOnIdle {
+            val settings = activity.preferences.state.value
+            org.junit.Assert.assertEquals(initial.searchServices + added, settings.searchServices)
+            org.junit.Assert.assertFalse(settings.previousSearchServices.any { it.id == added.id })
+        }
+        back.performClick()
+        deleteActiveSearchService("Camera")
+        compose.onNodeWithText("Previously added").performClick()
+        forgetPreviousSearchService("Camera")
     }
 
     @Test

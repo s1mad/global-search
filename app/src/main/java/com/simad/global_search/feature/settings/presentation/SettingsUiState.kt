@@ -31,6 +31,12 @@ data class SettingsUiState(
 ) {
     internal fun present(service: SearchService): ServicePresentation = presentService(service, websiteIcons, device.apps)
 
+    internal fun excludedServiceApps(editedId: String?): Set<String> {
+        val active = preferences.searchServices.filterNot { it.id == editedId }
+        val taken = if (editedId == null) active else active + preferences.previousSearchServices
+        return taken.mapNotNullTo(mutableSetOf()) { it.appComponentId }
+    }
+
     internal val serviceCatalog: List<ServicePreset>
         get() {
             val active = preferences.searchServices.mapTo(mutableSetOf()) { it.id }
@@ -59,7 +65,7 @@ data class SettingsUiState(
         get() = preferences.previousSearchServices.map {
             PreviousService(
                 service = it,
-                canRestore = it.valid,
+                canRestore = preferences.canRestoreService(it),
                 canForget = !SearchServiceCatalog.isOriginal(it),
                 presentation = present(it),
             )

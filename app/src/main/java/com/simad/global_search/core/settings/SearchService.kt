@@ -16,6 +16,14 @@ sealed interface SearchServiceDestination {
     data class App(val componentId: String?) : SearchServiceDestination {
         internal val packageName: String?
             get() = componentId?.takeIf { valid }?.substringBefore('/')
+
+        internal val fullComponentId: String?
+            get() {
+                val id = componentId ?: return null
+                val name = packageName ?: return null
+                val activity = id.substringAfter('/')
+                return if (activity.startsWith('.')) "$name/$name$activity" else id
+            }
     }
 
     enum class Assistant(

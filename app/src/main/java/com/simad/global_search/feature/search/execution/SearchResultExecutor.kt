@@ -22,6 +22,7 @@ import com.simad.global_search.feature.search.model.ResultAction
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.platform.browserSearchIntent
+import com.simad.global_search.platform.startExternalActivity
 import java.io.IOException
 
 internal sealed interface ExecutionResult {
@@ -103,7 +104,7 @@ internal class SearchResultExecutor(
                     Intent(Intent.ACTION_VIEW, "rustore://apps.rustore.ru/app/$it".toUri()).setPackage("ru.vk.store")
                 }
                 if (preferred == null || !tryOpen(preferred)) {
-                    context.startActivity(browserSearchIntent(context = context, uri = action.url.toUri()))
+                    context.startExternalActivity(browserSearchIntent(context = context, uri = action.url.toUri()))
                 }
                 ExecutionResult.Opened()
             }
@@ -121,7 +122,7 @@ internal class SearchResultExecutor(
                         ExecutionResult.Failed(SearchMessage.CHATGPT_MISSING)
                     } else {
                         copy(context.getString(R.string.search_shortcut), action.text)
-                        context.startActivity(intent)
+                        context.startExternalActivity(intent)
                         Toast.makeText(context, R.string.chatgpt_query_copied, Toast.LENGTH_SHORT).show()
                         ExecutionResult.Opened()
                     }
@@ -130,7 +131,7 @@ internal class SearchResultExecutor(
 
             is ResultAction.CopyAndOpenApp -> {
                 copy(label = context.getString(R.string.search_shortcut), text = action.text)
-                context.startActivity(Intent.makeMainActivity(action.component))
+                context.startExternalActivity(Intent.makeMainActivity(action.component))
                 ExecutionResult.Opened()
             }
 
@@ -149,20 +150,20 @@ internal class SearchResultExecutor(
                     ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
                 } else {
                     launch.copiedNumber?.let { copy(label = context.getString(R.string.contact_phone_number), text = it) }
-                    context.startActivity(launch.intent)
+                    context.startExternalActivity(launch.intent)
                     ExecutionResult.Opened()
                 }
             }
 
             is ResultAction.OpenUrlInBrowser -> {
-                context.startActivity(Intent(Intent.ACTION_VIEW, action.url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(action.packageName))
+                context.startExternalActivity(Intent(Intent.ACTION_VIEW, action.url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(action.packageName))
                 ExecutionResult.Opened()
             }
 
             is ResultAction.OpenSharedFile -> {
                 val uri = SharedStorageAccess.uriFor(context, action.path)
                 val intent = ResultAction.OpenDocument(uri.toString(), action.mime).externalIntent()
-                context.startActivity(requireNotNull(intent))
+                context.startExternalActivity(requireNotNull(intent))
                 ExecutionResult.Opened()
             }
 
@@ -186,7 +187,7 @@ internal class SearchResultExecutor(
                     }
 
                     action.numbers.size == 1 -> {
-                        context.startActivity(requireNotNull(action.externalIntent()))
+                        context.startExternalActivity(requireNotNull(action.externalIntent()))
                         ExecutionResult.Opened()
                     }
 
@@ -203,7 +204,7 @@ internal class SearchResultExecutor(
             is ResultAction.SetTimer,
             is ResultAction.ShowPlace,
             -> {
-                context.startActivity(requireNotNull(action.externalIntent()))
+                context.startExternalActivity(requireNotNull(action.externalIntent()))
                 ExecutionResult.Opened()
             }
         }
@@ -218,7 +219,7 @@ internal class SearchResultExecutor(
     }
 
     private fun tryOpen(intent: Intent): Boolean = try {
-        context.startActivity(intent)
+        context.startExternalActivity(intent)
         true
     } catch (_: ActivityNotFoundException) {
         false

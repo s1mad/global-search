@@ -15,11 +15,11 @@ import org.junit.Test
 class FileResultExecutionTest {
     @Test
     fun openingAndCopyingUseTheSameOriginalFolderAccess() {
-        var opened = 0
+        val opened = mutableListOf<Intent>()
         var clipboardRequests = 0
         val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
             override fun startActivity(intent: Intent) {
-                opened++
+                opened += intent
             }
 
             override fun getSystemService(name: String): Any? {
@@ -44,7 +44,7 @@ class FileResultExecutionTest {
         for (action in actions) {
             assertEquals(ExecutionResult.NeedsAccess(SearchSource.FILES), executor.execute(file, action))
         }
-        assertEquals(0, opened)
+        assertEquals(0, opened.size)
         assertEquals(0, clipboardRequests)
         assertEquals(actions.size, checks)
 
@@ -52,7 +52,11 @@ class FileResultExecutionTest {
         for (action in actions) {
             assertEquals(ExecutionResult.Opened(), executor.execute(file, action))
         }
-        assertEquals(1, opened)
+        val intent = opened.single()
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(uri, intent.dataString)
+        assertEquals("text/plain", intent.type)
+        assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.flags)
         assertEquals(2, clipboardRequests)
         assertEquals(2 * actions.size, checks)
     }

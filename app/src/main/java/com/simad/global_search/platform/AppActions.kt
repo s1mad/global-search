@@ -11,7 +11,7 @@ import android.net.Uri
 import android.provider.Settings
 
 internal fun Context.openAppInfo(packageName: String): Boolean = try {
-    startActivity(
+    startExternalActivity(
         Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.fromParts(

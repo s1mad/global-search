@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -55,6 +56,17 @@ class SettingsExportCompatibilityTest {
         assertEquals(enabled.copy(fileContents = false), PreferencesCodec.decodeSettings(JsonObject(full - "fileContents").toString()))
         assertEquals(enabled, PreferencesCodec.decodeSettings(full.toString()))
         assertNull(PreferencesCodec.decodeImportedSettings(JsonObject(full + ("fileContents" to JsonObject(emptyMap()))).toString()))
+    }
+
+    @Test
+    fun missingFileContentsDoesNotEnableReadingSharedStorage() {
+        val configured = PreferencesCodec.decodeSettings(null).copy(fileAccessMode = FileAccessMode.SHARED_STORAGE)
+        val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(configured)).jsonObject
+        val damaged = JsonObject(full - "fileContents")
+
+        assertEquals(configured.copy(fileContents = false), PreferencesCodec.decodeSettings(damaged.toString()))
+        assertNull(PreferencesCodec.decodeImportedSettings(damaged.toString()))
+        assertEquals(configured, PreferencesCodec.decodeSettings(full.toString()))
     }
 
     @Test
@@ -162,9 +174,52 @@ class SettingsExportCompatibilityTest {
 
         val stored = Json.parseToJsonElement(backup).jsonObject
         val calendar = stored.getValue("calendarDisplay").jsonObject
-        val olderBackup = JsonObject(stored + ("calendarDisplay" to JsonObject(calendar - "countdownHours")))
-        assertEquals(1, PreferencesCodec.decodeSettings(olderBackup.toString()).calendarDisplay.countdownHours)
-        assertEquals(defaults, PreferencesCodec.decodeImportedSettings(olderBackup.toString()))
+        val incomplete = JsonObject(stored + ("calendarDisplay" to JsonObject(calendar - "countdownHours")))
+        assertEquals(1, PreferencesCodec.decodeSettings(incomplete.toString()).calendarDisplay.countdownHours)
+        assertNull(PreferencesCodec.decodeImportedSettings(incomplete.toString()))
+    }
+
+    @Test
+    fun rejectsExportsMissingRequiredNestedOptions() {
+        val configured = PreferencesCodec.decodeSettings(null).copy(aliases = mapOf("example.app" to listOf("Work", "Example")))
+        val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(configured)).jsonObject
+        assertEquals(configured, PreferencesCodec.decodeImportedSettings(full.toString()))
+
+        for ((key, missingField) in listOf("animation" to "batteryThreshold", "resultColumns" to "sms", "quickCurrencyPair" to "to")) {
+            val incomplete = JsonObject(full + (key to JsonObject(full.getValue(key).jsonObject - missingField)))
+            assertNull("$key.$missingField", PreferencesCodec.decodeImportedSettings(incomplete.toString()))
+        }
+    }
+
+    @Test
+    fun rejectsIncompleteServiceTargetsAndAcceptsOmittedOptionalServiceData() {
+        val defaults = PreferencesCodec.decodeSettings(null)
+        val website = SearchService("one", "One", SearchServiceDestination.Url("https://one.example/?q={query}"), enabled = true)
+        val assistant = SearchService("two", "Two", SearchServiceDestination.Assistant.CLAUDE, enabled = true)
+        val configured = defaults.copy(searchServices = listOf(website), previousSearchServices = listOf(assistant.copy(enabled = false)))
+        val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(configured)).jsonObject
+
+        for ((key, missingField) in listOf("searchServices" to "template", "searchServices" to "enabled", "previousSearchServices" to "handoff")) {
+            val record = full
+                .getValue(key)
+                .jsonArray
+                .single()
+                .jsonObject
+            val incomplete = JsonObject(full + (key to JsonArray(listOf(JsonObject(record - missingField)))))
+            assertNull("$key.$missingField", PreferencesCodec.decodeImportedSettings(incomplete.toString()))
+        }
+
+        val fieldsWithoutOptionalData = full.toMutableMap()
+        for (key in listOf("searchServices", "previousSearchServices")) {
+            val record = full
+                .getValue(key)
+                .jsonArray
+                .single()
+                .jsonObject
+            val optional = if (key == "searchServices") setOf("badge", "localizedTitles", "appComponent") else setOf("badge", "localizedTitles", "appComponent", "template")
+            fieldsWithoutOptionalData[key] = JsonArray(listOf(JsonObject(record - optional)))
+        }
+        assertEquals(configured, PreferencesCodec.decodeImportedSettings(JsonObject(fieldsWithoutOptionalData).toString()))
     }
 
     @Test

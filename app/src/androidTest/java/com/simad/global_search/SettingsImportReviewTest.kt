@@ -81,15 +81,19 @@ class SettingsImportReviewTest {
             model = viewModel
             val uri = Uri.fromFile(file)
             val exported = file.readText()
-            file.writeText(JSONObject(exported).put("schemaVersion", 1).toString())
-            assertFalse(viewModel.reviewSettingsImport(uri))
-            assertNull(
-                viewModel.uiState
-                    .first()
-                    .editor.pendingImport,
-            )
-            assertEquals(previous, preferences.state.value)
-            assertEquals(original, storage.getString("data", null))
+            val previousFormat = JSONObject(exported).put("schemaVersion", 1)
+            val incomplete = JSONObject(exported).apply { getJSONObject("calendarDisplay").remove("countdownHours") }
+            for (invalid in listOf(previousFormat, incomplete)) {
+                file.writeText(invalid.toString())
+                assertFalse(viewModel.reviewSettingsImport(uri))
+                assertNull(
+                    viewModel.uiState
+                        .first()
+                        .editor.pendingImport,
+                )
+                assertEquals(previous, preferences.state.value)
+                assertEquals(original, storage.getString("data", null))
+            }
 
             file.writeText(exported)
             assertTrue(viewModel.reviewSettingsImport(uri))

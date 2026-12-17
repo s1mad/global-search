@@ -7,12 +7,14 @@ import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.core.settings.CalendarDisplay
+import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.IconCorners
 import com.simad.global_search.core.settings.ResultExpansion
 import com.simad.global_search.core.settings.SearchLanguage
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
+import com.simad.global_search.core.settings.SearchServiceDestination
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -38,7 +40,8 @@ internal object PreferencesCodec {
     private const val SERVICE_RECOVERY = "searchServiceRecovery"
     private val serviceListKeys = listOf("searchServices", "previousSearchServices")
     private val defaults by lazy { SearchPreferences(searchServices = SearchServiceCatalog.defaults) }
-    private val requiredExportFields by lazy { settingsFields(defaults).keys }
+    private val requiredExportFields by lazy { settingsFields(defaults) }
+    private val requiredServiceFields = setOf("id", "title", "handoff", "enabled")
 
     fun encodeSettings(value: SearchPreferences): String = encodeDocument(
         JsonObject(settingsFields(value) + (SCHEMA_KEY to JsonPrimitive(CURRENT_SCHEMA))),
@@ -54,11 +57,31 @@ internal object PreferencesCodec {
 
     fun decodeImportedSettings(settings: String): SearchPreferences? {
         val document = parseObject(settings) ?: return null
-        if (document.schemaVersion() != CURRENT_SCHEMA || !document.keys.containsAll(requiredExportFields)) return null
+        if (document.schemaVersion() != CURRENT_SCHEMA || !document.hasRequiredExportFields()) return null
         val imported = decodeObject<SearchPreferences>(document, decoder = importJson) ?: return null
+        if (!document.hasRequiredServiceFields("searchServices", imported.searchServices) ||
+            !document.hasRequiredServiceFields("previousSearchServices", imported.previousSearchServices)
+        ) {
+            return null
+        }
         val services = imported.searchServices + imported.previousSearchServices
         if (services.distinctBy { it.id }.size != services.size) return null
         return normalize(imported)
+    }
+
+    private fun JsonObject.hasRequiredExportFields(): Boolean = requiredExportFields.all { (key, shape) ->
+        key in this && (shape !is JsonObject || (this[key] as? JsonObject)?.keys?.containsAll(shape.keys) == true)
+    }
+
+    private fun JsonObject.hasRequiredServiceFields(
+        key: String,
+        services: List<SearchService>,
+    ): Boolean {
+        val records = this[key] as? JsonArray ?: return false
+        return records.size == services.size && records.zip(services).all { (record, service) ->
+            record is JsonObject && record.keys.containsAll(requiredServiceFields) &&
+                (service.destination !is SearchServiceDestination.Url || "template" in record)
+        }
     }
 
     fun readSettings(settings: String?): StoredSettings {
@@ -227,8 +250,9 @@ internal object PreferencesCodec {
     private fun prepareStoredSettings(saved: JsonObject): JsonObject = JsonObject(
         saved.toMutableMap().apply {
             val hasSavedFolders = (saved["folders"] as? JsonArray).orEmpty().isNotEmpty()
+            val usesSharedStorage = saved.primitive("fileAccessMode")?.contentOrNull == FileAccessMode.SHARED_STORAGE.name
             val savedFileContents = saved.primitive("fileContents")?.takeUnless { it.isString }?.booleanOrNull
-            if (savedFileContents == null && ("fileContents" in saved || hasSavedFolders)) {
+            if (savedFileContents == null && ("fileContents" in saved || hasSavedFolders || usesSharedStorage)) {
                 put("fileContents", JsonPrimitive(false))
             }
             filterValues("enabled", SearchSource.entries.map { it.name })

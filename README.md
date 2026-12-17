@@ -36,6 +36,12 @@ Long-press an app to give it a name you will remember. Move your favorite source
 
 Searches of your device stay on it. You control access to contacts and calendars and choose where Global Search can look for files. Search terms go to an external search service when you tap it. Currency conversions fetch rate tables and calculate the amount locally.
 
+## Which APK should I install?
+
+For stable updates, choose the [release](https://github.com/s1mad/global-search/releases) marked **Latest**. If you only see a pre-release, a stable build is not yet available.
+
+[Nightly](https://github.com/s1mad/global-search/releases/tag/nightly) includes recent changes and may have bugs. Both channels update the same app. To switch back from Nightly without losing settings, wait for a newer stable build and install its APK.
+
 ## Feedback
 
 [Report a bug](https://github.com/s1mad/global-search/issues/new?template=bug.yml) or [request a feature](https://github.com/s1mad/global-search/issues/new?template=feature.yml). For questions and early ideas, join [Discussions](https://github.com/s1mad/global-search/discussions).

@@ -42,7 +42,6 @@
     <string name="find_an_app">Find an app</string>
     <string name="search_in_progress">Searching</string>
     <string name="search_no_matches">Nothing found</string>
-    <string name="error_chatgpt_missing">Install the ChatGPT app to open it</string>
     <string name="copied">Copied</string>
     <string name="error_shortcut_unavailable">Unable to add a shortcut with this launcher</string>
     <string name="error_open_result">Unable to open this result</string>
@@ -119,7 +118,7 @@
     <string name="green">Green</string>
     <string name="rose">Rose</string>
     <string name="orange">Orange</string>
-    <string name="chatgpt_query_copied">Query copied. Paste it into ChatGPT.</string>
+    <string name="assistant_query_copied">Query copied. Paste it into %1$s.</string>
     <string name="calendar_untitled_event">Event</string>
     <string name="currency_loading">Loading currency rates</string>
     <string name="currency_rate_missing">No rate for these currencies</string>
@@ -210,19 +209,22 @@
     <string name="close_help">Close</string>
     <string name="help_about">About %1$s</string>
     <string name="add_search_service">Add a website</string>
+    <string name="add_search_website_description">Search with a custom URL</string>
     <string name="add_app_search_service">Add an app</string>
     <string name="choose_search_app">Choose an app</string>
     <string name="copy_and_open_app">Copy and open app</string>
-    <string name="copy_and_open_app_help">Choosing this service copies the search text and opens the selected app. Paste the text where you want to use it. Leave the name empty to use the app name.</string>
-    <string name="chatgpt_service_help">Opens the ChatGPT app. If it can receive the search text, the text is shared with it. Otherwise, the text is copied for you to paste.</string>
+    <string name="copy_and_open_app_help">Choosing this service copies the search text and opens the selected app. Paste the text where you want to use it.</string>
+    <string name="chatgpt_service_help">Opens ChatGPT and shares the query if the app can accept it. Otherwise, the query is copied for you to paste.</string>
+    <string name="claude_service_help">Copies the query and opens Claude. Paste the query there.</string>
     <string name="edit_search_service">Edit %1$s</string>
     <string name="search_service_editor">Search service</string>
     <string name="search_service_name">Name</string>
     <string name="search_service_url">Search URL</string>
+    <string name="search_service_url_hint">Use an HTTPS search URL with {query} where the search text goes.</string>
     <string name="save_search_service">Save</string>
     <string name="remove_search_service">Delete</string>
     <string name="remove_search_service_message">Delete %1$s from search services?</string>
-    <string name="search_service_editor_help">Use an HTTPS search URL containing {query}, for example https://example.com/search?q={query}.</string>
+    <string name="search_service_editor_help">Use an HTTPS search URL containing {query}, for example https://example.com/search?q={query}. Global Search looks for a website icon automatically.</string>
     <string name="date_calculations">Date calculations</string>
     <string name="date_calculations_help" tools:ignore="TypographyDashes">Enter a date calculation in the main search field.\n\nCount days or weeks until or since a date\n“weeks until May 15”\n“days since December 29”\n\nFind the difference between two dates\n“days between 2027-05-01 and 2027-05-15”\n\nAdd or subtract days, weeks, months or years\n“2027-05-01 + 3 weeks”\n“in 1 month and 10 days”\n“2 weeks ago”\n\nFind the day of the week\n“weekday on 2027-05-01”\n\nWithout a year, “until” uses the next occurrence and “since” the most recent one.</string>
     <string name="contact_actions">Contact actions</string>
@@ -302,17 +304,27 @@
     <string name="sms_columns">Two columns for SMS</string>
     <string name="setting_columns">Two columns for settings</string>
     <string name="command_columns">Two columns for commands</string>
-    <string name="available_search_services">Available presets</string>
+    <string name="create_search_service">Create your own service</string>
+    <string name="available_search_services">Ready-to-use services</string>
     <string name="add_service_preset">Add</string>
-    <string name="add_named_service_preset">Add %1$s</string>
     <string name="prioritize_calculations">Calculations first</string>
     <string name="prioritize_calculations_help">Put calculator and conversion results closest to the search field</string>
-    <string name="search_services_enabled">In search</string>
-    <string name="search_services_disabled">Disabled services</string>
     <string name="copy_phone">Copy number</string>
     <string name="copy_phone_choice">Copy %1$s</string>
     <string name="search_file_contents_help">Search text inside UTF-8 text files, JSON and XML up to 128 KiB. PDF and office documents are not supported. Indexing has a shared size limit.</string>
     <string name="search_fuzzy_help">Finds results despite typing mistakes. Stricter matching allows fewer mistakes. Search also supports transliteration between Cyrillic and Latin.</string>
+    <string name="add_service">Add service</string>
+    <string name="previous_search_services">Previously added</string>
+    <string name="no_previous_search_services">No previously added services</string>
+    <string name="no_search_services">No active search services</string>
+    <string name="service_already_added">Added</string>
+    <string name="restore_search_service">Restore</string>
+    <string name="forget_search_service">Delete permanently</string>
+    <string name="forget_search_service_message">Permanently delete %1$s from previously added services?</string>
+    <string name="move_service_earlier">Move up</string>
+    <string name="move_service_later">Move down</string>
+    <string name="settings_web_rows">Web rows</string>
+    <string name="search_services_help">Drag a service by its handle to reorder Web results. Tap a ready-to-use service to remove it or your own service to edit it. Use Add service to choose from the catalog or create an app or website shortcut. Restore removed services under Previously added.</string>
     <string name="search_result_limit_help">Sets how many results are added when a section is expanded. The number can be adjusted to fill complete rows.</string>
     <string name="search_app_rows_help">Sets the number of application rows shown before expanding the section.</string>
     <string name="search_calculation_rank_help">Places calculation results ahead of other sections when a query can be calculated.</string>

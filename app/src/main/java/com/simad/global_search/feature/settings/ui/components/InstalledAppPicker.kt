@@ -55,6 +55,7 @@ internal fun InstalledAppPicker(
     state: SettingsUiState,
     onAppSelected: (AppEntry) -> Unit,
     onBack: () -> Unit,
+    excludedApps: Set<String> = emptySet(),
 ) {
     val gridState = rememberLazyGridState()
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
@@ -62,14 +63,17 @@ internal fun InstalledAppPicker(
     val overlap = with(LocalDensity.current) { fieldHeight.toDp() }
     val focusRequester = remember { FocusRequester() }
     val filter = query.text.trim()
-    val apps = remember(state.device.apps, state.preferences.aliases, filter) {
+    val apps = remember(state.device.apps, state.preferences.aliases, filter, excludedApps) {
         state.device.apps.filter { app ->
             val packageName = app.component.packageName
-            app.label.contains(filter, ignoreCase = true) ||
-                packageName.contains(filter, ignoreCase = true) ||
-                state.preferences.aliases[packageName]
-                    .orEmpty()
-                    .any { it.contains(filter, ignoreCase = true) }
+            (excludedApps.isEmpty() || app.component.flattenToString() !in excludedApps) &&
+                (
+                    app.label.contains(filter, ignoreCase = true) ||
+                        packageName.contains(filter, ignoreCase = true) ||
+                        state.preferences.aliases[packageName]
+                            .orEmpty()
+                            .any { it.contains(filter, ignoreCase = true) }
+                )
         }
     }
     val motion = rememberAppGridMotion(
@@ -140,7 +144,7 @@ internal fun InstalledAppPicker(
                     }
                 }
             }
-            if (apps.isEmpty() && filter.isNotBlank()) {
+            if (apps.isEmpty() && (filter.isNotBlank() || excludedApps.isNotEmpty())) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     AnimatedText(
                         text = stringResource(R.string.alias_no_apps_found),

@@ -74,6 +74,19 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
                 )
             },
         )
+        this += SettingsRow(
+            item = SettingsCatalog.item(SettingId.WEB_ROWS.id),
+            subtitle = { preferences.webRows.toString() },
+            action = {
+                SettingsElementAction.Slider(
+                    value = preferences.webRows.toFloat(),
+                    valueRange = AppGrid.MIN_ROWS.toFloat()..AppGrid.MAX_ROWS.toFloat(),
+                    steps = AppGrid.MAX_ROWS - AppGrid.MIN_ROWS - 1,
+                    onValueChange = { onEvent(SettingsEvent.WebRows(count = it.roundToInt())) },
+                    onValueChangeFinished = {},
+                )
+            },
+        )
     }
     settingsGroup(separated = true) {
         this += SettingsRow(

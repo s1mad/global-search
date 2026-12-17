@@ -21,10 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.simad.global_search.core.settings.AnimationType
 
 internal object AppMotion {
     const val SPATIAL_DURATION = 240
+    val settingsDragScrollSpeed = 640.dp
     const val REFLOW_STIFFNESS = Spring.StiffnessMedium
     const val APP_TILE_REVEAL_SCALE = 0.89f
     const val APP_TILE_REPLACEMENT_VELOCITY = -6f

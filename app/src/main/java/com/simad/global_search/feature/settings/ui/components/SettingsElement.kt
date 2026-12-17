@@ -27,6 +27,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
@@ -41,6 +42,7 @@ import com.simad.global_search.ui.theme.AppDimensions
 
 internal sealed interface SettingsElementAction {
     data class Chevron(
+        val navigationLabel: String? = null,
         val onClick: () -> Unit,
     ) : SettingsElementAction
 
@@ -116,13 +118,13 @@ internal fun SettingsElement(
     subtitle: String? = null,
     shape: SettingsElementShape = SettingsElementShape.Single,
     leading: (@Composable () -> Unit)? = null,
-    accessory: (@Composable () -> Unit)? = null,
+    help: (@Composable () -> Unit)? = null,
     highlight: State<Float>? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val animatedShape = animatedGroupedRowShape(shape = shape.toComposeShape())
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().clip(animatedShape).settingsRowInteraction(action),
         shape = animatedShape,
         color = lerp(colors.surfaceContainer, colors.primary, highlight?.value ?: 0f),
         contentColor = colors.onSurface,
@@ -137,7 +139,7 @@ internal fun SettingsElement(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SettingsElementText(title = title, subtitle = subtitle, modifier = Modifier.weight(1f))
-                    accessory?.invoke()
+                    help?.invoke()
                 }
                 val slider = remember(action.steps, action.valueRange) {
                     SliderState(value = action.value, steps = action.steps, trackRange = action.valueRange)
@@ -157,7 +159,6 @@ internal fun SettingsElement(
         } else {
             Row(
                 modifier = Modifier
-                    .settingsRowInteraction(action)
                     .heightIn(min = AppDimensions.GroupedLinkMinHeight)
                     .padding(
                         start = if (leading == null) AppDimensions.ScreenInset else AppDimensions.CardInset,
@@ -170,7 +171,7 @@ internal fun SettingsElement(
             ) {
                 leading?.invoke()
                 SettingsElementText(title = title, subtitle = subtitle, modifier = Modifier.weight(1f))
-                accessory?.invoke()
+                help?.invoke()
                 when (action) {
                     is SettingsElementAction.Chevron -> {
                         SettingsChevron()
@@ -217,7 +218,9 @@ internal fun SettingsElement(
 
 private fun Modifier.settingsRowInteraction(action: SettingsElementAction?): Modifier = when (action) {
     is SettingsElementAction.Chevron -> {
-        clickable(role = Role.Button, onClick = action.onClick)
+        clickable(role = Role.Button, onClick = action.onClick).semantics {
+            action.navigationLabel?.let { contentDescription = it }
+        }
     }
 
     is SettingsElementAction.Switch -> {

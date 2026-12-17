@@ -3,6 +3,7 @@ package com.simad.global_search.feature.search.ui.elements
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -10,25 +11,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
-import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.feature.search.model.ResultChoice
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.model.selection
 import com.simad.global_search.feature.search.presentation.SearchResultCard
 import com.simad.global_search.feature.search.ui.animations.LocalSearchTileReplacement
+import com.simad.global_search.platform.AppIcons
 import com.simad.global_search.platform.SearchBrowser
+import com.simad.global_search.presentation.ServiceIcon
 import com.simad.global_search.ui.components.AppIcon
 import com.simad.global_search.ui.components.ContextMenuDialog
 import com.simad.global_search.ui.components.ContextMenuOption
 import com.simad.global_search.ui.components.SearchServiceIcon
 import com.simad.global_search.ui.components.TileSearchElement
-import com.simad.global_search.ui.components.rememberSearchServiceArtwork
+import com.simad.global_search.ui.components.background
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.LocalIconGeneration
 import com.simad.global_search.ui.theme.animationsEnabled
@@ -78,14 +81,14 @@ internal fun SearchWebTile(
     selected: Boolean,
     actions: SearchResultActions,
 ) {
-    val title = web.service?.titleFor(LocalConfiguration.current.locales[0].language) ?: result.title
+    val title = web.titleFor(LocalConfiguration.current.locales[0].language)
     val url = web.browserUrl
     val menuTitle = url?.let { stringResource(R.string.choose_browser) }
     var browsers by remember(url) { mutableStateOf(emptyList<SearchBrowser>()) }
     TileSearchElement(
         title = title,
         selected = selected,
-        icon = { size -> SearchWebArtwork(service = web.service, size = size) },
+        icon = { size -> SearchWebArtwork(icon = web.icon, size = size) },
         onClick = { actions.execute(result.selection()) },
         onLongClick = url?.let { { browsers = actions.browsers(it) } },
         onLongClickLabel = menuTitle,
@@ -107,29 +110,42 @@ internal fun SearchWebTile(
 
 @Composable
 private fun SearchWebArtwork(
-    service: SearchService?,
+    icon: ServiceIcon,
     size: Dp,
 ) {
-    val serviceArtwork = rememberSearchServiceArtwork(service)
+    val serviceArtwork = icon.artwork
     if (!animationsEnabled(AnimationType.SEARCH_RESULTS)) {
-        SearchServiceIcon(artwork = serviceArtwork, size = size)
+        SearchServiceIcon(artwork = serviceArtwork, size = size, websiteIcon = icon.websiteIcon)
         return
     }
     val artwork = remember { TileArtworkBlend(serviceArtwork) }
     val iconGeneration = LocalIconGeneration.current
     if (artwork.layers.singleOrNull()?.key != serviceArtwork) {
-        val context = LocalContext.current
+        val ownPackage = LocalContext.current.packageName
         val colors = MaterialTheme.colorScheme
         val latestIconGeneration by rememberUpdatedState(iconGeneration)
         val onReplacement by rememberUpdatedState(LocalSearchTileReplacement.current)
         LaunchedEffect(artwork, serviceArtwork) {
-            val incoming = artwork.loadReplacementIcon(serviceArtwork, serviceArtwork.component, context, iconGeneration)
-            artwork.blendTo(serviceArtwork, incoming, latestIconGeneration, onReplacement) { key, _ ->
-                key.background(colors).convert(ColorSpaces.Srgb)
+            val incoming = serviceArtwork.component
+                ?.takeUnless { it.packageName == ownPackage }
+                ?.let(AppIcons::cached)
+                ?.let { LoadedTileIcon(it, iconGeneration) }
+            artwork.blendTo(serviceArtwork, incoming, latestIconGeneration, onReplacement) { key, loaded ->
+                val background = loaded?.bitmap?.sampleBackground()?.takeIf { it.isSpecified } ?: key.background(colors)
+                background.convert(ColorSpaces.Srgb)
             }
         }
     }
     TileArtworkLayers(artwork, size, iconGeneration) { key, loaded, blend ->
-        SearchServiceIcon(artwork = key, size = size, modifier = blend, appIcon = loaded?.image)
+        val current = key == serviceArtwork
+        var retainedWebsiteIcon by remember { mutableStateOf(icon.websiteIcon.takeIf { current }) }
+        if (current) SideEffect { retainedWebsiteIcon = icon.websiteIcon }
+        SearchServiceIcon(
+            artwork = key,
+            size = size,
+            modifier = blend,
+            appIcon = loaded?.image,
+            websiteIcon = if (current) icon.websiteIcon else retainedWebsiteIcon,
+        )
     }
 }

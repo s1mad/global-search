@@ -17,6 +17,7 @@ import com.simad.global_search.core.settings.ResultExpansion
 import com.simad.global_search.core.settings.SearchLanguage
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.core.settings.ThemePalette
@@ -45,6 +46,8 @@ internal object SettingsCatalog {
         SettingsSection.MAIN -> R.string.settings_title
         SettingsSection.SOURCES -> R.string.settings_sources
         SettingsSection.SERVICES -> R.string.settings_services
+        SettingsSection.SERVICE_CATALOG -> R.string.add_service
+        SettingsSection.PREVIOUS_SERVICES -> R.string.previous_search_services
         SettingsSection.MATH -> R.string.settings_math
         SettingsSection.SUGGESTED_CURRENCIES -> R.string.suggested_currencies
         SettingsSection.CALENDAR -> R.string.calendar_settings_title
@@ -88,11 +91,16 @@ internal object SettingsCatalog {
                 add(SettingsItem(SettingsSlot.CommandsHelp.name, settingsText(R.string.commands_help_title)))
                 add(SettingsItem(SettingId.PRIORITIZE_CALCULATIONS.id, settingsText(R.string.prioritize_calculations)))
             },
-            SettingsSection.SERVICES to buildList {
-                add(SettingsItem("service_actions:secondary", settingsText(R.string.add_search_service)))
-                add(SettingsItem("service_actions:primary", settingsText(R.string.add_app_search_service)))
-                SearchServiceCatalog.services.mapTo(this, ::serviceItem)
+            SettingsSection.SERVICES to listOf(
+                SettingsItem("add_service", settingsText(R.string.add_service), destination = SettingsSection.SERVICE_CATALOG),
+                SettingsItem("previous_services", settingsText(R.string.previous_search_services), destination = SettingsSection.PREVIOUS_SERVICES),
+            ),
+            SettingsSection.SERVICE_CATALOG to buildList {
+                add(SettingsItem("service_website", settingsText(R.string.add_search_service)))
+                add(SettingsItem("service_app", settingsText(R.string.add_app_search_service)))
+                SearchServiceCatalog.services.mapTo(this) { serviceItem(it) }
             },
+            SettingsSection.PREVIOUS_SERVICES to emptyList(),
             SettingsSection.MATH to buildList {
                 val choiceContext = settingsText(title(SettingsSection.MATH))
                 add(SettingsItem(SettingId.DATE_CALCULATIONS.id, settingsText(R.string.date_calculations)))
@@ -160,6 +168,7 @@ internal object SettingsCatalog {
             },
             SettingsSection.SEARCH to buildList {
                 add(SettingsItem(SettingId.APP_ROWS.id, settingsText(R.string.settings_app_rows)))
+                add(SettingsItem(SettingId.WEB_ROWS.id, settingsText(R.string.settings_web_rows)))
                 add(SettingsItem(SettingId.EXPANDED_RESULTS.id, settingsText(R.string.expanded_results), destination = SettingsSection.EXPANDED_RESULTS))
                 add(SettingsItem(SettingId.SHOW_SETTINGS_ON_HOME.id, settingsText(R.string.show_settings_on_home)))
                 ResultColumns.editableSources.forEach { source ->
@@ -296,13 +305,17 @@ internal object SettingsCatalog {
         }
     }
 
-    fun serviceItem(service: SearchService) = SettingsItem(
+    fun serviceItem(
+        service: SearchService,
+        titleFor: (String) -> String = service::titleFor,
+    ) = SettingsItem(
         id = "preset:${service.id}",
-        title = SettingsText {
-            service.titleFor(
-                it.resources.configuration.locales[0]
+        title = SettingsText { context ->
+            val title = titleFor(
+                context.resources.configuration.locales[0]
                     .language,
             )
+            if (title.isBlank() && service.destination is SearchServiceDestination.App) context.getString(R.string.copy_and_open_app) else title
         },
     )
 }

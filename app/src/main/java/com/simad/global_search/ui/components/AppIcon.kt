@@ -49,7 +49,7 @@ internal fun AppTileIconArtwork(
 ) = AppIconArtwork(bitmap, size, modifier, appTileIconShape(size))
 
 @Composable
-private fun appTileIconShape(size: Dp): Shape {
+internal fun appTileIconShape(size: Dp): Shape {
     val tileSize = LocalIconSize.current.dp
     val radius = LocalIconCornerRadius.current.dp.coerceAtMost(tileSize / 2)
     return RoundedCornerShape(radius * (size / tileSize))

@@ -9,6 +9,7 @@ import com.simad.global_search.data.device.DeviceDataRepository
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.data.preferences.SettingsTransfer
+import com.simad.global_search.data.web.WebsiteArtwork
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,17 +28,21 @@ class SettingsViewModel
         private val device: DeviceDataRepository,
         private val folders: IndexedFolders,
         private val transfer: SettingsTransfer,
+        websiteArtwork: WebsiteArtwork,
     ) : ViewModel() {
         private val editor = MutableStateFlow(SettingsEditorState())
+        private val websiteIcons = websiteArtwork.observe()
         val uiState = combine(
             preferences.state,
             device.state,
             editor,
-        ) { preferences, device, editor ->
+            websiteIcons,
+        ) { preferences, device, editor, icons ->
             SettingsUiState(
                 preferences = preferences,
                 device = device,
                 editor = editor,
+                websiteIcons = icons,
             )
         }.stateIn(
             viewModelScope,
@@ -45,6 +50,7 @@ class SettingsViewModel
             SettingsUiState(
                 preferences = preferences.state.value,
                 device = device.state.value,
+                websiteIcons = websiteIcons.value,
             ),
         )
 

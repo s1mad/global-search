@@ -101,6 +101,6 @@ private fun SettingsRow.Content(
         highlight = highlight,
         modifier = modifier,
         leading = leading?.let { content -> { content(bindings) } },
-        accessory = help?.let { resource -> { SettingsHelpButton(title = label, text = stringResource(resource)) } },
+        help = help?.let { resource -> { SettingsHelpButton(title = label, text = stringResource(resource)) } },
     )
 }

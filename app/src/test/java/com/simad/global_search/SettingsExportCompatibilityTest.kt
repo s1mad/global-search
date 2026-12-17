@@ -1,6 +1,7 @@
 package com.simad.global_search
 
 import com.simad.global_search.core.math.currency.QuickCurrency
+import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.CalendarDisplay
@@ -59,6 +60,18 @@ class SettingsExportCompatibilityTest {
         val restarted = PreferencesCodec.decodeSettings(PreferencesCodec.encodeSettings(fresh.copy(historyEnabled = false)))
         assertEquals(fresh.resultColumns, restarted.resultColumns)
         assertEquals(true, restarted.fileContents)
+    }
+
+    @Test
+    fun defaultsAndPersistsSmsColumnsIndependentlyOfFiles() {
+        val legacy = PreferencesCodec.decodeSettings("""{"resultColumns":{"files":1}}""")
+        assertEquals(2, legacy.resultColumns.forSource(SearchSource.SMS))
+        val oneColumn = legacy.copy(resultColumns = legacy.resultColumns.withColumns(SearchSource.SMS, 1))
+        val restored = PreferencesCodec.decodeSettings(PreferencesCodec.encodeSettings(oneColumn))
+        assertEquals(1, restored.resultColumns.forSource(SearchSource.SMS))
+        assertEquals(1, restored.resultColumns.forSource(SearchSource.FILES))
+        val damaged = PreferencesCodec.decodeSettings("""{"resultColumns":{"sms":9}}""")
+        assertEquals(2, damaged.resultColumns.forSource(SearchSource.SMS))
     }
 
     @Test

@@ -20,6 +20,7 @@ import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.searchSections
 import com.simad.global_search.feature.search.ui.layout.SearchElementShape
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
+import com.simad.global_search.feature.search.ui.layout.geometry
 import com.simad.global_search.feature.search.ui.layout.gridItems
 import com.simad.global_search.feature.search.ui.layout.sectionLayouts
 import org.junit.Assert.assertEquals
@@ -57,6 +58,32 @@ class SearchSectionPreviewTest {
                 .single()
                 .gridSpan,
         )
+    }
+
+    @Test
+    fun smsSharesFileRowGeometryInEitherColumnMode() {
+        val messages = results(SearchSource.SMS, 3)
+        val files = results(SearchSource.FILES, 3)
+        for (columns in ResultColumns.range) {
+            val content = layout(
+                sections = mapOf(SearchSource.SMS to messages, SearchSource.FILES to files),
+                columns = ResultColumns(files = columns, sms = columns),
+            )
+            for (rankStartsAtStart in listOf(false, true)) {
+                val sections = content.sectionLayouts(rankStartsAtStart).associateBy { it.section.source }
+                val sms = sections.getValue(SearchSource.SMS)
+                val file = sections.getValue(SearchSource.FILES)
+                val smsRows = sms.visualItems.filterIsInstance<SearchGridItem.Result>()
+                assertEquals(messages, sms.keyboardResults)
+                assertEquals(files, file.keyboardResults)
+                assertEquals(if (columns == 1) 3 else 2, smsRows.map { it.row }.distinct().size)
+                assertEquals(
+                    file.visualItems.filterIsInstance<SearchGridItem.Result>().map { it.geometry() },
+                    smsRows.map { it.geometry() },
+                )
+                assertEquals(file.header.geometry().bottom, sms.header.geometry().bottom)
+            }
+        }
     }
 
     @Test

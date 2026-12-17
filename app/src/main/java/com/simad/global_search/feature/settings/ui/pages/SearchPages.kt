@@ -93,6 +93,7 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
             val setting = when (source) {
                 SearchSource.CONTACTS -> SettingId.CONTACT_COLUMNS
                 SearchSource.FILES -> SettingId.FILE_COLUMNS
+                SearchSource.SMS -> SettingId.SMS_COLUMNS
                 SearchSource.SETTINGS -> SettingId.SETTING_COLUMNS
                 SearchSource.ACTIONS -> SettingId.COMMAND_COLUMNS
                 else -> return@forEach

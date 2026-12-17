@@ -293,6 +293,7 @@
     <string name="messenger_copies_number">Copies the number</string>
     <string name="contact_columns">Two columns for contacts</string>
     <string name="file_columns">Two columns for files</string>
+    <string name="sms_columns">Two columns for SMS</string>
     <string name="setting_columns">Two columns for settings</string>
     <string name="command_columns">Two columns for commands</string>
     <string name="available_search_services">Available presets</string>

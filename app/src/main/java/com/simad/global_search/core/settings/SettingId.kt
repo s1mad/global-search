@@ -64,6 +64,7 @@ internal enum class SettingId(
     CONTACT_COLUMNS("contactColumns"),
     COMMAND_COLUMNS("commandColumns"),
     FILE_COLUMNS("fileColumns"),
+    SMS_COLUMNS("smsColumns"),
     SETTING_COLUMNS("settingColumns"),
     APP_ROWS(
         "appRows",

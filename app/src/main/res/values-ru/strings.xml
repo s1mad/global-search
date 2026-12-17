@@ -298,6 +298,7 @@
     <string name="messenger_copies_number">Номер скопируется</string>
     <string name="contact_columns">Две колонки для контактов</string>
     <string name="file_columns">Две колонки для файлов</string>
+    <string name="sms_columns">Две колонки для СМС</string>
     <string name="setting_columns">Две колонки для настроек</string>
     <string name="command_columns">Две колонки для команд</string>
     <string name="available_search_services">Доступные сервисы</string>

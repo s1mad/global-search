@@ -615,25 +615,63 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
-    fun internetStartsWithOneRowAndExpandsOtherServicesInWholeRows() {
-        val services = SearchServiceCatalog.services.map { service ->
-            result(SearchSource.WEB, service.title).copy(
-                action = ResultAction.OpenUrl("https://example.com/search?q=travel"),
-                details = SearchResultDetails.Service(service),
-            )
-        }
-        showSearch(results = mutableStateOf(services), query = "travel")
+    fun internetStartsWithTwoRowsAndExpandsOtherServicesInWholeRows() {
+        val services = webServices()
+        val leftHanded = mutableStateOf(false)
+        val direction = mutableStateOf(LayoutDirection.Ltr)
+        showSearch(
+            results = mutableStateOf(services),
+            query = "travel",
+            leftHanded = { leftHanded.value },
+            layoutDirection = { direction.value },
+        )
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val more = hasContentDescription("More results in Web")
         val instrument = InstrumentationRegistry.getInstrumentation()
+        compose.onNodeWithText(services[7].title).assertIsDisplayed()
+        compose.onNodeWithText(services[8].title).assertDoesNotExist()
+        instrument.captureReleaseScreen("internet-preview")
+
+        compose.onNode(more).performClick()
+        grid.performScrollToNode(hasText(services[15].title))
+        compose.onNodeWithText(services[15].title).assertIsDisplayed()
+        instrument.captureReleaseScreen("internet-expanded")
+
+        for (layoutDirection in LayoutDirection.entries) {
+            for (left in listOf(true, false)) {
+                compose.runOnIdle {
+                    direction.value = layoutDirection
+                    leftHanded.value = left
+                }
+                val lastRow = services.subList(12, 16).map { bounds(it) }
+                lastRow.zipWithNext().forEach { (first, second) ->
+                    assertEquals(first.center.y, second.center.y, 1f)
+                    assertTrue(if (left) first.right <= second.left else second.right <= first.left)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun internetCanStartWithOneConfiguredRowAndExpandByWholeRows() {
+        val services = webServices()
+        showSearch(results = mutableStateOf(services), query = "travel", webRows = 1)
+        val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+        val more = hasContentDescription("More results in Web")
         compose.onNodeWithText(services[3].title).assertIsDisplayed()
         compose.onNodeWithText(services[4].title).assertDoesNotExist()
-        instrument.captureReleaseScreen("internet-preview")
+
         compose.onNode(more).performClick()
         grid.performScrollToNode(hasText(services[11].title))
         compose.onNodeWithText(services[11].title).assertIsDisplayed()
         compose.onNodeWithText(services[12].title).assertDoesNotExist()
-        instrument.captureReleaseScreen("internet-expanded")
+    }
+
+    private fun webServices() = SearchServiceCatalog.services.map { service ->
+        result(SearchSource.WEB, service.title).copy(
+            action = ResultAction.OpenUrl("https://example.com/search?q=travel"),
+            details = SearchResultDetails.Service(service),
+        )
     }
 
     @Test
@@ -802,13 +840,13 @@ class SearchResultsGridMotionTest {
         val service = webServiceForApp(app)
         showSearch(mutableStateOf(listOf(app, service)), backgroundColor = Color.Green, installedApps = listOf(app.asInstalledApp()))
 
-        val appRow = appArtworkRow(bounds(app))
+        val appRow = appArtworkRow(bounds(appTile(app.title)))
         val icon = appRow.slice(appRow.paintedArtworkColumns())
         assertTrue(icon.size > 10)
         assertTrue(icon.any { it.toArgb() == Color.Red.toArgb() })
         assertTrue(icon.any { it.toArgb() == Color.Blue.toArgb() })
         assertTrue("The transparent part of the launcher icon should expose the viewport", icon.any { it.toArgb() == Color.Green.toArgb() })
-        assertEquals(appRow.map { it.toArgb() }, appArtworkRow(bounds(service)).map { it.toArgb() })
+        assertEquals(appRow.map { it.toArgb() }, appArtworkRow(bounds(appServiceTile(app.title))).map { it.toArgb() })
     }
 
     @Test
@@ -825,7 +863,7 @@ class SearchResultsGridMotionTest {
             onExecute = { opened.add(it) },
             installedApps = listOf(firstApp.asInstalledApp(), secondApp.asInstalledApp()),
         )
-        val slot = bounds(initial)
+        val slot = bounds(appServiceTile(firstApp.title))
 
         fun artworkFrame(): Pair<Int, Color> {
             val row = appArtworkRow(slot)
@@ -843,7 +881,7 @@ class SearchResultsGridMotionTest {
                 compose.mainClock.advanceTimeByFrame()
                 artworkFrame().also { (width, _) ->
                     if (!tapped && width in 1 until fullWidth - 2) {
-                        compose.onNode(hasText(next.title) and hasClickAction()).performClick()
+                        compose.onNode(appServiceTile(secondApp.title)).performClick()
                         tapped = true
                     }
                 }
@@ -860,7 +898,7 @@ class SearchResultsGridMotionTest {
                 },
             )
             assertTrue("The current service should be tappable during the spring", tapped)
-            compose.runOnIdle { assertEquals(listOf(next), opened) }
+            compose.runOnIdle { assertEquals(listOf(next.copy(title = secondApp.title)), opened) }
         } finally {
             compose.mainClock.autoAdvance = true
         }
@@ -887,26 +925,32 @@ class SearchResultsGridMotionTest {
             installedApps = listOf(firstApp.asInstalledApp(), secondApp.asInstalledApp()),
         )
 
-        assertTrue(appArtworkRow(bounds(initial)).any { it.red > it.blue + 0.6f })
+        assertTrue(appArtworkRow(bounds(appServiceTile(firstApp.title))).any { it.red > it.blue + 0.6f })
         assertNull(AppIcons.cached(component))
 
         compose.mainClock.autoAdvance = false
         try {
             compose.runOnUiThread { results.value = listOf(next) }
             compose.mainClock.advanceTimeBy(32)
-            compose.onNode(hasText(next.title) and hasClickAction()).performClick()
-            compose.runOnIdle { assertEquals(listOf(next), opened) }
+            compose.onNode(appServiceTile(secondApp.title)).performClick()
+            compose.runOnIdle { assertEquals(listOf(next.copy(title = secondApp.title)), opened) }
         } finally {
             compose.mainClock.autoAdvance = true
         }
 
         compose.waitUntil(timeoutMillis = 5_000) { AppIcons.cached(component) != null }
         compose.runOnIdle { results.value = listOf(secondApp, next) }
-        val appArtwork = appArtworkRow(bounds(secondApp)).map { it.toArgb() }
+        val appArtwork = appArtworkRow(bounds(appTile(secondApp.title))).map { it.toArgb() }
         compose.waitUntil(timeoutMillis = 5_000) {
-            appArtworkRow(bounds(next)).map { it.toArgb() } == appArtwork
+            appArtworkRow(bounds(appServiceTile(secondApp.title))).map { it.toArgb() } == appArtwork
         }
     }
+
+    private fun appTile(title: String): SemanticsMatcher = hasText(title) and hasClickAction() and
+        SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+
+    private fun appServiceTile(title: String): SemanticsMatcher = hasText(title) and hasClickAction() and
+        !SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
 
     private fun SearchResult.asInstalledApp() = AppEntry((action as ResultAction.LaunchApp).component, title, emptyMap())
 
@@ -3593,6 +3637,7 @@ class SearchResultsGridMotionTest {
         layoutDirection: () -> LayoutDirection = { LayoutDirection.Ltr },
         viewportHeightOverride: () -> Dp = { viewportHeight },
         installedApps: List<AppEntry> = emptyList(),
+        webRows: Int = SearchPreferences().webRows,
     ) {
         compose.setContent {
             if (onImeSettled != null) {
@@ -3606,6 +3651,7 @@ class SearchResultsGridMotionTest {
                 leftHanded = leftHanded(),
                 upcomingCount = upcomingCount,
                 resultColumns = resultColumns(),
+                webRows = webRows,
                 folders = listOf("content://test/folder"),
                 enabled = buildSet {
                     addAll(setOf(SearchSource.APPS, SearchSource.SETTINGS, SearchSource.WEB, SearchSource.CONTACTS, SearchSource.FILES, SearchSource.ACTIONS))
@@ -3701,8 +3747,10 @@ class SearchResultsGridMotionTest {
         }
     }
 
-    private fun bounds(result: SearchResult): Rect = compose
-        .onNode(hasText(result.title) and hasClickAction())
+    private fun bounds(result: SearchResult): Rect = bounds(hasText(result.title) and hasClickAction())
+
+    private fun bounds(matcher: SemanticsMatcher): Rect = compose
+        .onNode(matcher)
         .fetchSemanticsNode()
         .boundsInRoot
 

@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -68,9 +67,9 @@ internal fun ColorScheme.calendarCardColor(
     accent: EventAccent,
 ): Color = when (accent) {
     EventAccent.DEFAULT -> surfaceContainerLow
-    EventAccent.FINISHED -> lerp(surfaceContainerLow, secondaryContainer, 0.6f)
-    EventAccent.ONGOING -> primaryContainer
-    EventAccent.UPCOMING -> lerp(surfaceContainerLow, tertiaryContainer, 0.85f)
+    EventAccent.FINISHED -> surfaceContainer
+    EventAccent.UPCOMING -> surfaceContainerHigh
+    EventAccent.ONGOING -> surfaceContainerHighest
 }
 
 @Composable

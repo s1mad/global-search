@@ -1,10 +1,9 @@
 package com.simad.global_search.feature.search.ui.state
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,7 +13,7 @@ import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 
 @Stable
 internal class SearchScreenState(
-    val selection: MutableState<TextRange>,
+    val queryField: TextFieldState,
     val viewport: SearchViewportState,
 )
 
@@ -23,18 +22,18 @@ internal fun rememberSearchScreenState(
     initialSelection: TextRange,
     query: String,
     source: SearchSource?,
+    editorQuery: () -> String = { query },
 ): SearchScreenState {
-    val selection = rememberSaveable(stateSaver = SelectionSaver) { mutableStateOf(initialSelection) }
+    val selectionSaver = Saver<TextFieldState, IntArray>(
+        save = { intArrayOf(it.selection.start, it.selection.end) },
+        restore = { TextFieldState(editorQuery(), TextRange(start = it[0], end = it[1])) },
+    )
+    val queryField = rememberSaveable(saver = selectionSaver) { TextFieldState(editorQuery(), initialSelection) }
     val viewport = rememberSearchViewportState(query = query, source = source)
-    return remember(selection, viewport) {
-        SearchScreenState(selection = selection, viewport = viewport)
+    return remember(queryField, viewport) {
+        SearchScreenState(queryField = queryField, viewport = viewport)
     }
 }
-
-private val SelectionSaver = Saver<TextRange, IntArray>(
-    save = { intArrayOf(it.start, it.end) },
-    restore = { TextRange(start = it[0], end = it[1]) },
-)
 
 private class SearchGridGeneration {
     var last = 0

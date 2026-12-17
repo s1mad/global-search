@@ -42,11 +42,13 @@ internal fun SearchAppTile(
     app: SearchResultCard.App,
     selected: Boolean,
     actions: SearchResultActions,
+    resultQuery: String?,
 ) {
     var expanded by remember(app.component) { mutableStateOf(false) }
     TileSearchElement(
         title = result.title,
         selected = selected,
+        titleCrossfadeKey = resultQuery,
         icon = { size -> SearchAppArtwork(component = app.component, size = size) },
         onClick = { actions.execute(result.selection()) },
         onLongClick = { expanded = true },
@@ -80,6 +82,7 @@ internal fun SearchWebTile(
     web: SearchResultCard.Web,
     selected: Boolean,
     actions: SearchResultActions,
+    resultQuery: String?,
 ) {
     val title = web.titleFor(LocalConfiguration.current.locales[0].language)
     val url = web.browserUrl
@@ -88,6 +91,7 @@ internal fun SearchWebTile(
     TileSearchElement(
         title = title,
         selected = selected,
+        titleCrossfadeKey = resultQuery,
         icon = { size -> SearchWebArtwork(icon = web.icon, size = size) },
         onClick = { actions.execute(result.selection()) },
         onLongClick = url?.let { { browsers = actions.browsers(it) } },

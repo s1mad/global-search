@@ -44,6 +44,7 @@ internal fun TileSearchElement(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
+    titleCrossfadeKey: Any? = null,
     icon: @Composable (size: Dp) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -69,6 +70,7 @@ internal fun TileSearchElement(
             icon(size)
             AnimatedText(
                 text = title,
+                crossfadeKey = titleCrossfadeKey,
                 modifier = Modifier.fillMaxWidth().height(density.iconTileLabelHeight()).padding(top = AppDimensions.ItemGap),
                 style = MaterialTheme.typography.labelMedium.copy(
                     lineHeight = IconTileLabelLineHeight,

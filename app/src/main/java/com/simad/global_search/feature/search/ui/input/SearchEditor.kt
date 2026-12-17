@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -17,9 +19,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -30,30 +34,40 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simad.global_search.core.search.MAX_SEARCH_QUERY_LENGTH
+import com.simad.global_search.feature.search.model.SearchInput
 import com.simad.global_search.feature.search.presentation.SearchCalculation
 import com.simad.global_search.feature.search.presentation.SearchDraft
+import com.simad.global_search.feature.search.presentation.SearchKeyboardAction
 import com.simad.global_search.feature.search.presentation.SearchTextEdit
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
+import kotlinx.coroutines.flow.StateFlow
 
 internal class SearchEditorState(
-    selectionState: MutableState<TextRange>,
+    val queryField: TextFieldState,
     val drafts: SearchDraftEditor,
 ) {
     val focus = FocusRequester()
     var height by mutableIntStateOf(0)
-    private var selection by selectionState
-    private var composition by mutableStateOf<TextRange?>(null)
+    var acceptedText = queryField.text.toString()
 
-    fun value(query: String) = TextFieldValue(text = query, selection = selection, composition = composition)
+    fun value(query: String) = TextFieldValue(text = query, selection = queryField.selection)
 
     fun applyEdit(
-        edit: TextFieldValue,
-        normalized: SearchTextEdit,
+        value: TextFieldValue,
+        edit: SearchTextEdit,
     ) {
-        val value = edit.applyEdit(normalized)
-        selection = value.selection
-        composition = value.composition
+        val normalized = value.applyEdit(edit)
+        acceptedText = normalized.text
+        queryField.edit {
+            if (normalized.text != asCharSequence().toString()) replace(0, length, normalized.text)
+            selection = normalized.selection
+        }
+    }
+
+    fun updateFromModel(text: String) {
+        if (acceptedText != text) applyEdit(value(text), SearchTextEdit(text))
     }
 
     fun editDraft(
@@ -66,24 +80,71 @@ internal class SearchEditorState(
 }
 
 @Composable
-internal fun rememberSearchEditor(selection: MutableState<TextRange>): SearchEditorState {
+internal fun rememberSearchEditor(queryField: TextFieldState): SearchEditorState {
     val drafts = rememberSearchDraftEditor()
-    return remember(selection, drafts) { SearchEditorState(selection, drafts) }
+    return remember(queryField, drafts) { SearchEditorState(queryField, drafts) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchEditor(
     state: SearchEditorState,
-    query: TextFieldValue,
-    searching: Boolean,
+    displayedQuery: String,
+    editorInput: StateFlow<SearchInput>?,
     calculation: SearchCalculation,
     focusedDraft: SearchDraft?,
     active: Boolean,
     keyboardDismissal: SearchImeDismissal,
     actions: SearchInputActions,
-    onQueryEdit: (TextFieldValue, Boolean) -> Unit,
+    onQueryInput: (String) -> SearchTextEdit?,
+    onQueryEdit: (TextFieldValue) -> Unit,
+    onKeyboardAction: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val publishedInput = editorInput?.collectAsStateWithLifecycle()
+    val fallbackQuery by rememberUpdatedState(displayedQuery)
+    val submitInput by rememberUpdatedState(onQueryInput)
+    LaunchedEffect(state, editorInput, publishedInput) {
+        snapshotFlow { publishedInput?.value?.text ?: fallbackQuery }.collect { text ->
+            state.updateFromModel(editorInput?.value?.text ?: text)
+        }
+    }
+    LaunchedEffect(state, editorInput) {
+        snapshotFlow { state.queryField.text.toString() }.collect { text ->
+            if (text != state.acceptedText) {
+                val modelText = editorInput?.value?.text
+                if (modelText != null && modelText != state.acceptedText) {
+                    state.updateFromModel(modelText)
+                } else {
+                    val edit = submitInput(text)
+                    when {
+                        edit == null -> state.applyEdit(state.value(state.acceptedText), SearchTextEdit(state.acceptedText))
+                        edit.text == text -> state.acceptedText = text
+                        else -> state.applyEdit(state.value(text), edit)
+                    }
+                }
+            }
+        }
+    }
+    val inputTransformation = remember(state, editorInput) {
+        InputTransformation {
+            val text = asCharSequence().toString()
+            if (!text.contentEquals(originalText)) {
+                val modelText = editorInput?.value?.text
+                val edit = if (modelText == null || modelText == state.acceptedText) submitInput(text) else null
+                if (edit == null) {
+                    revertAllChanges()
+                } else {
+                    state.acceptedText = edit.text
+                    if (edit.text != text) {
+                        val mappedSelection = TextRange(edit.offset(selection.start), edit.offset(selection.end))
+                        replace(0, length, edit.text)
+                        selection = mappedSelection
+                    }
+                }
+            }
+        }
+    }
     val keyboard = LocalSoftwareKeyboardController.current
     val initialKeyboard = LocalInitialSearchKeyboard.current
     val view = LocalView.current
@@ -99,15 +160,11 @@ internal fun SearchEditor(
         }
     }
     SearchInputBar(
-        query = query,
+        query = state.queryField,
+        inputTransformation = inputTransformation,
         focusRequester = state.focus,
-        onQueryChange = { edit ->
-            val insertedLineBreak = edit.text.getOrNull(query.selection.min) == '\n' &&
-                edit.text == query.text.replaceRange(query.selection.min, query.selection.max, "\n")
-            onQueryEdit(edit, insertedLineBreak)
-        },
-        onSubmit = { onQueryEdit(query, true) },
-        searching = searching,
+        onClearQuery = { onQueryEdit(TextFieldValue()) },
+        onKeyboardAction = onKeyboardAction,
         calculatorMode = calculation.calculatorMode,
         showCalculatorControls = calculation.showControls,
         numericKeyboard = calculation.numericKeyboard,
@@ -117,13 +174,16 @@ internal fun SearchEditor(
                 val value = state.drafts.value(focusedDraft).insertMath(text, cursorBack)
                 state.editDraft(focusedDraft.id, value, actions)
             } else {
-                onQueryEdit(query.insertMath(text, cursorBack), false)
+                val current = editorInput?.value?.text ?: displayedQuery
+                if (state.queryField.text.toString() == current) {
+                    onQueryEdit(state.value(current).insertMath(text, cursorBack))
+                }
             }
         },
         onFocus = { actions.focusDraft(null) },
         onHeightChanged = { state.height = it },
         fieldInteractions = fieldInteractions,
-        fieldModifier = Modifier.pointerInput(keyboardDismissal) {
+        fieldModifier = modifier.pointerInput(keyboardDismissal) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 keyboardDismissal.cancel()
@@ -225,11 +285,14 @@ internal fun TextFieldValue.applyEdit(edit: SearchTextEdit): TextFieldValue {
 }
 
 internal class SearchInputActions(
-    val editQuery: (String, Boolean) -> SearchTextEdit?,
+    val editQuery: (String) -> SearchTextEdit,
+    val editCalculationQuery: (String) -> SearchTextEdit,
     val toggleNumericKeyboard: () -> Unit,
     val addDraft: () -> Int?,
     val focusDraft: (Int?) -> Unit,
     val editDraft: (Int, String) -> SearchTextEdit,
     val removeDraft: (Int) -> Unit,
     val copyDraft: (Int, String, String) -> Unit,
+    val replaceQuery: (String) -> SearchTextEdit = editQuery,
+    val keyboardAction: (() -> SearchKeyboardAction)? = null,
 )

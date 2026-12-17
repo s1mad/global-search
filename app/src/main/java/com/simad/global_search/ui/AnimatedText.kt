@@ -87,6 +87,7 @@ internal fun AnimatedText(
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = LocalTextStyle.current,
+    crossfadeKey: Any? = null,
 ) {
     val renderer = LocalAnimatedText.current
     if (renderer != null) {
@@ -120,7 +121,7 @@ internal fun AnimatedText(
         color = color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } },
         textDecoration = textDecoration,
     )
-    AnimatedTextPresentation(text, modifier, overflow, paintStyle, onTextLayout) { presentation, captureLayout ->
+    AnimatedTextPresentation(text, modifier, overflow, paintStyle, onTextLayout, crossfadeKey) { presentation, captureLayout ->
         Text(
             text = text,
             modifier = presentation,
@@ -166,13 +167,14 @@ internal fun AnimatedText(
     roundedHighlight: Pair<SpanStyle, Color>? = null,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = LocalTextStyle.current,
+    crossfadeKey: Any? = null,
 ) {
     val drawOverText = inlineContent.isEmpty() && !text.hasLinkAnnotations(0, text.length)
     val paintStyle = style.merge(
         color = color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } },
         textDecoration = textDecoration,
     )
-    AnimatedTextPresentation(text.text, modifier, overflow, paintStyle, onTextLayout, drawOverText, roundedHighlight) { presentation, captureLayout ->
+    AnimatedTextPresentation(text.text, modifier, overflow, paintStyle, onTextLayout, crossfadeKey, drawOverText, roundedHighlight) { presentation, captureLayout ->
         Text(
             text = text,
             modifier = presentation,
@@ -204,6 +206,7 @@ private fun AnimatedTextPresentation(
     overflow: TextOverflow,
     paintStyle: TextStyle,
     onTextLayout: ((TextLayoutResult) -> Unit)?,
+    crossfadeKey: Any?,
     drawOverText: Boolean = true,
     roundedHighlight: Pair<SpanStyle, Color>? = null,
     content: @Composable (Modifier, (TextLayoutResult) -> Unit) -> Unit,
@@ -221,11 +224,12 @@ private fun AnimatedTextPresentation(
         }
     }
     val motion = remember(text) {
-        Snapshot.withoutReadObservation { rendered.motionTo(text) }
+        Snapshot.withoutReadObservation { rendered.motionTo(text, crossfadeKey) }
     }
     SideEffect {
         rendered.text = text
         rendered.motion = motion
+        rendered.crossfadeKey = crossfadeKey
     }
 
     val painting = if (overflow != TextOverflow.Ellipsis) {
@@ -316,6 +320,7 @@ private fun Modifier.animateTextMorph(
         to = { rendered.layout?.fitted },
         progress = { motion.progress.value },
         interruption = motion.interruption,
+        crossfade = motion.crossfade,
         onFrame = { motion.lastFrame = it },
     )
 }
@@ -323,14 +328,22 @@ private fun Modifier.animateTextMorph(
 private class RenderedText {
     var text: String? = null
     var motion: TextMotion? = null
+    var crossfadeKey: Any? = null
     var layout by mutableStateOf<RenderedLayout?>(null)
 
-    fun motionTo(target: String): TextMotion? {
+    fun motionTo(
+        target: String,
+        key: Any?,
+    ): TextMotion? {
         if (text == null || text == target) return null
         val active = motion
         val frame = active?.lastFrame
-        if (active?.source != null && (frame?.fraction ?: active.progress.value) == 0f) return active
-        return layout?.fitted?.let { TextMotion(it, frame) }
+        val crossfade = key != null && crossfadeKey != null && key != crossfadeKey
+        val source = active?.source
+        if (active != null && source != null && (frame?.fraction ?: active.progress.value) == 0f) {
+            return if (crossfade && !active.crossfade) TextMotion(source, null, crossfade = true) else active
+        }
+        return layout?.fitted?.let { TextMotion(it, frame, crossfade) }
     }
 }
 
@@ -342,6 +355,7 @@ private data class RenderedLayout(
 private class TextMotion(
     source: TextLayoutResult,
     var interruption: LetterMorphFrame?,
+    val crossfade: Boolean,
 ) {
     var source by mutableStateOf<TextLayoutResult?>(source)
     var lastFrame: LetterMorphFrame? = null

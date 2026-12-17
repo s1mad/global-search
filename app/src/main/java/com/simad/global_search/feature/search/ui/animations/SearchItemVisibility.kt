@@ -10,12 +10,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
@@ -226,7 +226,7 @@ internal fun Modifier.revealSearchItem(
     motion: SearchPlacementMotion?,
     appEdge: Boolean,
     tile: Boolean,
-    usePlacement: () -> Boolean,
+    revealSpace: State<SearchRevealSpace>?,
 ): Modifier {
     val returnsImmediately = motion?.returnsOnCollapse(key) == true
     val fromOutside = motion?.takeIf { it.isEnteringViewport(key) }
@@ -241,7 +241,6 @@ internal fun Modifier.revealSearchItem(
     SideEffect {
         track.appEdge = appEdge
     }
-    val actualPlacement by rememberUpdatedState(usePlacement)
 
     fun alpha(): Float = if (returnsImmediately) {
         1f
@@ -251,7 +250,7 @@ internal fun Modifier.revealSearchItem(
         track.alpha.value
     }
 
-    LaunchedEffect(track, motion, visibility) {
+    LaunchedEffect(track, motion, visibility, revealSpace) {
         if (returnsImmediately) {
             track.alpha.snapTo(1f)
             track.scale?.snapTo(1f)
@@ -279,15 +278,12 @@ internal fun Modifier.revealSearchItem(
                     return@LaunchedEffect
                 }
             }
-            snapshotFlow {
-                if (motion == null) return@snapshotFlow true
-                val layout = grid.layoutInfo
-                val positioned = actualPlacement()
-                val canReveal = { candidate: Any ->
-                    motion.canReveal(candidate, layout, positioned, stillPainted = visibility.state::paints)
-                }
-                canReveal(key) && visibility.revealsTogether(key, track.cohort, layout, motion).all(canReveal)
-            }.first { it }
+            if (motion != null && revealSpace != null) {
+                snapshotFlow {
+                    val space = revealSpace.value
+                    space.canReveal(key) && visibility.revealsTogether(key, track.cohort, grid.layoutInfo, motion).all(space::canReveal)
+                }.first { it }
+            }
         }
         visibility.state.revealTile(track)
         if (track.alpha.value < 1f) track.alpha.animateTo(1f, SearchFadeIn)

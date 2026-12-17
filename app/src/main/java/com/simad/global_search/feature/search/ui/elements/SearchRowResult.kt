@@ -42,6 +42,7 @@ internal fun SearchRowResult(
     selected: Boolean,
     onAction: (ResultChoice) -> Unit,
     modifier: Modifier = Modifier,
+    resultQuery: String? = null,
 ) {
     val menu = card.menu
     val title = card.title.localized()
@@ -50,6 +51,7 @@ internal fun SearchRowResult(
         variant = variant,
         shape = shape,
         title = title,
+        resultQuery = resultQuery,
         subtitle = card.subtitle?.localized(),
         caption = if (variant == SearchElementVariant.Row) card.caption?.localized() else null,
         selected = selected,
@@ -59,7 +61,7 @@ internal fun SearchRowResult(
         onClick = { onAction(ResultChoice.Default) },
         onLongClick = menu?.let { { expanded = true } },
         onLongClickLabel = menu?.let { stringResource(it.label) },
-        leading = { RowBadge(card.badge) },
+        leading = { RowBadge(card.badge, resultQuery = resultQuery) },
         modifier = modifier,
     )
     if (menu != null) {
@@ -107,6 +109,7 @@ private fun SearchCardText.localized(): String = when (this) {
 private fun RowBadge(
     badge: SearchRowBadge,
     menu: Boolean = false,
+    resultQuery: String? = null,
 ) {
     when (badge) {
         is SearchRowBadge.File -> {
@@ -127,7 +130,7 @@ private fun RowBadge(
         }
 
         is SearchRowBadge.Text -> {
-            AnimatedText(text = badge.text, style = MaterialTheme.typography.labelLarge)
+            AnimatedText(text = badge.text, style = MaterialTheme.typography.labelLarge, crossfadeKey = resultQuery)
         }
 
         SearchRowBadge.GlobalSearch -> {

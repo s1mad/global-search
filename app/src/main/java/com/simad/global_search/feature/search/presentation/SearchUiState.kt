@@ -22,11 +22,10 @@ internal data class SearchUiState(
     val calculation: SearchCalculation = SearchCalculation(),
     val sections: SearchSections = SearchSections.Empty,
     val websiteIcons: Map<SearchServiceDestination, Bitmap> = emptyMap(),
+    val inputRevision: Long = 0,
 ) {
     val sourceFilter: SearchSource?
         get() = results.sourceFilter
-
-    val appsByComponent by lazy { device.apps.associateBy { it.component } }
 
     internal val sources: Map<SearchSource, SearchSourceSnapshot> by lazy { sourceSnapshots() }
 

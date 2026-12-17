@@ -20,12 +20,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -43,6 +45,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -59,16 +62,23 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -105,6 +115,7 @@ import com.simad.global_search.feature.search.presentation.SearchTextEdit
 import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.collapseSection
 import com.simad.global_search.feature.search.presentation.expandSection
+import com.simad.global_search.feature.search.presentation.normalizeCalculation
 import com.simad.global_search.feature.search.ui.SearchScreen
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
@@ -124,6 +135,8 @@ import com.simad.global_search.platform.AppIcons
 import com.simad.global_search.platform.browsersFor
 import com.simad.global_search.ui.theme.searchPalette
 import com.simad.global_search.ui.theme.searchResultColor
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -1235,6 +1248,74 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
+    fun typingReplacesEightAppTilesWithAnimatedArtwork() {
+        val initial = List(8) { appWithArtwork(200 + it, Color.Red) }
+        val next = List(8) { appWithArtwork(210 + it, Color.Blue) }
+        val keyboardSettled = AtomicBoolean(false)
+        val query = mutableStateOf("a")
+        val results = mutableStateOf(initial)
+        showSearch(
+            results = results,
+            currentQuery = { query.value },
+            query = "a",
+            active = true,
+            onImeSettled = keyboardSettled::set,
+            onEvent = { event ->
+                if (event is SearchEvent.QueryChanged) {
+                    query.value = event.query
+                    results.value = next
+                }
+            },
+        )
+        compose.waitUntil(5_000) { keyboardSettled.get() }
+        val tiles = initial.map(::bounds)
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNode(hasSetTextAction()).performTextReplacement("ab")
+            val frames = List(18) {
+                compose.mainClock.advanceTimeByFrame()
+                val pixels = compose.onRoot().captureToImage().toPixelMap()
+                tiles.map { tile -> appArtworkRow(tile, pixels).let { it[it.size / 2].blue } }
+            }
+            assertEquals(tiles, next.map(::bounds))
+            assertTrue("All eight tiles should blend in the same frame: $frames", frames.any { frame -> frame.all { it in 0.05f..0.95f } })
+            assertTrue("All eight tiles should reach their new artwork: $frames", frames.last().all { it > 0.99f })
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun aReplacementWithoutCachedArtworkTransitionsToThePlaceholder() {
+        val initial = appWithArtwork(120, Color.Red)
+        val next = app(121)
+        val component = (next.action as ResultAction.LaunchApp).component
+        assertEquals(null, AppIcons.cached(component))
+        val results = mutableStateOf(listOf(initial))
+        val opened = mutableListOf<SearchResult>()
+        showSearch(results, resultContainer = Color.Blue, onExecute = { opened += it })
+        val tile = bounds(initial)
+
+        fun iconCenter(): Color = appArtworkRow(tile).let { it[it.size / 2] }
+
+        assertEquals(Color.Red, iconCenter())
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnUiThread { results.value = listOf(next) }
+            val frames = List(18) {
+                compose.mainClock.advanceTimeByFrame()
+                iconCenter()
+            }
+            compose.onNode(hasText(next.title) and hasClickAction()).assertIsDisplayed().performClick()
+            assertTrue("The old artwork should blend into the placeholder: $frames", frames.any { it.red in 0.05f..0.95f && it.blue in 0.05f..0.95f })
+            assertEquals(Color.Blue, frames.last())
+            compose.runOnIdle { assertEquals(listOf(next), opened) }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun aReplacementChangesArtworkThroughItsBackgroundsNearTheSpringTurn() {
         val initial = appWithArtwork(110) { x, y ->
             if (x in 12..35 && y in 12..35) Color.White else Color.Blue
@@ -1718,6 +1799,177 @@ class SearchResultsGridMotionTest {
         val answerCard = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasAnyDescendant(hasText(answer.title)))
         answerCard.assertIsDisplayed()
         assertTrue(answerCard.fetchSemanticsNode().boundsInRoot.top > bounds(apps.first()).bottom)
+    }
+
+    @Test
+    fun typingAndSelectionStayCurrentWhileSearchResultsAreFrozen() {
+        val input = MutableStateFlow(SearchInput("App"))
+        val result = app(1)
+        val opened = mutableListOf<SearchResult>()
+        showSearch(
+            results = mutableStateOf(listOf(result)),
+            query = input.value.text,
+            editorInput = input,
+            active = true,
+            onExecute = { opened += it },
+        )
+        val field = compose.onNode(hasSetTextAction()).assertIsFocused()
+        field.performImeAction()
+        field.performSemanticsAction(SemanticsActions.SetText) { replace ->
+            assertTrue(replace(AnnotatedString("Apple")))
+            assertEquals("Apple", input.value.text)
+            assertTrue(replace(AnnotatedString("App")))
+            assertEquals("App", input.value.text)
+        }
+        field.performTextInput("l")
+        field.performTextInput("e")
+        field.performTextInputSelection(TextRange(1, 4))
+        field.performTextInput("rt")
+        field.performImeAction()
+        field.performKeyInput { pressKey(Key.Enter) }
+        val editor = field.fetchSemanticsNode().config
+        assertEquals("Arte", editor[SemanticsProperties.EditableText].text)
+        assertEquals(TextRange(3), editor[SemanticsProperties.TextSelectionRange])
+        compose.onNode(hasText(result.title) and hasClickAction()).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf(result), opened) }
+    }
+
+    @Test
+    fun hardwareUndoAndRedoUpdateTheSearchQuery() {
+        val input = MutableStateFlow(SearchInput("App"))
+        val result = app(1)
+        val opened = mutableListOf<SearchResult>()
+        showSearch(
+            results = mutableStateOf(listOf(result)),
+            query = input.value.text,
+            editorInput = input,
+            active = true,
+            onExecute = { opened += it },
+        )
+        val field = compose.onNode(hasSetTextAction()).assertIsFocused()
+        field.performTextInput("le")
+        field.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
+        assertEquals("App", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        compose.runOnIdle { assertEquals("App", input.value.text) }
+        field.performImeAction()
+        field.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Y) } }
+        assertEquals("Apple", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle {
+            assertEquals("Apple", input.value.text)
+            assertEquals(listOf(result), opened)
+        }
+        field.performSemanticsAction(SemanticsActions.SetText) { replace ->
+            input.value = SearchInput("Camera")
+            assertTrue(replace(AnnotatedString("Apples")))
+            assertEquals("Camera", input.value.text)
+        }
+        assertEquals("Camera", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test
+    fun hardwareUndoInTheSameBatchAsTypingRestoresTheSearchQuery() {
+        val input = MutableStateFlow(SearchInput("App"))
+        val queries = mutableListOf<String>()
+        showSearch(
+            results = mutableStateOf(listOf(app(1))),
+            query = input.value.text,
+            editorInput = input,
+            active = true,
+            onEvent = { if (it is SearchEvent.QueryChanged) queries += it.query },
+        )
+        val field = compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.mainClock.autoAdvance = false
+        try {
+            field.performKeyInput {
+                pressKey(Key.L)
+                pressKey(Key.E)
+                withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) }
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        assertEquals("App", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        compose.runOnIdle {
+            assertEquals(listOf("Appl", "Apple", "App"), queries)
+            assertEquals("App", input.value.text)
+        }
+    }
+
+    @Test
+    fun typingPastThePiResultKeepsTheSameKeyboardAction() {
+        val query = mutableStateOf("")
+        val answer = result(SearchSource.CALCULATOR, "3.141592653589793")
+        val results = mutableStateOf(emptyList<SearchResult>())
+        showSearch(
+            results = results,
+            query = "",
+            currentQuery = { query.value },
+            extraSources = setOf(SearchSource.CALCULATOR),
+            onEvent = { event ->
+                if (event is SearchEvent.QueryChanged) {
+                    query.value = event.query
+                    results.value = if (event.query == "p") listOf(answer) else emptyList()
+                }
+            },
+        )
+        val field = compose.onNode(hasSetTextAction()).performClick()
+        assertEquals(ImeAction.Search, field.fetchSemanticsNode().config[SemanticsProperties.ImeAction])
+        field.performTextInput("p")
+        compose.onNodeWithText(answer.title).assertIsDisplayed()
+        assertEquals(ImeAction.Search, field.fetchSemanticsNode().config[SemanticsProperties.ImeAction])
+        field.assertIsFocused().performTextInput("l")
+        compose.runOnIdle { assertEquals("pl", query.value) }
+        compose.onNodeWithText(answer.title).assertDoesNotExist()
+        field.assertIsFocused()
+        assertEquals(ImeAction.Search, field.fetchSemanticsNode().config[SemanticsProperties.ImeAction])
+    }
+
+    @Test
+    fun selectionAndTextEditsDoNotChangeTheKeyboardAction() {
+        val query = mutableStateOf("Chrome")
+        val selected = app(1)
+        val results = mutableStateOf(listOf(selected))
+        val actions = mutableListOf<SearchResult>()
+        showSearch(
+            results = results,
+            query = query.value,
+            active = true,
+            currentQuery = { query.value },
+            extraSources = setOf(SearchSource.CALCULATOR),
+            onEvent = { event ->
+                if (event is SearchEvent.QueryChanged) query.value = event.query
+            },
+            onExecute = { actions += it },
+        )
+        val field = compose.onNode(hasSetTextAction()).performClick()
+        field.performTextInputSelection(TextRange(0, 5))
+        field.performImeAction()
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle {
+            assertEquals(listOf(selected, selected), actions)
+            assertEquals("Chrome", query.value)
+        }
+
+        field.performTextInputSelection(TextRange(0, 1))
+        field.performTextInput("\n")
+        compose.runOnIdle {
+            assertEquals(listOf(selected, selected), actions)
+            assertEquals(" hrome", query.value)
+        }
+
+        field.performTextReplacement("x+y=3;x-y=1")
+        field.performTextInputSelection(TextRange(5, 6))
+        field.performImeAction()
+        compose.runOnIdle { assertEquals("x+y=3\nx-y=1", query.value) }
+        assertEquals(TextRange(6), field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        field.performTextInputSelection(TextRange("x+y=3\nx-y=1".length))
+        field.performKeyInput { pressKey(Key.Enter) }
+        field.performTextInput("z=5")
+        compose.runOnIdle {
+            assertEquals(listOf(selected, selected), actions)
+            assertEquals("x+y=3\nx-y=1\nz=5", query.value)
+        }
     }
 
     @Test
@@ -2391,6 +2643,55 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
+    fun theGridMovesFasterWhenAppsArriveForTheClearedQuery() {
+        val apps = List(8) { app(it + 1) }
+        val firstRow = apps.take(4)
+        val results = mutableStateOf(firstRow)
+        val query = mutableStateOf("m")
+        val displayedQuery = mutableStateOf(query.value)
+        showSearch(
+            results = results,
+            currentQuery = { query.value },
+            displayedQuery = { displayedQuery.value },
+            current = { query.value == displayedQuery.value },
+        )
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val heading = compose.onNodeWithText(context.getString(SearchSource.APPS.title))
+
+        fun headingTop() = heading.fetchSemanticsNode().boundsInRoot.top
+        val start = headingTop()
+
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { results.value = apps }
+            compose.mainClock.advanceTimeBy(80)
+            val sameQuery = headingTop()
+            compose.mainClock.advanceTimeBy(500)
+            val end = headingTop()
+            assertTrue(sameQuery > end && sameQuery < start)
+
+            compose.runOnIdle { results.value = firstRow }
+            compose.mainClock.advanceTimeBy(500)
+            assertEquals(start, headingTop(), 1f)
+
+            compose.runOnIdle { query.value = "" }
+            compose.mainClock.advanceTimeBy(80)
+            assertEquals(start, headingTop(), 1f)
+
+            compose.runOnIdle {
+                displayedQuery.value = query.value
+                results.value = apps
+            }
+            compose.mainClock.advanceTimeBy(80)
+            assertTrue(headingTop() < sameQuery - 1f)
+            compose.mainClock.advanceTimeBy(500)
+            assertEquals(end, headingTop(), 1f)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun removingTheSecondQueryCharacterRevealsAllSixNewAppsTogether() {
         val apps = List(8) { app(it + 1) }
         val retained = apps.take(2)
@@ -2446,6 +2747,75 @@ class SearchResultsGridMotionTest {
                     frame.zip(settled).all { (current, full) -> current in 1 until full }
                 },
             )
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun typingWhileTilesEnterKeepsTheNextRowTogetherAndClearOfItsHeading() {
+        val apps = List(8) { app(it + 1) }
+        val firstPair = apps.take(2)
+        val firstArrivals = apps.subList(2, 4)
+        val secondArrivals = apps.drop(4)
+        val query = mutableStateOf("a")
+        val results = mutableStateOf(firstPair)
+        val input = MutableStateFlow(SearchInput(query.value))
+        val imeSettled = AtomicBoolean(false)
+        showSearch(
+            results = results,
+            query = query.value,
+            currentQuery = { query.value },
+            editorInput = input,
+            active = true,
+            resultContainer = Color.Red,
+            onImeSettled = imeSettled::set,
+            onEvent = { event ->
+                if (event is SearchEvent.QueryChanged) {
+                    query.value = event.query
+                    results.value = if (event.query == "ap") apps.take(4) else apps
+                }
+            },
+        )
+        compose.waitUntil(5_000) { imeSettled.get() }
+        val field = compose.onNode(hasSetTextAction()).assertIsFocused()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val heading = compose.onNodeWithText(context.getString(R.string.apps))
+        val retainedWidths = appIconWidths(firstPair.map(::bounds))
+
+        compose.mainClock.autoAdvance = false
+        try {
+            field.performTextInput("p")
+            val entering = requireNotNull(
+                generateSequence {
+                    compose.mainClock.advanceTimeByFrame()
+                    appIconWidths(firstArrivals.map(::bounds))
+                }.take(12).firstOrNull { widths -> widths.all { it > 0 } },
+            )
+            field.performTextInput("p")
+            val editor = field.fetchSemanticsNode().config
+            assertEquals("app", editor[SemanticsProperties.EditableText].text)
+            assertEquals(TextRange(3), editor[SemanticsProperties.TextSelectionRange])
+
+            var checkedOcclusion = false
+            var paintedSecondRow = false
+            repeat(28) { frame ->
+                compose.mainClock.advanceTimeByFrame()
+                val secondRow = secondArrivals.map(::bounds)
+                val widths = appIconWidths(apps.map(::bounds))
+                assertEquals("Frame $frame: retained tiles changed width", retainedWidths, widths.take(2))
+                assertTrue("Frame $frame: an entering tile disappeared", widths.subList(2, 4).zip(entering).all { (now, before) -> now >= before })
+                val secondWidths = widths.drop(4)
+                val title = heading.fetchSemanticsNode().boundsInRoot
+                if (title.bottom > secondRow.first().top) {
+                    assertTrue("Frame $frame: a new tile painted under the heading", secondWidths.all { it == 0 })
+                    checkedOcclusion = true
+                }
+                assertTrue("Frame $frame: the new row split its reveal", secondWidths.all { it == 0 } || secondWidths.all { it > 0 })
+                paintedSecondRow = paintedSecondRow || secondWidths.all { it > 0 }
+            }
+            assertTrue("The exercise should cover a blocked row", checkedOcclusion)
+            assertTrue("The new row should appear while its query is displayed", paintedSecondRow)
         } finally {
             compose.mainClock.autoAdvance = true
         }
@@ -2535,6 +2905,55 @@ class SearchResultsGridMotionTest {
                 assertEquals("Frame $frame: Calendar and the Apps heading should move at the same rate", expectedGap, gap, 1f)
             }
             assertTrue(heading.fetchSemanticsNode().boundsInRoot.top > start.top)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun searchFieldKeepsItsMagnifierDuringShortAndLongSearches() {
+        val query = mutableStateOf("apps")
+        val searching = mutableStateOf(false)
+        showSearch(
+            results = mutableStateOf(listOf(app(1))),
+            currentQuery = { query.value },
+            current = { !searching.value },
+        )
+        val field = compose.onNode(hasSetTextAction())
+        val iconAreaWidth = with(compose.density) { 40.dp.roundToPx() }
+
+        fun leadingPixels(): IntArray {
+            val pixels = field.captureToImage().toPixelMap()
+            return IntArray(iconAreaWidth * pixels.height) { index ->
+                pixels[index % iconAreaWidth, index / iconAreaWidth].toArgb()
+            }
+        }
+
+        val initial = leadingPixels()
+        assertTrue(initial.contains(lightColorScheme().onSurfaceVariant.toArgb()))
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle {
+                query.value = "apple"
+                searching.value = true
+            }
+            compose.mainClock.advanceTimeBy(96)
+            assertTrue("The magnifier changed during a short search", initial.contentEquals(leadingPixels()))
+
+            compose.runOnIdle { searching.value = false }
+            compose.mainClock.advanceTimeByFrame()
+            assertTrue("The magnifier changed when the short search finished", initial.contentEquals(leadingPixels()))
+
+            compose.runOnIdle {
+                query.value = "apples"
+                searching.value = true
+            }
+            compose.mainClock.advanceTimeBy(320)
+            assertTrue("The magnifier changed during a long search", initial.contentEquals(leadingPixels()))
+
+            compose.runOnIdle { searching.value = false }
+            compose.mainClock.advanceTimeByFrame()
+            assertTrue("The magnifier changed when the long search finished", initial.contentEquals(leadingPixels()))
         } finally {
             compose.mainClock.autoAdvance = true
         }
@@ -3638,8 +4057,14 @@ class SearchResultsGridMotionTest {
         viewportHeightOverride: () -> Dp = { viewportHeight },
         installedApps: List<AppEntry> = emptyList(),
         webRows: Int = SearchPreferences().webRows,
+        editorInput: MutableStateFlow<SearchInput>? = null,
     ) {
         compose.setContent {
+            val queryEvents = remember { Channel<SearchEvent.QueryChanged>(Channel.UNLIMITED) }
+            val handleEvent by rememberUpdatedState(onEvent)
+            LaunchedEffect(queryEvents) {
+                for (event in queryEvents) handleEvent(event)
+            }
             if (onImeSettled != null) {
                 val density = LocalDensity.current
                 val ime = WindowInsets.ime.getBottom(density)
@@ -3703,14 +4128,21 @@ class SearchResultsGridMotionTest {
                 MaterialTheme(colorScheme = lightColorScheme(surfaceContainerLow = resultContainer, primary = primaryColor, background = backgroundColor)) {
                     val viewportHeight = viewportHeightOverride()
                     Box(modifier = if (viewportHeight != Dp.Unspecified) Modifier.height(viewportHeight) else Modifier) {
+                        fun applyQueryEdit(edit: SearchTextEdit): SearchTextEdit {
+                            val previous = editorInput?.value ?: state.input
+                            if (edit.text != previous.text) {
+                                if (editorInput != null) editorInput.value = previous.changeQuery(edit.text)
+                                queryEvents.trySend(SearchEvent.QueryChanged(edit.text))
+                            }
+                            return edit
+                        }
+
                         SearchScreen(
                             uiState = state,
+                            editorInput = editorInput,
                             inputActions = SearchInputActions(
-                                editQuery = { text, insertedLineBreak ->
-                                    state.calculation.edit(text, insertedLineBreak)?.also {
-                                        if (it.text != state.input.text) onEvent(SearchEvent.QueryChanged(it.text))
-                                    }
-                                },
+                                editQuery = { applyQueryEdit(state.calculation.edit(it)) },
+                                editCalculationQuery = { applyQueryEdit(normalizeCalculation(it)) },
                                 toggleNumericKeyboard = {},
                                 addDraft = { null },
                                 focusDraft = {},

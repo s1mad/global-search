@@ -84,6 +84,7 @@ internal fun CalendarSearchElement(
     eventAccent: EventAccent = EventAccent.DEFAULT,
     progress: Float? = null,
     selected: Boolean = false,
+    resultQuery: String? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -114,6 +115,7 @@ internal fun CalendarSearchElement(
     ) {
         CalendarCardBody(
             title = title,
+            resultQuery = resultQuery,
             date = date,
             timeLabel = timeLabel,
             statusLabel = statusLabel,
@@ -129,6 +131,7 @@ internal fun CalendarSearchElement(
 @Composable
 private fun CalendarCardBody(
     title: String,
+    resultQuery: String?,
     date: LocalDate,
     timeLabel: String,
     statusLabel: String?,
@@ -164,12 +167,14 @@ private fun CalendarCardBody(
             ) {
                 AnimatedText(
                     text = date.dayOfMonth.toString(),
+                    crossfadeKey = resultQuery,
                     style = with(density) { fitCalendarLineStyle(style = typography.titleMedium, height = CalendarDayHeight) },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 AnimatedText(
                     text = monthLabel,
+                    crossfadeKey = resultQuery,
                     style = with(density) { fitCalendarLineStyle(style = typography.labelSmall.copy(fontSize = 12.sp), height = CalendarMonthHeight) },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -182,6 +187,7 @@ private fun CalendarCardBody(
         ) {
             AnimatedText(
                 text = title,
+                crossfadeKey = resultQuery,
                 modifier = Modifier.fillMaxWidth(),
                 style = with(density) { fitCalendarLineStyle(style = typography.bodyLarge.copy(fontWeight = CalendarTitleWeight), height = CalendarTitleHeight) },
                 softWrap = false,
@@ -196,6 +202,7 @@ private fun CalendarCardBody(
                 val textAlignment = if (progress == null) Modifier.alignByBaseline() else Modifier
                 AnimatedText(
                     text = timeLabel,
+                    crossfadeKey = resultQuery,
                     modifier = Modifier.weight(1f).then(textAlignment),
                     style = with(density) { fitCalendarLineStyle(style = typography.bodyMedium, height = CalendarProgressSize) },
                     maxLines = 1,
@@ -205,6 +212,7 @@ private fun CalendarCardBody(
                 if (statusLabel != null) {
                     AnimatedText(
                         text = statusLabel,
+                        crossfadeKey = resultQuery,
                         modifier = textAlignment,
                         style = with(density) { fitCalendarLineStyle(style = typography.labelMedium, height = CalendarProgressSize) },
                         maxLines = 1,

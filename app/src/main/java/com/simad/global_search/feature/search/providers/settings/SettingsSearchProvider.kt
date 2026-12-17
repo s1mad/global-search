@@ -15,7 +15,9 @@ import com.simad.global_search.feature.search.model.SearchRequest
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.flow
 import java.util.Locale
 import javax.inject.Inject
 
@@ -58,15 +60,17 @@ class SettingsSearchProvider
             }
         }
 
-        override fun search(request: SearchRequest) = flowOf(
-            if (request.query.isBlank()) {
+        override fun search(request: SearchRequest) = flow {
+            val results = if (request.query.isBlank()) {
                 if (request.showSettingsOnHome && request.sourceFilter == null) {
                     listOf(appSettingResult(setting = SettingsCatalog.home, score = 0))
                 } else {
                     emptyList()
                 }
             } else {
+                val searchContext = currentCoroutineContext()
                 val systemResults = entries.mapNotNull { entry ->
+                    searchContext.ensureActive()
                     val score = SearchRanker.score(
                         document = documents.getValue(entry.id),
                         query = request.term,
@@ -74,6 +78,7 @@ class SettingsSearchProvider
                     )
                     if (score == 0) return@mapNotNull null
                     val action = ResultAction.OpenSystemScreen(action = entry.action)
+                    searchContext.ensureActive()
                     if (action.externalIntent()?.resolveActivity(context.packageManager) == null) {
                         null
                     } else {
@@ -87,7 +92,9 @@ class SettingsSearchProvider
                         )
                     }
                 }
+                searchContext.ensureActive()
                 val appResults = appEntries.mapNotNull { (setting, document) ->
+                    searchContext.ensureActive()
                     val score = SearchRanker.score(
                         document = document,
                         query = request.term,
@@ -100,8 +107,9 @@ class SettingsSearchProvider
                     }
                 }
                 (systemResults + appResults).sortedByDescending { it.score }.take(12)
-            },
-        )
+            }
+            emit(results)
+        }
 
         private fun appSettingResult(
             setting: SettingsCatalog.SearchItem,

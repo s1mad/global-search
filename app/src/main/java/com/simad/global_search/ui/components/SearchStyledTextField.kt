@@ -1,6 +1,7 @@
 package com.simad.global_search.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,14 +10,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -69,6 +75,7 @@ internal fun SearchStyledTextField(
     animatedHeightAlignment: Alignment? = null,
     maxLines: Int,
     singleLine: Boolean = false,
+    horizontalScroll: Boolean = false,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     label: String? = null,
@@ -77,6 +84,7 @@ internal fun SearchStyledTextField(
 ) {
     val colors = MaterialTheme.colorScheme
     val textLayout = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val scroll = rememberScrollState()
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -92,79 +100,184 @@ internal fun SearchStyledTextField(
         singleLine = singleLine,
         maxLines = maxLines,
         onTextLayout = {
-            if (animatedHeightAlignment != null && !singleLine) textLayout.value = it
+            if (animatedHeightAlignment != null && !singleLine && !horizontalScroll) textLayout.value = it
         },
         cursorBrush = SolidColor(colors.primary),
         decorationBox = { input ->
-            val resize = if (animatedHeightAlignment == null) {
-                Modifier
-            } else {
-                Modifier
-                    .then(
-                        if (singleLine) Modifier else Modifier.clipWholeEditorLines(animatedHeightAlignment, maxLines) { textLayout.value },
-                    ).animateLayoutSize(alignment = animatedHeightAlignment, animationSpec = AppMotion.editorResize())
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(if (errorMessage == null) colors.surfaceContainer else colors.errorContainer)
-                    .heightIn(min = FieldMinimumHeight),
-                verticalAlignment = Alignment.Top,
-            ) {
-                if (leadingIcon != null) {
-                    Box(
-                        modifier = Modifier.align(iconAlignment).padding(vertical = FieldIconInset),
-                    ) { leadingIcon(FieldIconInset) }
+            SearchTextFieldDecoration(
+                empty = value.text.isEmpty(),
+                shape = shape,
+                placeholder = placeholder,
+                closeDescription = closeDescription,
+                onClose = onClose,
+                leadingIcon = leadingIcon,
+                iconAlignment = iconAlignment,
+                animatedHeightAlignment = animatedHeightAlignment,
+                multiline = !singleLine && !horizontalScroll,
+                maxLines = maxLines,
+                textStyle = textStyle,
+                textLayout = textLayout,
+                label = label,
+                errorMessage = errorMessage,
+                inputModifier = if (horizontalScroll) Modifier.fillMaxWidth().horizontalScroll(scroll) else Modifier,
+                input = input,
+            )
+        },
+    )
+}
+
+@Composable
+internal fun SearchStyledTextField(
+    state: TextFieldState,
+    inputTransformation: InputTransformation,
+    focusRequester: FocusRequester,
+    onFocused: () -> Unit,
+    placeholder: String,
+    closeDescription: String,
+    onClose: (() -> Unit)?,
+    keyboardOptions: KeyboardOptions,
+    onKeyboardAction: () -> Unit,
+    lineLimits: TextFieldLineLimits.MultiLine,
+    horizontalScroll: Boolean,
+    interactionSource: MutableInteractionSource,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable (Dp) -> Unit)? = null,
+    iconAlignment: Alignment.Vertical = Alignment.Top,
+    animatedHeightAlignment: Alignment? = null,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+) {
+    val colors = MaterialTheme.colorScheme
+    val textLayout = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val scroll = rememberScrollState()
+    val multiline = !horizontalScroll
+    BasicTextField(
+        state = state,
+        inputTransformation = inputTransformation,
+        interactionSource = interactionSource,
+        modifier = modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+            .onFocusChanged { if (it.isFocused) onFocused() },
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = { onKeyboardAction() },
+        textStyle = textStyle.copy(color = colors.onSurface),
+        lineLimits = lineLimits,
+        onTextLayout = { getResult ->
+            if (animatedHeightAlignment != null && multiline) textLayout.value = getResult()
+        },
+        cursorBrush = SolidColor(colors.primary),
+        decorator = { input ->
+            SearchTextFieldDecoration(
+                empty = state.text.isEmpty(),
+                shape = SearchStyledTextFieldShape,
+                placeholder = placeholder,
+                closeDescription = closeDescription,
+                onClose = onClose,
+                leadingIcon = leadingIcon,
+                iconAlignment = iconAlignment,
+                animatedHeightAlignment = animatedHeightAlignment,
+                multiline = multiline,
+                maxLines = lineLimits.maxHeightInLines,
+                textStyle = textStyle,
+                textLayout = textLayout,
+                label = null,
+                errorMessage = null,
+                inputModifier = if (horizontalScroll) Modifier.fillMaxWidth().horizontalScroll(scroll) else Modifier,
+                input = input,
+            )
+        },
+    )
+}
+
+@Composable
+private fun SearchTextFieldDecoration(
+    empty: Boolean,
+    shape: Shape,
+    placeholder: String,
+    closeDescription: String,
+    onClose: (() -> Unit)?,
+    leadingIcon: (@Composable (Dp) -> Unit)?,
+    iconAlignment: Alignment.Vertical,
+    animatedHeightAlignment: Alignment?,
+    multiline: Boolean,
+    maxLines: Int,
+    textStyle: TextStyle,
+    textLayout: State<TextLayoutResult?>,
+    label: String?,
+    errorMessage: String?,
+    inputModifier: Modifier,
+    input: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val resize = if (animatedHeightAlignment == null) {
+        Modifier
+    } else {
+        Modifier
+            .then(if (multiline) Modifier.clipWholeEditorLines(animatedHeightAlignment, maxLines) { textLayout.value } else Modifier)
+            .animateLayoutSize(alignment = animatedHeightAlignment, animationSpec = AppMotion.editorResize())
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (errorMessage == null) colors.surfaceContainer else colors.errorContainer)
+            .heightIn(min = FieldMinimumHeight),
+        verticalAlignment = Alignment.Top,
+    ) {
+        if (leadingIcon != null) {
+            Box(
+                modifier = Modifier.align(iconAlignment).padding(vertical = FieldIconInset),
+            ) { leadingIcon(FieldIconInset) }
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(
+                    start = if (leadingIcon == null) FieldContentInset else FieldIconInset,
+                    end = if (onClose == null) FieldContentInset else FieldIconInset,
+                    top = FieldContentInset,
+                    bottom = FieldContentInset,
+                ).then(resize),
+        ) {
+            if (label == null) {
+                if (empty) {
+                    AnimatedText(text = placeholder, maxLines = 1, style = textStyle, color = colors.onSurfaceVariant)
                 }
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(
-                            start = if (leadingIcon == null) FieldContentInset else FieldIconInset,
-                            end = if (onClose == null) FieldContentInset else FieldIconInset,
-                            top = FieldContentInset,
-                            bottom = FieldContentInset,
-                        ).then(resize),
-                ) {
-                    if (label == null) {
-                        if (value.text.isEmpty()) {
+                    modifier = inputModifier,
+                    propagateMinConstraints = true,
+                ) { input() }
+            } else {
+                Column {
+                    AnimatedText(text = label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    Box {
+                        if (empty && placeholder.isNotEmpty()) {
                             AnimatedText(text = placeholder, maxLines = 1, style = textStyle, color = colors.onSurfaceVariant)
                         }
                         input()
-                    } else {
-                        Column {
-                            AnimatedText(text = label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                            Box {
-                                if (value.text.isEmpty() && placeholder.isNotEmpty()) {
-                                    AnimatedText(text = placeholder, maxLines = 1, style = textStyle, color = colors.onSurfaceVariant)
-                                }
-                                input()
-                            }
-                        }
-                    }
-                }
-                if (onClose != null) {
-                    IconButton(
-                        modifier = Modifier
-                            .align(iconAlignment)
-                            .padding(
-                                top = FieldIconInset,
-                                bottom = FieldIconInset,
-                                end = FieldIconInset,
-                            ).size(FieldIconSize),
-                        onClick = onClose,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.symbol_close),
-                            contentDescription = closeDescription,
-                            tint = colors.onSurfaceVariant,
-                        )
                     }
                 }
             }
-        },
-    )
+        }
+        if (onClose != null) {
+            IconButton(
+                modifier = Modifier
+                    .align(iconAlignment)
+                    .padding(
+                        top = FieldIconInset,
+                        bottom = FieldIconInset,
+                        end = FieldIconInset,
+                    ).size(FieldIconSize),
+                onClick = onClose,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.symbol_close),
+                    contentDescription = closeDescription,
+                    tint = colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 private fun Modifier.clipWholeEditorLines(

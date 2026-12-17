@@ -2,11 +2,16 @@ package com.simad.global_search.feature.search.ui
 
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.core.net.toUri
@@ -26,6 +31,7 @@ import com.simad.global_search.feature.search.presentation.SearchViewModel
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
 import com.simad.global_search.feature.search.ui.menus.ContactResultMenu
+import com.simad.global_search.feature.search.ui.state.SearchResultFrame
 import com.simad.global_search.feature.search.ui.state.rememberSearchScreenState
 import com.simad.global_search.platform.access.AccessPurpose
 import com.simad.global_search.platform.access.SearchAccessRequest
@@ -53,20 +59,32 @@ internal fun SearchRoute(
     val viewModel = hiltViewModel<SearchViewModel, SearchViewModel.Factory>(
         creationCallback = { it.create(initialQuery = launch.query, launchId = launch.id) },
     )
-    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    val latest = viewModel.uiState.collectAsStateWithLifecycle()
     val screenActive = active && LocalScreenActive.current
+    val resultFrame = remember(viewModel, screenActive) { SearchResultFrame(viewModel.uiState.value) }
+    val state = remember(resultFrame, latest) {
+        derivedStateOf(structuralEqualityPolicy()) { resultFrame.stateForDisplay(latest.value) }
+    }.value
+    SideEffect { resultFrame.displayed(state) }
     if (active) {
         ReportDrawnWhen { state.appsReadyForInitialDisplay }
     }
     val initialSelection = remember(launch.id) {
-        val length = state.input.text.length
+        val length = viewModel.editorInput.value.text.length
         TextRange(start = if (viewModel.isNewLaunch && launch.selectQuery) 0 else length, end = length)
     }
     val screenState = rememberSearchScreenState(
         initialSelection = initialSelection,
         query = state.input.text,
         source = state.sourceFilter,
+        editorQuery = { viewModel.editorInput.value.text },
     )
+    val editorModifier = remember(resultFrame, screenState.queryField) {
+        Modifier.drawWithContent {
+            drawContent()
+            resultFrame.editorDrawn(viewModel.uiState.value.inputRevision) { screenState.queryField.text }
+        }
+    }
     val context = LocalContext.current
     val executor = remember(context) { SearchResultExecutor(context) }
     val scope = rememberCoroutineScope()
@@ -118,8 +136,24 @@ internal fun SearchRoute(
 
     SearchScreen(
         uiState = state,
+        editorInput = viewModel.editorInput,
+        editorModifier = editorModifier,
         inputActions = SearchInputActions(
-            editQuery = viewModel::editQuery,
+            editQuery = { text ->
+                val previous = viewModel.editorInput.value.text
+                viewModel.editQuery(text).also { edit ->
+                    if (screenActive && edit.text != previous) resultFrame.edited(edit.text, viewModel.pendingInputRevision)
+                }
+            },
+            editCalculationQuery = { text ->
+                resultFrame.edited(text, revision = null)
+                viewModel.editCalculationQuery(text)
+            },
+            replaceQuery = { text ->
+                resultFrame.edited(text, revision = null)
+                viewModel.replaceQuery(text)
+            },
+            keyboardAction = { viewModel.uiState.value.calculation.keyboardAction },
             toggleNumericKeyboard = viewModel::toggleNumericKeyboard,
             addDraft = viewModel::addDraft,
             focusDraft = viewModel::focusDraft,

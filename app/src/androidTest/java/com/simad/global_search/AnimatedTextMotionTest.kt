@@ -136,6 +136,48 @@ class AnimatedTextMotionTest {
         }
     }
 
+    @Test
+    fun aChangedCrossfadeKeyFadesBothNativeLayoutsAndRetargetsFromThePaintedFrame() {
+        val update = mutableStateOf("" to "A")
+        compose.setContent {
+            val (key, text) = update.value
+            AnimatedText(
+                text = text,
+                crossfadeKey = key,
+                modifier = Modifier.width(160.dp).background(Color.White).testTag("result"),
+                fontSize = 24.sp,
+                color = Color.Black,
+            )
+        }
+        val result = compose.onNodeWithTag("result")
+
+        fun darkestPixel(image: ImageBitmap): Float {
+            val pixels = image.toPixelMap()
+            return (0 until pixels.height).minOf { y -> (0 until pixels.width).minOf { x -> pixels[x, y].red } }
+        }
+
+        val initial = result.captureToImage()
+        assertTrue(darkestPixel(initial) < 0.1f)
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { update.value = "a" to "      A" }
+            compose.mainClock.advanceTimeBy(96)
+            result.assertTextEquals("      A")
+            val during = result.captureToImage()
+            assertTrue(darkestPixel(during) in 0.1f..0.9f)
+
+            compose.runOnIdle { update.value = "" to "A" }
+            compose.mainClock.advanceTimeByFrame()
+            result.assertTextEquals("A")
+            assertTrue(during.pixelDistance(result.captureToImage()) < during.pixelDistance(initial))
+
+            compose.mainClock.advanceTimeBy(240)
+            assertTrue(result.captureToImage().samePixels(initial))
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
     private fun ImageBitmap.samePixels(other: ImageBitmap): Boolean {
         if (width != other.width || height != other.height) return false
         val first = toPixelMap()

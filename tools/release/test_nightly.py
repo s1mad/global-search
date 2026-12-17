@@ -6,11 +6,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).with_name("nightly.py").resolve()
 BOT = "release-app[bot]"
 DOWNLOAD = "https://github.com/s1mad/global-search/releases/download/nightly/"
+DRAFT_DOWNLOAD = "https://github.com/s1mad/global-search/releases/download/untagged-fixture/"
 
 
 def mock_gh(args):
@@ -27,7 +29,7 @@ def mock_gh(args):
             "name": apk.name,
             "state": "uploaded",
             "digest": "sha256:" + (("0" * 64) if state.get("bad_digest") else digest),
-            "browser_download_url": DOWNLOAD + apk.name,
+            "browser_download_url": (DRAFT_DOWNLOAD if state["release"]["draft"] else DOWNLOAD) + apk.name,
             "uploader": {"login": BOT},
         })
         state["events"].append("upload")
@@ -49,10 +51,13 @@ def mock_gh(args):
         assert release and state["assets"] and "global-search-nightly-pending" in release["body"]
         state["tags"]["nightly"] = payload["sha"]
         result = {"object": {"sha": payload["sha"]}}
-        state["events"].append("restore" if payload["force"] else "move")
+        restored = f"<!-- global-search-nightly:{payload['sha']}:" in release["body"]
+        state.setdefault("moves", []).append(payload)
+        state["events"].append("restore" if restored else "move")
     elif endpoint == "releases" and method == "GET":
         visible = release and (not release["draft"] or os.environ.get("APP_SLUG"))
-        result = [[item for item in (release if visible else None, state.get("stable")) if item]]
+        result = [[item for item in (release if visible else None, state.get("stable")) if item]
+                  + state.get("additional_stable", [])]
     elif endpoint == "releases" and method == "POST":
         assert not release and payload["draft"] and payload["prerelease"]
         assert payload["make_latest"] == "false"
@@ -68,11 +73,14 @@ def mock_gh(args):
     elif endpoint == "releases/70" and method == "PATCH":
         if payload.get("draft") is False:
             assert payload["prerelease"] and payload["make_latest"] == "false"
-            assert any(asset["browser_download_url"] in payload["body"] for asset in state["assets"])
+            assert any(f"[Download APK]({DOWNLOAD}{asset['name']})" in payload["body"] for asset in state["assets"])
             if state.get("fail_publish"):
                 return 1
             if release["draft"]:
                 assert len(state["assets"]) == 1
+                asset = state["assets"][0]
+                assert asset["browser_download_url"] == DRAFT_DOWNLOAD + asset["name"]
+                asset["browser_download_url"] = DOWNLOAD + asset["name"]
                 state["tags"]["nightly"] = payload["target_commitish"]
             assert state["tags"]["nightly"] == payload["target_commitish"]
             state["events"].append("publish")
@@ -122,13 +130,13 @@ class NightlyTest(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
 
-    def commit(self, files):
+    def commit(self, files, subject="Fixture"):
         for name, contents in files.items():
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(contents)
         self.git("add", "--", *files)
-        self.git("commit", "-qm", "Fixture")
+        self.git("commit", "-qm", subject)
         sha = self.git("rev-parse", "HEAD")
         self.set_state(master=sha)
         return sha
@@ -155,15 +163,27 @@ class NightlyTest(unittest.TestCase):
         self.run_nightly("publish", expected=status, APP_SLUG="release-app", APK_PATH=str(apk),
                          RELEASE_VERSION_CODE=target["code"], GITHUB_RUN_ATTEMPT=str(attempt), **env)
 
-    def test_first_publish_and_skip_docs_and_tests(self):
+    def test_first_publish_skips_only_the_same_sha(self):
         plan = self.run_nightly("plan")
         self.assertEqual(plan["sha"], self.first)
         self.assertEqual(plan["code"], "2")
         self.assertRegex(plan["version"], rf"^0\.0\.1-nightly\.\d{{8}}\+{self.first[:7]}$")
         self.publish(plan)
-        self.commit({"docs/fixture.md": "documentation", "app/src/test/fixture": "test"})
         self.assertEqual(self.run_nightly("plan"), {})
-        self.assertEqual(self.get_state()["events"], ["draft", "upload", "publish"])
+        docs = self.commit({"docs/fixture.md": "documentation"}, "docs: update the setup guide")
+        self.assertEqual(self.run_nightly("plan")["sha"], docs)
+        self.publish()
+        self.assertEqual(self.run_nightly("plan"), {})
+        self.assertIn("### Documentation", self.get_state()["release"]["body"])
+        self.assertEqual(self.get_state()["events"], ["draft", "upload", "publish", "reserve", "upload", "move",
+                                                       "publish", "delete"])
+
+    def test_first_publish_uses_the_public_download_url_for_the_draft_asset(self):
+        self.publish()
+        state = self.get_state()
+        asset_name = state["assets"][0]["name"]
+        self.assertIn(f"[Download APK]({DOWNLOAD}{asset_name})", state["release"]["body"])
+        self.assertNotIn(DRAFT_DOWNLOAD, state["release"]["body"])
 
     def test_update_preserves_release_and_foreign_assets(self):
         self.publish()
@@ -248,7 +268,7 @@ class NightlyTest(unittest.TestCase):
         stable_sha = self.commit({"version.txt": "0.1.0\n", "version-code.txt": "10\n"})
         self.assertEqual(self.run_nightly("plan"), {})
         self.set_state(stable={"tag_name": "v0.1.0", "target_commitish": stable_sha, "draft": False,
-                               "prerelease": False, "author": {"login": BOT},
+                               "prerelease": False, "author": {"login": BOT}, "published_at": "2026-12-17T10:00:00Z",
                                "body": f"<!-- global-search-stable:v0.1.0:{stable_sha} -->"},
                        tags={"v0.1.0": stable_sha})
         self.assertEqual(self.run_nightly("plan")["code"], "11")
@@ -291,10 +311,120 @@ class NightlyTest(unittest.TestCase):
         state["release"]["body"] = state["release"]["body"].replace(changed, stable)
         state["tags"]["v0.1.0"] = stable
         state["stable"] = {"tag_name": "v0.1.0", "target_commitish": stable, "draft": False,
-                           "prerelease": False, "author": {"login": BOT},
+                           "prerelease": False, "author": {"login": BOT}, "published_at": "2026-12-17T10:00:00Z",
                            "body": f"<!-- global-search-stable:v0.1.0:{stable} -->"}
         self.set_state(**state)
         self.assertEqual(self.run_nightly("plan")["code"], "5")
+
+    def test_rewritten_history_updates_only_the_owned_tag(self):
+        self.publish()
+        self.git("checkout", "--orphan", "rewritten")
+        rewritten = self.commit({"app/src/main/fixture": "rewritten", "version.txt": "0.0.1\n",
+                                 "version-code.txt": "1\n"}, "feat: create the new history")
+        self.publish()
+        state = self.get_state()
+        self.assertEqual(state["tags"]["nightly"], rewritten)
+        self.assertEqual(state["moves"], [{"sha": rewritten, "force": True}])
+        self.assertIn("Create the new history", state["release"]["body"])
+        self.assertNotIn("Compare with the previous Nightly", state["release"]["body"])
+
+    def test_rewritten_history_rejects_an_unrelated_tag_target(self):
+        self.publish()
+        self.git("checkout", "--orphan", "rewritten")
+        self.commit({"app/src/main/fixture": "rewritten", "version.txt": "0.0.1\n", "version-code.txt": "1\n"})
+        self.set_state(tags={"nightly": "a" * 40}, events=[])
+        self.publish(status=1)
+        state = self.get_state()
+        self.assertEqual(state["events"], [])
+        self.assertEqual(state["tags"]["nightly"], "a" * 40)
+
+    def test_return_to_published_sha_repairs_interrupted_tag_without_a_build(self):
+        self.publish()
+        interrupted = self.commit({"app/src/main/fixture": "two"})
+        self.git("reset", "--hard", self.first)
+        state = self.get_state()
+        state["master"] = self.first
+        state["tags"]["nightly"] = interrupted
+        state["release"]["body"] += f"\n\n<!-- global-search-nightly-pending:{interrupted}:3 -->"
+        self.set_state(**state)
+        self.assertEqual(self.run_nightly("plan"), {"repair": self.first})
+        self.assertEqual(self.run_nightly("verify", APP_SLUG="release-app", RELEASE_SHA=self.first), {})
+        state = self.get_state()
+        self.assertEqual(state["tags"]["nightly"], self.first)
+        self.assertIn(f"<!-- global-search-nightly-pending:{interrupted}:3 -->", state["release"]["body"])
+        self.assertEqual(self.run_nightly("plan"), {})
+
+    def test_changelog_groups_commits_since_stable_and_escapes_titles(self):
+        self.commit({"docs/before.md": "older"}, "docs: exclude the older docs")
+        stable = self.commit({"version.txt": "0.1.0\n", "version-code.txt": "10\n"})
+        self.set_state(stable={"tag_name": "v0.1.0", "target_commitish": stable, "draft": False,
+                               "prerelease": False, "author": {"login": BOT}, "published_at": "2026-12-17T10:00:00Z",
+                               "body": f"<!-- global-search-stable:v0.1.0:{stable} -->"},
+                       tags={"v0.1.0": stable})
+        feature = self.commit({"app/src/main/fixture": "two"}, "feat(search): add suggestions (#12)")
+        self.publish()
+        self.commit({"app/src/main/suggestions": "one"}, "perf: load suggestions faster")
+        self.commit({"app/src/main/suggestions": "two"}, "feat: add suggestions")
+        self.commit({"app/src/main/suggestions": "three"}, "test: cover suggestions")
+        self.commit({"app/src/main/suggestions": "four"}, "feat(search)!: change the search API")
+        updated = self.commit({"app/src/main/suggestions": "five"},
+                              "fix: - handle [link](https://bad.example) @person <!-- global-search-nightly:x -->")
+        self.publish()
+        body = self.get_state()["release"]["body"]
+        self.assertIn(f"Compare with stable v0.1.0](https://github.com/s1mad/global-search/compare/{stable}...{updated})",
+                      body)
+        self.assertIn(f"Compare with the previous Nightly](https://github.com/s1mad/global-search/compare/{feature}...{updated})",
+                      body)
+        for group in ("Breaking changes", "Features", "Improvements", "Bug fixes"):
+            self.assertIn(f"### {group}", body)
+        self.assertEqual(body.count("Add suggestions"), 1)
+        self.assertIn("<summary>Tests</summary>", body)
+        self.assertIn("Cover suggestions", body)
+        for excluded in ("Exclude the older docs", "#12", "https://bad.example", "@person"):
+            self.assertNotIn(excluded, body)
+        self.assertIn("- &#45; handle &#91;link&#93;", body)
+        self.assertEqual(body.count("<!-- global-search-nightly:"), 1)
+        self.assertIn(f"`{updated[:7]}`](https://github.com/s1mad/global-search/commit/{updated})", body)
+
+    def test_rewritten_master_uses_latest_stable_code_and_avoids_divergent_comparison(self):
+        old = self.commit({"version.txt": "0.1.0\n", "version-code.txt": "10\n"})
+        latest = self.commit({"version.txt": "0.2.0\n", "version-code.txt": "20\n"})
+        self.git("checkout", "--orphan", "rewritten")
+        new = self.commit({"app/src/main/fixture": "rewritten", "version.txt": "0.1.0\n",
+                           "version-code.txt": "10\n"}, "Restore the old Android version on new history")
+        old_release = {
+            "tag_name": "v0.1.0", "target_commitish": old, "draft": False, "prerelease": False,
+            "author": {"login": BOT}, "published_at": "2026-12-16T10:00:00Z",
+            "body": f"<!-- global-search-stable:v0.1.0:{old} -->",
+        }
+        latest_release = {
+            **old_release, "tag_name": "v0.2.0", "target_commitish": latest, "published_at": "2026-12-17T10:00:00Z",
+            "body": f"<!-- global-search-stable:v0.2.0:{latest} -->",
+        }
+        self.set_state(stable=old_release, additional_stable=[latest_release], tags={"v0.1.0": old, "v0.2.0": latest})
+        plan = self.run_nightly("plan")
+        self.assertEqual(plan["code"], "21")
+        self.publish(plan)
+        body = self.get_state()["release"]["body"]
+        self.assertIn("History differs from [stable v0.2.0]", body)
+        self.assertIn(f"/commits/{new}", body)
+        self.assertIn("### Other changes", body)
+        self.assertNotIn("/compare/", body)
+
+    def test_changelog_bounds_the_body_without_a_category_limit(self):
+        import nightly
+
+        first_lines = [f"{number:040x}\0feat: feature number {number}" for number in range(25)]
+        more_lines = [f"{number:040x}\0chore: maintenance change {number} " + "_:" * 50 for number in range(25, 300)]
+        with patch.object(nightly, "command", return_value="\n".join(first_lines + more_lines)), patch.dict(
+            os.environ, {"GITHUB_REPOSITORY": "s1mad/global-search"},
+        ):
+            body = nightly.body_for("a" * 40, 2, "0.0.1-nightly.20261217+aaaaaaa")
+        self.assertEqual(body.count("- Feature number "), 25)
+        self.assertLess(len(body.encode("utf-8")), 50_000)
+        self.assertIn("More commits are listed in the full history.", body)
+        self.assertEqual(body.count("<details>"), body.count("</details>"))
+        self.assertTrue(body.endswith(f"<!-- global-search-nightly:{'a' * 40}:2 -->"))
 
     def test_unowned_tag_is_rejected(self):
         self.set_state(tags={"nightly": self.first})

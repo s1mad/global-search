@@ -98,6 +98,7 @@ jobs:
         with:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
+      - run: python3 tools/release/test_github_release.py
       - run: ./gradlew check :app:assembleRelease --continue --console=plain
       - name: Upload failed check reports
         if: failure()

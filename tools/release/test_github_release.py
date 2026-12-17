@@ -1,0 +1,326 @@
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SCRIPT = Path(__file__).with_name("github-release.sh")
+METADATA_FILES = [".release-please-manifest.json", "CHANGELOG.md", "version.txt"]
+REPO = "example/global-search"
+BRANCH = "release-please--branches--master"
+
+
+def mock_gh(args):
+    state_path = Path(os.environ["MOCK_STATE"])
+    state = json.loads(state_path.read_text())
+    prefix = f"repos/{REPO}/"
+    args_string = " ".join(args)
+    releases = state.setdefault("releases", [])
+    tags = state.setdefault("tags", {})
+    pr = state.get("pr")
+    endpoint = args[1].removeprefix(prefix) if args[0] == "api" else ""
+    if endpoint == "releases":
+        output = [releases]
+    elif endpoint.startswith("git/matching-refs/tags/"):
+        pattern = endpoint.removeprefix("git/matching-refs/tags/")
+        output = [{"ref": "refs/tags/" + tag} for tag in tags if tag.startswith(pattern)]
+    elif endpoint.startswith("commits/") and endpoint.endswith("/pulls"):
+        output = [[pr]]
+    elif endpoint.startswith("commits/"):
+        output = {"sha": tags[endpoint.removeprefix("commits/")]}
+    elif args[:2] == ["api", prefix + "pulls/7"]:
+        output = pr
+    elif args[0:2] == ["api", "--method"] and "state=open" in args:
+        output = [{"number": 7}]
+    elif args[0:2] == ["api", "--method"] and "/issues/7/labels" in args_string:
+        if args[2] == "DELETE":
+            pr["labels"] = [{"name": "autorelease: tagged"}]
+        else:
+            if {"name": "autorelease: tagged"} not in pr["labels"]:
+                pr["labels"].append({"name": "autorelease: tagged"})
+        output = pr["labels"]
+    elif args[0] == "api" and args[1].startswith(prefix + "compare/"):
+        base, head = args[1].removeprefix(prefix + "compare/").split("...")
+        output = {
+            "merge_base_commit": {"sha": base},
+            "files": [
+                {"filename": path, "status": "modified"}
+                for path in state["files"][head]
+            ],
+        }
+    elif args[0] == "api" and args[1].startswith(prefix + "contents/"):
+        path, ref = args[1].removeprefix(prefix + "contents/").split("?ref=")
+        output = {"content": base64.b64encode(state["contents"][ref][path].encode()).decode()}
+    elif args[:2] == ["api", "graphql"]:
+        mutation = json.load(sys.stdin)["variables"]["input"]
+        head = pr["head"]["sha"]
+        assert mutation["expectedHeadOid"] == head
+        assert mutation["branch"]["branchName"] == BRANCH
+        addition, = mutation["fileChanges"]["additions"]
+        assert addition["path"] == "version-code.txt"
+        state["counter_updates"] = state.get("counter_updates", 0) + 1
+        new_head = state["updated_head"]
+        pr["head"]["sha"] = new_head
+        state["files"][new_head] = state["files"][head] + [addition["path"]]
+        state["contents"][new_head] = {
+            **state["contents"][head],
+            addition["path"]: base64.b64decode(addition["contents"]).decode(),
+        }
+        output = new_head
+    elif args[0] == "api" and args[1].startswith(prefix + "git/commits/"):
+        sha = args[1].split("/")[-1]
+        output = {"tree": {"sha": sha}}
+        if sha == state.get("merge_sha"):
+            output = {"tree": {"sha": pr["head"]["sha"]}, "parents": [{"sha": pr["base"]["sha"]}]}
+    elif args[0] == "api" and args[1].startswith(prefix + "git/trees/"):
+        output = {
+            "tree": [{"path": path, "mode": "100644"} for path in state["files"][args[1].split("/")[-1]]]
+        }
+    elif args[:2] == ["pr", "checks"]:
+        output = [{"name": job, "state": state.get("check_state", "SUCCESS")} for job in ("check", "img")]
+    elif args[:3] == ["api", "--method", "PUT"]:
+        assert f"sha={pr['head']['sha']}" in args
+        state["merges"] = state.get("merges", 0) + 1
+        output = {"merged": True, "sha": state["merge_sha"]}
+    elif args[:4] == ["api", "--method", "POST", prefix + "releases"]:
+        fields = dict(arg.split("=", 1) for arg in args[4:] if "=" in arg)
+        output = {
+            "id": 10,
+            "tag_name": fields["tag_name"],
+            "target_commitish": fields["target_commitish"],
+            "draft": fields["draft"] == "true",
+            "prerelease": fields["prerelease"] == "true",
+            "body": fields["body"],
+            "author": {"login": "github-actions[bot]"},
+            "assets": [],
+        }
+        releases.append(output)
+    elif args[:4] == ["api", "--method", "PATCH", prefix + "releases/10"]:
+        output = releases[-1]
+        if "draft=false" in args:
+            output["draft"] = False
+            output["html_url"] = "https://example.invalid/release"
+            tags[output["tag_name"]] = output["target_commitish"]
+            state["publishes"] = state.get("publishes", 0) + 1
+        else:
+            output["body"] = next(arg.removeprefix("body=") for arg in args if arg.startswith("body="))
+    elif args[:2] == ["api", prefix + "releases/10"]:
+        output = releases[-1]
+    elif args[:2] == ["release", "upload"]:
+        asset = Path(args[3])
+        releases[-1]["assets"] = [{
+            "name": asset.name,
+            "state": "uploaded",
+            "digest": "sha256:" + hashlib.sha256(asset.read_bytes()).hexdigest(),
+        }]
+        output = None
+    else:
+        raise AssertionError(args)
+    state_path.write_text(json.dumps(state))
+    if "--jq" in args:
+        if args[1] == "graphql":
+            print(output)
+        else:
+            subprocess.run(
+                ["jq", "-r", args[args.index("--jq") + 1]],
+                input=json.dumps(output), text=True, check=True,
+            )
+    else:
+        print(json.dumps(output))
+
+
+class ReleaseTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.git("init", "-q")
+        self.git("config", "user.name", "Release Test")
+        self.git("config", "user.email", "test@example.invalid")
+        self.set_version("0.1.0", "1")
+        self.bootstrap = self.commit("Initialize version metadata")
+        self.target = self.commit("Advance master before the first release")
+        self.state = self.root / ".state.json"
+        self.state.write_text("{}")
+        self.output = self.root / ".output"
+        gh = self.root / "gh"
+        gh.write_text('#!/bin/sh\nexec "$PYTHON_EXE" "$MOCK_SCRIPT" --mock-gh "$@"\n')
+        gh.chmod(0o700)
+        self.env = {
+            **os.environ,
+            "PATH": f"{self.root}:{os.environ['PATH']}",
+            "PYTHON_EXE": sys.executable,
+            "MOCK_SCRIPT": str(Path(__file__).resolve()),
+            "MOCK_STATE": str(self.state),
+            "GITHUB_REPOSITORY": REPO,
+            "GITHUB_SHA": self.target,
+            "GITHUB_OUTPUT": str(self.output),
+            "GITHUB_RUN_ID": "123",
+            "GITHUB_RUN_ATTEMPT": "1",
+            "APP_SLUG": "release",
+            "APP_TOKEN": "mock",
+            "CHECKS_TOKEN": "mock",
+            "RELEASE_PR": json.dumps({"number": 7}),
+        }
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+
+    def commit(self, message):
+        self.git("add", "version.txt", "version-code.txt", ".release-please-manifest.json", "CHANGELOG.md")
+        self.git("commit", "-qm", message, "--allow-empty")
+        return self.git("rev-parse", "HEAD")
+
+    def set_version(self, version, code):
+        (self.root / "version.txt").write_text(f"{version}\n")
+        (self.root / "version-code.txt").write_text(f"{code}\n")
+        (self.root / ".release-please-manifest.json").write_text(json.dumps({".": version}))
+        (self.root / "CHANGELOG.md").write_text(f"# Changelog\n\n## {version}\n\nRelease notes\n")
+
+    def run_release(self, command, status=0, **env):
+        self.output.write_text("")
+        result = subprocess.run(
+            ["bash", str(SCRIPT), command], cwd=self.root, env={**self.env, **env},
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode == 0, status == 0, result.stderr)
+        return self.output.read_text()
+
+    def test_bootstrap_pins_dispatch_commit_and_ignores_nightly(self):
+        self.state.write_text(json.dumps({
+            "releases": [{"tag_name": "v99.0.0-nightly.1", "draft": False, "prerelease": True}],
+            "tags": {"v99.0.0": self.bootstrap, "v99.0.0-nightly.1": self.target},
+        }))
+        self.assertEqual(self.run_release("pending"), f"sha={self.target}\nbootstrap=true\n")
+        self.assertEqual(self.run_release("version"), "value=0.1.0\ncode=1\n")
+        release = {"RELEASE_VERSION": "0.1.0", "RELEASE_SHA": self.target}
+        self.run_release("draft", **release)
+        later = self.commit("Advance master after reservation")
+        self.assertEqual(
+            self.run_release("pending", GITHUB_SHA=later, GITHUB_RUN_ID="124"),
+            f"sha={self.target}\nbootstrap=true\n",
+        )
+        self.git("checkout", "--detach", self.target)
+        self.run_release("draft", GITHUB_RUN_ID="124", **release)
+        self.assertEqual(len(json.loads(self.state.read_text())["releases"]), 2)
+        apk = self.root / "global-search-0.1.0.apk"
+        apk.write_bytes(b"mock artifact")
+        self.run_release("publish", APK_PATH=str(apk), **release)
+
+        self.git("reset", "--hard", later)
+        self.assertEqual(self.run_release("pending", GITHUB_RUN_ID="124"), "complete=true\n")
+        self.assertEqual(self.run_release("pending", GITHUB_RUN_ID="125"), "")
+        self.assertEqual(json.loads(self.state.read_text())["publishes"], 1)
+
+    def test_bootstrap_rejects_an_occupied_stable_tag(self):
+        self.state.write_text(json.dumps({"tags": {"v0.1.0": self.bootstrap}}))
+        self.run_release("pending", status=1)
+
+    def test_metadata_checks_manifest_and_android_limit(self):
+        for code in ("0", "01", "2100000001", "99999999999"):
+            with self.subTest(code=code):
+                self.set_version("2.0.0", code)
+                self.commit("Try invalid version code")
+                self.run_release("version", status=1)
+        self.set_version("42.20000.30000", "2100000000")
+        self.commit("Set maximum code with large SemVer components")
+        self.assertEqual(self.run_release("version"), "value=42.20000.30000\ncode=2100000000\n")
+        (self.root / ".release-please-manifest.json").write_text('{".": "42.0.0"}')
+        self.commit("Mismatch the manifest")
+        self.run_release("version", status=1)
+
+    def prepare_pr(self, version="24.6.1", base_code="1"):
+        head = "b" * 40
+        return {
+            "pr": {
+                "number": 7, "state": "open", "draft": False,
+                "user": {"login": "release[bot]"},
+                "base": {"ref": "master", "sha": self.target},
+                "head": {"ref": BRANCH, "sha": head, "repo": {"full_name": REPO}},
+                "labels": [{"name": "autorelease: pending"}],
+                "title": f"chore(master): release {version}",
+            },
+            "files": {head: METADATA_FILES[:]},
+            "contents": {
+                self.target: {"version.txt": "0.1.0\n", "version-code.txt": base_code + "\n"},
+                head: {"version.txt": version + "\n", ".release-please-manifest.json": json.dumps({".": version})},
+            },
+            "updated_head": "c" * 40,
+            "merge_sha": "d" * 40,
+        }
+
+    def test_release_pr_counter_is_independent_of_semver_and_reused_on_retry(self):
+        state = self.prepare_pr()
+        state["check_state"] = "FAILURE"
+        self.state.write_text(json.dumps(state))
+        self.run_release("merge", status=1)
+        state = json.loads(self.state.read_text())
+        updated = state["updated_head"]
+        self.assertEqual(state["counter_updates"], 1)
+        self.assertEqual(state["contents"][updated]["version-code.txt"], "2\n")
+        self.assertNotIn("merges", state)
+        state["check_state"] = "SUCCESS"
+        self.state.write_text(json.dumps(state))
+        self.assertEqual(self.run_release("merge"), f"sha={state['merge_sha']}\n")
+        state = json.loads(self.state.read_text())
+        self.assertEqual(state["counter_updates"], 1)
+        self.assertEqual(state["merges"], 1)
+
+    def test_merged_release_retries_use_the_same_commit_and_clear_the_label(self):
+        self.set_version("3.0.0", "2")
+        merged = self.commit("chore(master): release 3.0.0")
+        latest = self.commit("Advance master after release PR")
+        state = self.prepare_pr("3.0.0")
+        state["pr"].update(state="closed", merge_commit_sha=merged, merged_at="2026-01-01")
+        self.state.write_text(json.dumps(state))
+        self.assertEqual(self.run_release("pending", GITHUB_SHA=latest), f"sha={merged}\n")
+        self.git("checkout", "--detach", merged)
+        self.assertEqual(self.run_release("version"), "value=3.0.0\ncode=2\n")
+        release = {"RELEASE_VERSION": "3.0.0", "RELEASE_SHA": merged}
+        self.run_release("draft", **release)
+        self.git("reset", "--hard", latest)
+        self.assertEqual(self.run_release("pending", GITHUB_SHA=latest), f"sha={merged}\n")
+        apk = self.root / "global-search-3.0.0.apk"
+        apk.write_bytes(b"mock artifact")
+        self.run_release("publish", APK_PATH=str(apk), **release)
+
+        state = json.loads(self.state.read_text())
+        self.assertEqual(state["pr"]["labels"], [{"name": "autorelease: tagged"}])
+        state["pr"]["labels"].append({"name": "autorelease: pending"})
+        self.state.write_text(json.dumps(state))
+        self.assertEqual(self.run_release("pending", GITHUB_RUN_ATTEMPT="2"), "complete=true\n")
+        self.assertEqual(self.run_release("pending", GITHUB_RUN_ID="125"), "")
+        state = json.loads(self.state.read_text())
+        self.assertEqual(state["publishes"], 1)
+        self.assertNotIn({"name": "autorelease: pending"}, state["pr"]["labels"])
+
+    def test_release_pr_rejects_extra_files_counter_jumps_and_overflow(self):
+        state = self.prepare_pr()
+        head = state["pr"]["head"]["sha"]
+        state["files"][head].append(".github/workflows/release.yml")
+        self.state.write_text(json.dumps(state))
+        self.run_release("merge", status=1)
+        self.assertNotIn("counter_updates", json.loads(self.state.read_text()))
+
+        state = self.prepare_pr()
+        state["files"][head].append("version-code.txt")
+        state["contents"][head]["version-code.txt"] = "1000\n"
+        self.state.write_text(json.dumps(state))
+        self.run_release("merge", status=1)
+        self.assertNotIn("merges", json.loads(self.state.read_text()))
+
+        self.state.write_text(json.dumps(self.prepare_pr(base_code="2100000000")))
+        self.run_release("merge", status=1)
+        self.assertNotIn("counter_updates", json.loads(self.state.read_text()))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--mock-gh":
+        mock_gh(sys.argv[2:])
+    else:
+        unittest.main()

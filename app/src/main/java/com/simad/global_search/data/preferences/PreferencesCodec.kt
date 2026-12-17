@@ -39,8 +39,14 @@ internal object PreferencesCodec {
 
     private const val SCHEMA_KEY = "schemaVersion"
     private const val CURRENT_SCHEMA = 1
-    private val ADDITIVE_V1_FIELDS = setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "upcomingCount", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation")
-    private val defaults by lazy { SearchPreferences(searchServices = SearchServiceCatalog.services) }
+    private const val SERVICE_RECOVERY = "searchServiceRecovery"
+    private val serviceListKeys = listOf("searchServices", "previousSearchServices")
+    private val ADDITIVE_V1_FIELDS = setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "upcomingCount", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation", "previousSearchServices", "webRows")
+    private val defaults by lazy { SearchPreferences(searchServices = SearchServiceCatalog.defaults) }
+    private val legacyDefaults by lazy {
+        val duckDuckGo = SearchServiceCatalog.services.single { it.id == "DUCKDUCKGO" }
+        SearchPreferences(searchServices = listOf(duckDuckGo.copy(enabled = true)), webRows = 1)
+    }
 
     fun encodeSettings(value: SearchPreferences): String = encodeDocument(
         JsonObject(settingsFields(value) + (SCHEMA_KEY to JsonPrimitive(CURRENT_SCHEMA))),
@@ -61,25 +67,43 @@ internal object PreferencesCodec {
         val document = parseObject(settings) ?: return null
         if (document.schemaVersion() != CURRENT_SCHEMA || !document.keys.containsAll(settingsFields(defaults).keys - ADDITIVE_V1_FIELDS)) return null
         val imported = decodeObject<SearchPreferences>(migrateCalendarSettings(legacyDefaults(document), legacyDefaults = true), decoder = importJson) ?: return null
-        if (imported.searchServices.distinctBy { it.id }.size != imported.searchServices.size) return null
+        val services = imported.searchServices + imported.previousSearchServices
+        if (services.distinctBy { it.id }.size != services.size) return null
         return normalize(imported, document, CURRENT_SCHEMA)
     }
 
     fun readSettings(settings: String?): StoredSettings {
         if (settings == null) return StoredSettings(defaults, SettingsFormat.Canonical)
         val document = parseObject(settings)
-            ?: return StoredSettings(defaults, SettingsFormat.Recover(settings))
+            ?: return StoredSettings(legacyDefaults, SettingsFormat.Recover(settings))
         val version = document.schemaVersion()
         val effectiveVersion = version ?: CURRENT_SCHEMA
-        val migrated = migrate(migrateCalendarSettings(document, legacyDefaults = version != null && version <= CURRENT_SCHEMA), effectiveVersion)
+        val usableDocument = recoverServiceRecords(document)
+        val migrated = migrate(migrateCalendarSettings(usableDocument, legacyDefaults = version != null && version <= CURRENT_SCHEMA), effectiveVersion)
         val decoded = decodeObject<SearchPreferences>(migrated)
         val preferences = decoded ?: recoverSettings(migrated)
+        val normalized = normalize(preferences, document, effectiveVersion)
         val format = when {
-            version == null || version >= CURRENT_SCHEMA -> SettingsFormat.Patch(document)
-            decoded != null -> SettingsFormat.Canonical
-            else -> SettingsFormat.Recover(settings)
+            version == null || version >= CURRENT_SCHEMA -> {
+                SettingsFormat.Patch(usableDocument)
+            }
+
+            SERVICE_RECOVERY in usableDocument -> {
+                val upgraded = migrated.toMutableMap()
+                upgraded[SCHEMA_KEY] = JsonPrimitive(CURRENT_SCHEMA)
+                upgraded["enabled"] = json.encodeToJsonElement(normalized.enabled)
+                SettingsFormat.Patch(JsonObject(upgraded))
+            }
+
+            decoded != null -> {
+                SettingsFormat.Canonical
+            }
+
+            else -> {
+                SettingsFormat.Recover(settings)
+            }
         }
-        return StoredSettings(normalize(preferences, document, effectiveVersion), format)
+        return StoredSettings(normalized, format)
     }
 
     private fun JsonObject.schemaVersion(): Int? {
@@ -91,7 +115,47 @@ internal object PreferencesCodec {
         document: JsonObject,
         previous: SearchPreferences,
         current: SearchPreferences,
-    ): JsonObject = patchFields(document, settingsFields(previous), settingsFields(current))
+    ): JsonObject {
+        val fields = patchFields(document, settingsFields(previous), settingsFields(current))
+        if (previous.searchServices == current.searchServices && previous.previousSearchServices == current.previousSearchServices) {
+            return fields
+        }
+        val serviceLists = mapOf(
+            "searchServices" to (previous.searchServices to current.searchServices),
+            "previousSearchServices" to (previous.previousSearchServices to current.previousSearchServices),
+        )
+        return JsonObject(fields + patchServiceLists(document, serviceLists))
+    }
+
+    private fun patchServiceLists(
+        document: JsonObject,
+        lists: Map<String, Pair<List<SearchService>, List<SearchService>>>,
+    ): Map<String, JsonArray> {
+        val originals = lists.keys.associateWith { key -> (document[key] as? JsonArray).orEmpty() }
+        val records = originals.mapValues { (_, entries) ->
+            entries.filterIsInstance<JsonObject>().distinctBy { it.serviceId() }.associateBy { it.serviceId() }
+        }
+        val previousById = lists.values.flatMap { it.first }.associateBy { it.id }
+        val previousList = lists.flatMap { (key, services) -> services.first.map { it.id to key } }.toMap()
+        val knownIds = previousById.keys + lists.values.flatMap { it.second }.map { it.id }
+        return lists.mapValues { (key, services) ->
+            val updated = services.second.map { service ->
+                val source = previousList[service.id] ?: key
+                val stored = records.getValue(source)[service.id] ?: records.values.firstNotNullOfOrNull { it[service.id] }
+                val next = json.encodeToJsonElement(service) as JsonObject
+                val previous = previousById[service.id]
+                when {
+                    stored == null -> next
+                    previous == null -> JsonObject(stored + next)
+                    else -> patchFields(stored, json.encodeToJsonElement(previous) as JsonObject, next)
+                }
+            }
+            val unrepresented = originals.getValue(key).filter { (it as? JsonObject)?.serviceId() !in knownIds }
+            JsonArray(updated + unrepresented)
+        }
+    }
+
+    private fun JsonObject.serviceId(): String? = primitive("id")?.takeIf { it.isString }?.contentOrNull
 
     private fun settingsFields(preferences: SearchPreferences): JsonObject = json.encodeToJsonElement(preferences) as JsonObject
 
@@ -116,12 +180,48 @@ internal object PreferencesCodec {
         },
     )
 
+    private fun recoverServiceRecords(document: JsonObject): JsonObject {
+        val recovered = document.toMutableMap()
+        val rejected = buildList {
+            serviceListKeys.forEach { key ->
+                val stored = document[key] ?: return@forEach
+                val entries = (stored as? JsonArray) ?: listOf(stored)
+                val (readable, unreadable) = entries.partition { entry ->
+                    stored is JsonArray && entry is JsonObject && decodeObject<SearchService>(entry) != null
+                }
+                if (unreadable.isEmpty()) return@forEach
+                recovered[key] = when {
+                    readable.isNotEmpty() -> JsonArray(readable)
+                    key == "searchServices" -> json.encodeToJsonElement(defaultServicesOutsideArchive(document))
+                    else -> JsonArray(emptyList())
+                }
+                unreadable.forEach { entry ->
+                    add(JsonObject(mapOf("list" to JsonPrimitive(key), "value" to entry)))
+                }
+            }
+        }
+        if (rejected.isEmpty()) return document
+        val existing = document[SERVICE_RECOVERY]
+        val previous = (existing as? JsonArray) ?: listOfNotNull(existing)
+        recovered[SERVICE_RECOVERY] = JsonArray(previous + rejected)
+        return JsonObject(recovered)
+    }
+
+    private fun defaultServicesOutsideArchive(document: JsonObject): List<SearchService> {
+        val archivedIds = (document["previousSearchServices"] as? JsonArray)
+            .orEmpty()
+            .filterIsInstance<JsonObject>()
+            .mapNotNull { decodeObject<SearchService>(it)?.id }
+            .toSet()
+        return legacyDefaults.searchServices.filterNot { it.id in archivedIds }
+    }
+
     private fun recoverSettings(document: JsonObject): SearchPreferences {
         val readable = document.filter { (key, value) ->
             decodeObject<SearchPreferences>(JsonObject(mapOf(key to value))) != null
         }
-        val recovered = decodeObject<SearchPreferences>(JsonObject(readable)) ?: return defaults
-        return if ("searchServices" in readable) recovered else recovered.copy(searchServices = defaults.searchServices)
+        val recovered = decodeObject<SearchPreferences>(JsonObject(readable)) ?: return legacyDefaults
+        return if ("searchServices" in readable) recovered else recovered.copy(searchServices = legacyDefaults.searchServices)
     }
 
     private fun normalize(
@@ -136,7 +236,16 @@ internal object PreferencesCodec {
         if (SearchSource.CONVERTER !in order) {
             order.add(order.indexOf(SearchSource.CALCULATOR) + 1, SearchSource.CONVERTER)
         }
+        val services = preferences.searchServices.distinctBy { it.id }
+        val (active, inactive) = services.partition { it.enabled && it.valid }
+        val activeIds = active.mapTo(mutableSetOf()) { it.id }
+        val previous = (preferences.previousSearchServices + inactive.filterNot(SearchServiceCatalog::isOriginal))
+            .filter { it.id !in activeIds }
+            .distinctBy { it.id }
         return preferences.copy(
+            searchServices = active,
+            previousSearchServices = previous.map { it.copy(enabled = false) },
+            webRows = if ("webRows" in storedSettings) AppGrid.rows(preferences.webRows) else legacyDefaults.webRows,
             enabled = if (version >= CURRENT_SCHEMA || "calendarDays" in storedSettings) {
                 preferences.enabled
             } else {
@@ -239,7 +348,7 @@ internal object PreferencesCodec {
                 )
             }
             if (saved["searchServices"] == null) {
-                val services = if (version < CURRENT_SCHEMA) migrateSearchServices(saved) else defaults.searchServices
+                val services = if (version < CURRENT_SCHEMA) migrateSearchServices(saved) else defaultServicesOutsideArchive(saved)
                 put("searchServices", json.encodeToJsonElement(services))
             }
             if (version >= CURRENT_SCHEMA) return@apply
@@ -280,21 +389,19 @@ internal object PreferencesCodec {
     }
 
     private fun migrateSearchServices(saved: JsonObject): List<SearchService> {
-        val defaults = SearchServiceCatalog.services
         val enabled = (saved["engines"] as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
             ?: saved.primitive("engine")?.contentOrNull?.let(::listOf)
-        val migrated = if (enabled == null) defaults else defaults.map { it.copy(enabled = it.id in enabled) }
-        val defaultUrl = defaults
-            .asSequence()
-            .filter { it.enabled }
-            .mapNotNull { it.destination as? SearchServiceDestination.Url }
-            .firstOrNull { it.valid }
-            ?.template
+        val migrated = if (enabled == null) {
+            defaultServicesOutsideArchive(saved)
+        } else {
+            SearchServiceCatalog.services.filter { it.id in enabled }.map { it.copy(enabled = true) }
+        }
+        val defaultUrl = (legacyDefaults.searchServices.single().destination as SearchServiceDestination.Url).template
         val custom = saved.primitive("customUrl")?.contentOrNull?.takeIf(WebTemplates::isValid)
         val customEnabled = enabled?.contains("CUSTOM") == true
         val template = custom ?: defaultUrl
-        return if (template != null && (customEnabled || (custom != null && custom != defaultUrl))) {
+        return if (customEnabled || (custom != null && custom != defaultUrl)) {
             migrated + SearchService(id = "CUSTOM", title = "Custom website", destination = SearchServiceDestination.Url(template), enabled = customEnabled, localizedTitles = mapOf("ru" to "Свой сайт"))
         } else {
             migrated

@@ -1,8 +1,11 @@
 package com.simad.global_search
 
 import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -78,6 +81,7 @@ import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.ThemePalette
+import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.data.calendar.CalendarResultDetails
 import com.simad.global_search.data.device.DeviceData
 import com.simad.global_search.data.device.DevicePermissions
@@ -121,6 +125,7 @@ import com.simad.global_search.platform.browsersFor
 import com.simad.global_search.ui.theme.searchPalette
 import com.simad.global_search.ui.theme.searchResultColor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -712,9 +717,15 @@ class SearchResultsGridMotionTest {
                 webArtworkWidths(services)
             }
             val full = widthsByFrame.last()
-            assertTrue(full.all { it > 0 })
-            assertTrue(widthsByFrame.all { widths -> widths.all { it == 0 } || widths.all { it > 0 } })
-            assertTrue(widthsByFrame.any { widths -> widths.zip(full).all { (current, settled) -> current in 1 until settled } })
+            assertTrue("All web icons must be visible when settled: $widthsByFrame", full.all { it > 0 })
+            assertTrue(
+                "All web icons must become visible in the same frame: $widthsByFrame",
+                widthsByFrame.all { widths -> widths.all { it == 0 } || widths.all { it > 0 } },
+            )
+            assertTrue(
+                "All web icons must be visible at less than their settled width in an intermediate frame: $widthsByFrame",
+                widthsByFrame.any { widths -> widths.zip(full).all { (current, settled) -> current in 1 until settled } },
+            )
         } finally {
             compose.mainClock.autoAdvance = true
         }
@@ -764,34 +775,56 @@ class SearchResultsGridMotionTest {
         val pixels = compose.onRoot().captureToImage().toPixelMap()
         return services.map { service ->
             val tile = bounds(service)
-            val y = (tile.top + tile.height * 0.3f).toInt()
-            (tile.left.toInt() until tile.right.toInt()).count { x -> pixels[x, y].luminance() > 0.08f }
+            val label = compose
+                .onNodeWithText(service.title, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .boundsInRoot
+            val columns = tile.left.toInt().coerceAtLeast(0) until tile.right.toInt().coerceAtMost(pixels.width)
+            val rows = tile.top.toInt().coerceAtLeast(0) until minOf(tile.bottom, label.top).toInt().coerceAtMost(pixels.height)
+            columns.count { x ->
+                rows.any { y ->
+                    val pixel = pixels[x, y]
+                    maxOf(pixel.red, pixel.green, pixel.blue) > 1f / 255f
+                }
+            }
         }
     }
 
     @Test
-    fun anAppBackedWebTileReplacesItsArtworkThroughTheServiceBackground() {
-        fun service(
-            id: Int,
-            color: Color,
-        ): SearchResult {
-            val component = (appWithArtwork(id, color).action as ResultAction.LaunchApp).component
-            val service = SearchService(
-                id = "app-service-$id",
-                title = "Service $id",
-                destination = SearchServiceDestination.App(component.flattenToString()),
-            )
-            return result(SearchSource.WEB, service.title).copy(
-                action = ResultAction.CopyAndOpenApp(component, "fixture"),
-                details = SearchResultDetails.Service(service),
-            )
+    fun anAppBackedWebTileShowsTheSameFullSizeArtworkAsTheAppTile() {
+        val app = appWithArtwork(114) { x, _ ->
+            when (x) {
+                in 10..15 -> Color.Transparent
+                in 0..23 -> Color.Red
+                else -> Color.Blue
+            }
         }
+        val service = webServiceForApp(app)
+        showSearch(mutableStateOf(listOf(app, service)), backgroundColor = Color.Green, installedApps = listOf(app.asInstalledApp()))
 
-        val initial = service(112, Color.Red)
-        val next = service(113, Color.Blue)
+        val appRow = appArtworkRow(bounds(app))
+        val icon = appRow.slice(appRow.paintedArtworkColumns())
+        assertTrue(icon.size > 10)
+        assertTrue(icon.any { it.toArgb() == Color.Red.toArgb() })
+        assertTrue(icon.any { it.toArgb() == Color.Blue.toArgb() })
+        assertTrue("The transparent part of the launcher icon should expose the viewport", icon.any { it.toArgb() == Color.Green.toArgb() })
+        assertEquals(appRow.map { it.toArgb() }, appArtworkRow(bounds(service)).map { it.toArgb() })
+    }
+
+    @Test
+    fun anAppBackedWebTileBlendsTheAppArtworkWhileTheNewServiceIsTappable() {
+        val firstApp = appWithArtwork(112, Color.Red)
+        val secondApp = appWithArtwork(113, Color.Blue)
+        val initial = webServiceForApp(firstApp)
+        val next = webServiceForApp(secondApp)
         val results = mutableStateOf(listOf(initial))
         val opened = mutableListOf<SearchResult>()
-        showSearch(results, backgroundColor = Color.Green, onExecute = { opened.add(it) })
+        showSearch(
+            results,
+            backgroundColor = Color.Green,
+            onExecute = { opened.add(it) },
+            installedApps = listOf(firstApp.asInstalledApp(), secondApp.asInstalledApp()),
+        )
         val slot = bounds(initial)
 
         fun artworkFrame(): Pair<Int, Color> {
@@ -800,28 +833,94 @@ class SearchResultsGridMotionTest {
         }
 
         val (fullWidth, initialCenter) = artworkFrame()
+        assertTrue(fullWidth > 10)
         assertTrue(initialCenter.red > initialCenter.blue + 0.6f)
         compose.mainClock.autoAdvance = false
         try {
             compose.runOnUiThread { results.value = listOf(next) }
+            var tapped = false
             val frames = List(25) {
                 compose.mainClock.advanceTimeByFrame()
-                artworkFrame()
+                artworkFrame().also { (width, _) ->
+                    if (!tapped && width in 1 until fullWidth - 2) {
+                        compose.onNode(hasText(next.title) and hasClickAction()).performClick()
+                        tapped = true
+                    }
+                }
             }
             val (settledWidth, settledCenter) = frames.last()
             assertEquals(fullWidth, settledWidth)
             assertTrue(settledCenter.blue > settledCenter.red + 0.6f)
+            assertTrue("The artwork must remain visible during replacement: $frames", frames.all { (width, _) -> width > fullWidth / 2 })
             assertTrue(
-                "The web artwork should pass through the service background while the tile springs: $frames",
+                "The old and new artwork should blend while the tile contracts: $frames",
                 frames.any { (width, color) ->
-                    width in 1 until fullWidth && minOf(color.red, color.green, color.blue) > 0.7f
+                    width in 1 until fullWidth - 2 && color.red > 0.1f && color.blue > 0.1f &&
+                        maxOf(color.red, color.blue) > color.green + 0.15f
                 },
             )
+            assertTrue("The current service should be tappable during the spring", tapped)
+            compose.runOnIdle { assertEquals(listOf(next), opened) }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun anUncachedWebDestinationReplacesThePreviousArtworkAndAction() {
+        val firstApp = appWithArtwork(115, Color.Red)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val settings = checkNotNull(
+            context.packageManager.resolveActivity(Intent(Settings.ACTION_SETTINGS), PackageManager.MATCH_DEFAULT_ONLY),
+        ).activityInfo
+        val component = ComponentName(settings.packageName, settings.name)
+        val secondApp = app(116).copy(action = ResultAction.LaunchApp(component))
+        val initial = webServiceForApp(firstApp)
+        val next = webServiceForApp(secondApp).copy(id = initial.id)
+        val results = mutableStateOf(listOf(initial))
+        val opened = mutableListOf<SearchResult>()
+        AppIcons.invalidate(component.packageName)
+        showSearch(
+            results,
+            backgroundColor = Color.Green,
+            onExecute = { opened.add(it) },
+            installedApps = listOf(firstApp.asInstalledApp(), secondApp.asInstalledApp()),
+        )
+
+        assertTrue(appArtworkRow(bounds(initial)).any { it.red > it.blue + 0.6f })
+        assertNull(AppIcons.cached(component))
+
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnUiThread { results.value = listOf(next) }
+            compose.mainClock.advanceTimeBy(32)
             compose.onNode(hasText(next.title) and hasClickAction()).performClick()
             compose.runOnIdle { assertEquals(listOf(next), opened) }
         } finally {
             compose.mainClock.autoAdvance = true
         }
+
+        compose.waitUntil(timeoutMillis = 5_000) { AppIcons.cached(component) != null }
+        compose.runOnIdle { results.value = listOf(secondApp, next) }
+        val appArtwork = appArtworkRow(bounds(secondApp)).map { it.toArgb() }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            appArtworkRow(bounds(next)).map { it.toArgb() } == appArtwork
+        }
+    }
+
+    private fun SearchResult.asInstalledApp() = AppEntry((action as ResultAction.LaunchApp).component, title, emptyMap())
+
+    private fun webServiceForApp(app: SearchResult): SearchResult {
+        val component = (app.action as ResultAction.LaunchApp).component
+        val service = SearchService(
+            id = "app-service:${app.id}",
+            title = "Service for ${app.title}",
+            destination = SearchServiceDestination.App(component.flattenToString()),
+        )
+        return result(SearchSource.WEB, service.title).copy(
+            action = ResultAction.CopyAndOpenApp(component, "fixture"),
+            details = SearchResultDetails.Service(service),
+        )
     }
 
     @Test
@@ -3493,6 +3592,7 @@ class SearchResultsGridMotionTest {
         leftHanded: () -> Boolean = { false },
         layoutDirection: () -> LayoutDirection = { LayoutDirection.Ltr },
         viewportHeightOverride: () -> Dp = { viewportHeight },
+        installedApps: List<AppEntry> = emptyList(),
     ) {
         compose.setContent {
             if (onImeSettled != null) {
@@ -3539,6 +3639,7 @@ class SearchResultsGridMotionTest {
                 results = shown.state,
                 preferences = preferences,
                 device = DeviceData(
+                    apps = installedApps,
                     permissions = DevicePermissions(calendar = withCalendar, contacts = true, readableFolders = setOf("content://test/folder")),
                     status = SourceStatus(appsLoading = false),
                 ),

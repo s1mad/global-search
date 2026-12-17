@@ -92,7 +92,7 @@ internal fun SearchUiState.searchSections(
     val limits = if (filter == null) {
         buildMap {
             put(SearchSource.APPS, AppGrid.resultLimit(rows = preferences.appRows))
-            put(SearchSource.WEB, AppGrid.COLUMNS)
+            put(SearchSource.WEB, AppGrid.resultLimit(rows = preferences.webRows))
             ResultColumns.editableSources.forEach { source ->
                 put(source, ResultExpansion.LIST_PREVIEW)
             }
@@ -133,7 +133,7 @@ internal fun SearchUiState.searchSections(
     val hasVisibleResults = sections.values.any { it.isNotEmpty() }
     val web = this.sources[SearchSource.WEB]
     val deferNewAccess = filter == null && input.parsed.query.isNotBlank() && web?.phase == SearchProviderPhase.Pending && web.visible == null &&
-        preferences.searchServices.any { it.enabled && it.valid }
+        preferences.searchServices.isNotEmpty()
     val hasSourceNotice = this.sources.keys.any(::hasSourceNotice)
     val emptyMessage = if (ready && input.text.isNotBlank() && (!pending || retainEmptyMessage) && !hasVisibleResults && !workspaceVisible && !hasSourceNotice) {
         R.string.search_no_matches

@@ -6,7 +6,7 @@ import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.IconCorners
 import com.simad.global_search.core.settings.ResultExpansion
 import com.simad.global_search.core.settings.SearchPreferences
-import com.simad.global_search.core.settings.SearchServiceDestination
+import com.simad.global_search.core.settings.SearchServiceCatalog
 import com.simad.global_search.core.settings.normalizedAliases
 
 object SettingsChanges {
@@ -135,6 +135,10 @@ object SettingsChanges {
             value.copy(appRows = AppGrid.rows(value = change.count))
         }
 
+        is SettingsEvent.WebRows -> {
+            value.copy(webRows = AppGrid.rows(value = change.count))
+        }
+
         is SettingsEvent.Columns -> {
             value.copy(resultColumns = value.resultColumns.withColumns(source = change.source, count = change.count))
         }
@@ -225,29 +229,66 @@ object SettingsChanges {
             )
         }
 
-        is SettingsEvent.ServiceEnabled -> {
+        is SettingsEvent.AddServicePreset -> {
+            val preset = SearchServiceCatalog.preset(change.id)
+            if (preset == null || value.searchServices.any { it.id == change.id } || value.previousSearchServices.any { it.id == change.id }) {
+                value
+            } else {
+                value.copy(searchServices = value.searchServices + preset.copy(enabled = true))
+            }
+        }
+
+        is SettingsEvent.ServiceOrder -> {
+            val services = value.searchServices.associateBy { it.id }
+            if (change.ids.size == services.size && change.ids.toSet() == services.keys) {
+                value.copy(searchServices = change.ids.map(services::getValue))
+            } else {
+                value
+            }
+        }
+
+        is SettingsEvent.MoveService -> {
+            val services = value.searchServices
+            val index = services.indexOfFirst { it.id == change.id }
+            val direction = ServiceMoveDirection.entries.find { it.offset == change.direction }
+            if (direction?.isAvailable(index, services.size) == true) {
+                value.copy(
+                    searchServices = services.toMutableList().apply {
+                        add(index + direction.offset, removeAt(index))
+                    },
+                )
+            } else {
+                value
+            }
+        }
+
+        is SettingsEvent.RestoreService -> {
+            val service = value.previousSearchServices.find { it.id == change.id }
+            if (service?.valid == true && value.searchServices.none { it.id == change.id }) {
+                value.copy(
+                    searchServices = value.searchServices + service.copy(enabled = true),
+                    previousSearchServices = value.previousSearchServices.filterNot { it.id == change.id },
+                )
+            } else {
+                value
+            }
+        }
+
+        is SettingsEvent.ForgetService -> {
             value.copy(
-                searchServices = value.searchServices.map {
-                    if (it.id == change.id) it.copy(enabled = change.enabled) else it
-                },
+                previousSearchServices = value.previousSearchServices.filterNot { it.id == change.id && !SearchServiceCatalog.isOriginal(it) },
             )
         }
 
         is SettingsEvent.SaveService -> {
-            val target = change.service.destination
-            val service = change.service.copy(
-                title = change.service.title
-                    .trim()
-                    .take(80),
-                destination = if (target is SearchServiceDestination.Url) {
-                    target.copy(template = target.template.trim().take(2048))
-                } else {
-                    target
-                },
-            )
-            if (!service.valid) {
+            val service = change.service.normalizedForSearch()
+            val original = value.searchServices.find { it.id == service.id }
+            if (!service.valid || value.previousSearchServices.any { it.id == service.id } ||
+                original?.let(SearchServiceCatalog::isOriginal) == true ||
+                (original == null && SearchServiceCatalog.preset(service.id) != null)
+            ) {
                 value
-            } else if (value.searchServices.any { it.id == service.id }) {
+            } else if (original != null) {
                 value.copy(searchServices = value.searchServices.map { if (it.id == service.id) service else it })
             } else {
                 value.copy(searchServices = value.searchServices + service)
@@ -255,7 +296,15 @@ object SettingsChanges {
         }
 
         is SettingsEvent.RemoveService -> {
-            value.copy(searchServices = value.searchServices.filterNot { it.id == change.id })
+            val service = value.searchServices.find { it.id == change.id }
+            if (service == null) {
+                value
+            } else {
+                value.copy(
+                    searchServices = value.searchServices.filterNot { it.id == change.id },
+                    previousSearchServices = value.previousSearchServices.filterNot { it.id == service.id } + service.copy(enabled = false),
+                )
+            }
         }
 
         is SettingsEvent.Aliases -> {

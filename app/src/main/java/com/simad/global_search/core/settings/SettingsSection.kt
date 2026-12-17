@@ -7,6 +7,8 @@ internal enum class SettingsSection {
     MAIN,
     SOURCES,
     SERVICES,
+    SERVICE_CATALOG,
+    PREVIOUS_SERVICES,
     MATH,
     SUGGESTED_CURRENCIES,
     CALENDAR,

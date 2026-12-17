@@ -21,7 +21,9 @@ import com.simad.global_search.feature.settings.ui.pages.languagesPage
 import com.simad.global_search.feature.settings.ui.pages.mainPage
 import com.simad.global_search.feature.settings.ui.pages.mathPage
 import com.simad.global_search.feature.settings.ui.pages.messengersPage
+import com.simad.global_search.feature.settings.ui.pages.previousServicesPage
 import com.simad.global_search.feature.settings.ui.pages.searchPage
+import com.simad.global_search.feature.settings.ui.pages.serviceCatalogPage
 import com.simad.global_search.feature.settings.ui.pages.servicesPage
 import com.simad.global_search.feature.settings.ui.pages.sourcesPage
 import com.simad.global_search.feature.settings.ui.pages.suggestedCurrenciesPage
@@ -41,6 +43,8 @@ internal object SettingsGraph {
         SettingsSection.FUZZY -> fuzzyPage()
         SettingsSection.APPEARANCE -> appearancePage()
         SettingsSection.SERVICES -> servicesPage()
+        SettingsSection.SERVICE_CATALOG -> serviceCatalogPage()
+        SettingsSection.PREVIOUS_SERVICES -> previousServicesPage()
         SettingsSection.MATH -> mathPage()
         SettingsSection.SUGGESTED_CURRENCIES -> suggestedCurrenciesPage()
         SettingsSection.CALENDAR -> calendarPage()

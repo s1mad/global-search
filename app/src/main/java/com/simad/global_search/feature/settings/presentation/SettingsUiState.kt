@@ -1,13 +1,19 @@
 package com.simad.global_search.feature.settings.presentation
 
+import android.graphics.Bitmap
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.SearchPreferences
+import com.simad.global_search.core.settings.SearchService
+import com.simad.global_search.core.settings.SearchServiceCatalog
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.device.DeviceData
 import com.simad.global_search.data.device.canSearch
 import com.simad.global_search.data.device.fileSearchMode
 import com.simad.global_search.platform.access.AccessPurpose
 import com.simad.global_search.platform.access.SearchAccessRequest
+import com.simad.global_search.presentation.ServiceIcon
+import com.simad.global_search.presentation.presentServiceIcon
 
 data class SettingsEditorState(
     val iconSize: Float? = null,
@@ -21,7 +27,42 @@ data class SettingsUiState(
     val preferences: SearchPreferences = SearchPreferences(),
     val device: DeviceData = DeviceData(),
     val editor: SettingsEditorState = SettingsEditorState(),
+    val websiteIcons: Map<SearchServiceDestination, Bitmap> = emptyMap(),
 ) {
+    internal val serviceCatalog: List<ServicePreset>
+        get() {
+            val active = preferences.searchServices.mapTo(mutableSetOf()) { it.id }
+            val previous = preferences.previousSearchServices.mapTo(mutableSetOf()) { it.id }
+            return SearchServiceCatalog.services.map { service ->
+                val status = when (service.id) {
+                    in active -> ServicePresetStatus.ACTIVE
+                    in previous -> ServicePresetStatus.PREVIOUS
+                    else -> ServicePresetStatus.AVAILABLE
+                }
+                ServicePreset(service, status, presentServiceIcon(service, websiteIcons, device.apps))
+            }
+        }
+
+    internal val activeServices: List<ActiveService>
+        get() = preferences.searchServices.mapIndexed { index, service ->
+            ActiveService(
+                service = service,
+                editable = !SearchServiceCatalog.isOriginal(service),
+                moves = ServiceMoveDirection.entries.filter { it.isAvailable(index, preferences.searchServices.size) },
+                icon = presentServiceIcon(service, websiteIcons, device.apps),
+            )
+        }
+
+    internal val previousServices: List<PreviousService>
+        get() = preferences.previousSearchServices.map {
+            PreviousService(
+                service = it,
+                canRestore = it.valid,
+                canForget = !SearchServiceCatalog.isOriginal(it),
+                icon = presentServiceIcon(it, websiteIcons, device.apps),
+            )
+        }
+
     val iconSize: Float
         get() = editor.iconSize ?: preferences.iconSize.toFloat()
 
@@ -65,4 +106,37 @@ data class SettingsUiState(
 
         else -> null
     }
+}
+
+internal enum class ServicePresetStatus { AVAILABLE, ACTIVE, PREVIOUS }
+
+internal data class ServicePreset(
+    val service: SearchService,
+    val status: ServicePresetStatus,
+    val icon: ServiceIcon,
+)
+
+internal data class PreviousService(
+    val service: SearchService,
+    val canRestore: Boolean,
+    val canForget: Boolean,
+    val icon: ServiceIcon,
+)
+
+internal data class ActiveService(
+    val service: SearchService,
+    val editable: Boolean,
+    val moves: List<ServiceMoveDirection>,
+    val icon: ServiceIcon,
+)
+
+internal enum class ServiceMoveDirection(val offset: Int) {
+    EARLIER(-1),
+    LATER(1),
+    ;
+
+    fun isAvailable(
+        index: Int,
+        count: Int,
+    ): Boolean = index in 0 until count && index + offset in 0 until count
 }

@@ -1,7 +1,9 @@
 package com.simad.global_search.feature.search.presentation
 
+import android.graphics.Bitmap
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.SearchPreferences
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.device.DeviceData
 import com.simad.global_search.feature.search.model.ConversionSide
 import com.simad.global_search.feature.search.model.SearchInput
@@ -19,6 +21,7 @@ internal data class SearchUiState(
     val expansion: SearchExpansion? = null,
     val calculation: SearchCalculation = SearchCalculation(),
     val sections: SearchSections = SearchSections.Empty,
+    val websiteIcons: Map<SearchServiceDestination, Bitmap> = emptyMap(),
 ) {
     val sourceFilter: SearchSource?
         get() = results.sourceFilter

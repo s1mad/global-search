@@ -23,6 +23,9 @@ internal sealed interface SettingsDestination : NavKey {
     data class EditService(val id: String) : ServiceEditorDestination
 
     @Serializable
+    data class ServiceDetails(val id: String) : SettingsDestination
+
+    @Serializable
     data class PickServiceApp(val editor: ServiceEditorDestination) : SettingsDestination
 }
 

@@ -91,6 +91,8 @@ sealed interface SettingsEvent {
 
     data class AppRows(val count: Int) : PreferenceChange
 
+    data class WebRows(val count: Int) : PreferenceChange
+
     data class Columns(
         val source: SearchSource,
         val count: Int,
@@ -133,10 +135,18 @@ sealed interface SettingsEvent {
 
     data class AnimationBatteryThreshold(val percent: Int) : PreferenceChange
 
-    data class ServiceEnabled(
+    data class AddServicePreset(val id: String) : PreferenceChange
+
+    data class ServiceOrder(val ids: List<String>) : PreferenceChange
+
+    data class MoveService(
         val id: String,
-        val enabled: Boolean,
+        val direction: Int,
     ) : PreferenceChange
+
+    data class RestoreService(val id: String) : PreferenceChange
+
+    data class ForgetService(val id: String) : PreferenceChange
 
     data class SaveService(val service: SearchService) : PreferenceChange
 

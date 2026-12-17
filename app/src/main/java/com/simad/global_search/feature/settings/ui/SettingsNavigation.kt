@@ -16,6 +16,7 @@ import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.feature.settings.ui.pages.AppAliasesPage
 import com.simad.global_search.feature.settings.ui.pages.SettingsPage
 import com.simad.global_search.feature.settings.ui.services.ServiceAppSelection
+import com.simad.global_search.feature.settings.ui.services.ServiceDetails
 import com.simad.global_search.feature.settings.ui.services.ServiceEditor
 import com.simad.global_search.feature.settings.ui.services.rememberServiceEditorEntry
 import com.simad.global_search.ui.navigation.AnimatedPageHost
@@ -73,6 +74,10 @@ internal fun SettingsNavigation(
                         },
                     )
                 }
+            }
+
+            is SettingsDestination.ServiceDetails -> {
+                ServiceDetails(id = destination.id, state = state, onEvent = onEvent, onBack = animatedBack)
             }
 
             is SettingsDestination.PickServiceApp -> {

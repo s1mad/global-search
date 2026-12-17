@@ -2,13 +2,17 @@ package com.simad.global_search.feature.search.model
 
 import android.content.ComponentName
 import com.simad.global_search.core.settings.ContactMessenger
+import com.simad.global_search.core.settings.SearchServiceDestination
 
 sealed interface ResultAction {
     data object None : ResultAction
 
     data class LaunchApp(val component: ComponentName) : ResultAction
 
-    data class OpenUrl(val url: String) : ResultAction
+    data class OpenUrl(
+        val url: String,
+        val preferredPackage: String? = null,
+    ) : ResultAction
 
     data class OpenUrlInBrowser(
         val url: String,
@@ -74,8 +78,8 @@ sealed interface ResultAction {
         val requiresAccess: Boolean,
     ) : ResultAction
 
-    data class OpenNativeApp(
-        val packageName: String,
+    data class OpenAssistant(
+        val assistant: SearchServiceDestination.Assistant,
         val text: String,
     ) : ResultAction
 

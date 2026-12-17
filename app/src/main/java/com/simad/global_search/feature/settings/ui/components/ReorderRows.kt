@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,10 +25,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +66,31 @@ internal fun <T> moveReorderItem(
     }
 }
 
+internal class ReorderViewport(
+    val listState: LazyListState,
+    private val bottomInset: Float,
+) {
+    var coordinates: LayoutCoordinates? = null
+
+    fun scrollFraction(
+        pointerY: Float,
+        edge: Float,
+    ): Float {
+        val layout = coordinates?.takeIf { it.isAttached } ?: return 0f
+        val top = layout.positionInRoot().y
+        val bottom = top + layout.size.height - bottomInset
+        val threshold = minOf(edge, (bottom - top) / 2f)
+        if (threshold <= 0f) return 0f
+        return when {
+            pointerY < top + threshold -> -((top + threshold - pointerY) / threshold).coerceIn(0f, 1f)
+            pointerY > bottom - threshold -> ((pointerY - bottom + threshold) / threshold).coerceIn(0f, 1f)
+            else -> 0f
+        }
+    }
+}
+
+internal val LocalReorderViewport = staticCompositionLocalOf<ReorderViewport?> { null }
+
 @Composable
 internal fun <T : Any> ReorderRows(
     ids: List<T>,
@@ -66,37 +98,96 @@ internal fun <T : Any> ReorderRows(
     content: @Composable (T, SettingsElementShape, @Composable () -> Unit) -> Unit,
 ) {
     val animated = animationsEnabled(AnimationType.APPEARANCE)
+    val viewport = LocalReorderViewport.current
+    val density = LocalDensity.current
     var order by remember { mutableStateOf(ids) }
     var dragging by remember { mutableStateOf<T?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
-    var settling by remember { mutableStateOf(false) }
+    var pointerY by remember { mutableFloatStateOf(Float.NaN) }
+    var lifted by remember { mutableStateOf<T?>(null) }
     val heights = remember { mutableStateMapOf<T, Int>() }
     val latestReorder by rememberUpdatedState(reorder)
     val latestIds by rememberUpdatedState(ids)
-    LaunchedEffect(ids) { if (dragging == null) order = ids }
-    LaunchedEffect(dragging, animated) {
-        if (dragging == null) {
-            if (animated) delay(AppMotion.SPATIAL_DURATION.toLong())
-            settling = false
+    LaunchedEffect(ids) {
+        if (dragging == null || ids.toSet() != order.toSet()) {
+            dragging = null
+            offset = 0f
+            order = ids
         }
     }
-    val gap = with(LocalDensity.current) { AppDimensions.SettingsRowGap.toPx() }
+    LaunchedEffect(dragging, lifted, animated) {
+        if (dragging == null && lifted != null) {
+            if (animated) delay(AppMotion.SPATIAL_DURATION.toLong())
+            lifted = null
+        }
+    }
+    val gap = with(density) { AppDimensions.SettingsRowGap.toPx() }
+
+    fun moveBy(
+        id: T,
+        deltaY: Float,
+    ) {
+        offset += deltaY
+        while (true) {
+            val current = order.indexOf(id)
+            val direction = if (offset > 0) 1 else -1
+            val next = current + direction
+            if (current < 0 || next !in order.indices) break
+            val distance = (heights[order[next]] ?: heights[id] ?: 1) + gap
+            if (abs(offset) <= distance / 2) break
+            order = moveReorderItem(order, id, direction)
+            offset -= distance * direction
+        }
+        val index = order.indexOf(id)
+        if (index >= 0) {
+            val preceding = order.subList(0, index).sumOf { heights[it] ?: 0 } + gap * index
+            val followingCount = order.lastIndex - index
+            val following = order.subList(index + 1, order.size).sumOf { heights[it] ?: 0 } + gap * followingCount
+            offset = offset.coerceIn(-preceding, following)
+        }
+    }
+    LaunchedEffect(dragging, viewport, density) {
+        val id = dragging ?: return@LaunchedEffect
+        if (viewport == null) return@LaunchedEffect
+        val edge = with(density) { AppDimensions.SettingsDragScrollEdge.toPx() }
+        val speed = with(density) { AppMotion.settingsDragScrollSpeed.toPx() }
+        var previousFrame = withFrameNanos { it }
+        while (dragging == id) {
+            val frame = withFrameNanos { it }
+            val seconds = ((frame - previousFrame) / 1_000_000_000f).coerceAtMost(0.05f)
+            previousFrame = frame
+            val delta = viewport.scrollFraction(pointerY, edge) * speed * seconds
+            if (delta != 0f) {
+                viewport.listState.scroll {
+                    val consumed = scrollBy(delta)
+                    if (dragging == id && consumed != 0f) moveBy(id, consumed)
+                }
+            }
+        }
+    }
+    val visibleIds = ids.toSet()
+    val visibleOrder = order.filter { it in visibleIds }
     Column(
+        modifier = Modifier.clipToBounds(),
         verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsRowGap),
     ) {
-        order.forEachIndexed { index, id ->
+        var nextTop = 0f
+        visibleOrder.forEachIndexed { index, id ->
+            val top = nextTop
+            nextTop += (heights[id] ?: 0) + gap
             key(id) {
-                val top = order.take(index).sumOf { heights[it] ?: 0 }.toFloat() + gap * index
+                val dragTop = if (viewport != null && dragging == id) top + offset else top
                 val animatedTop = if (animated) {
-                    animateFloatAsState(top, if (settling && dragging != id) AppMotion.spatial() else snap(), label = "reorder:$id").value
+                    animateFloatAsState(dragTop, if (lifted != null && dragging != id) AppMotion.spatial() else snap(), label = "reorder:$id").value
                 } else {
                     top
                 }
+                val rowShape = SettingsElementShape.inGroup(index = index, count = visibleOrder.size)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { heights[id] = it.height }
-                        .zIndex(if (dragging == id) 1f else 0f)
+                        .zIndex(if (dragging == id || lifted == id) 1f else 0f)
                         .offset {
                             IntOffset(
                                 0,
@@ -108,21 +199,22 @@ internal fun <T : Any> ReorderRows(
                             )
                         },
                 ) {
-                    content(
-                        id,
-                        SettingsElementShape.inGroup(index = index, count = order.size),
-                    ) {
+                    content(id, rowShape) {
+                        var handleCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                         Box(
                             modifier = Modifier
                                 .size(AppDimensions.BadgeSize)
                                 .background(
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                     shape = RoundedCornerShape(AppDimensions.BadgeCorner),
-                                ).pointerInput(id) {
+                                ).then(
+                                    if (viewport != null) Modifier.onGloballyPositioned { handleCoordinates = it } else Modifier,
+                                ).pointerInput(id, viewport, gap) {
                                     detectDragGestures(
                                         onDragStart = {
-                                            settling = true
                                             dragging = id
+                                            lifted = id
+                                            pointerY = Float.NaN
                                             offset = 0f
                                         },
                                         onDragCancel = {
@@ -143,22 +235,10 @@ internal fun <T : Any> ReorderRows(
                                         },
                                     ) { change, delta ->
                                         change.consume()
-                                        offset += delta.y
-                                        while (true) {
-                                            val current = order.indexOf(id)
-                                            val direction = if (offset > 0) 1 else -1
-                                            val next = current + direction
-                                            if (current < 0 || next !in order.indices) break
-                                            val distance =
-                                                (heights[order[next]] ?: heights[id] ?: 1) + gap
-                                            if (abs(offset) <= distance / 2) break
-                                            order = moveReorderItem(
-                                                order = order,
-                                                item = id,
-                                                direction = direction,
-                                            )
-                                            offset -= distance * direction
+                                        handleCoordinates?.takeIf { it.isAttached }?.let {
+                                            pointerY = it.localToRoot(change.position).y
                                         }
+                                        moveBy(id, delta.y)
                                     }
                                 }.pointerInput(id) {
                                     detectTapGestures {}

@@ -45,6 +45,8 @@ internal object SettingsCatalog {
         SettingsSection.MAIN -> R.string.settings_title
         SettingsSection.SOURCES -> R.string.settings_sources
         SettingsSection.SERVICES -> R.string.settings_services
+        SettingsSection.SERVICE_CATALOG -> R.string.add_service
+        SettingsSection.PREVIOUS_SERVICES -> R.string.previous_search_services
         SettingsSection.MATH -> R.string.settings_math
         SettingsSection.SUGGESTED_CURRENCIES -> R.string.suggested_currencies
         SettingsSection.CALENDAR -> R.string.calendar_settings_title
@@ -88,11 +90,16 @@ internal object SettingsCatalog {
                 add(SettingsItem(SettingsSlot.CommandsHelp.name, settingsText(R.string.commands_help_title)))
                 add(SettingsItem(SettingId.PRIORITIZE_CALCULATIONS.id, settingsText(R.string.prioritize_calculations)))
             },
-            SettingsSection.SERVICES to buildList {
-                add(SettingsItem("service_actions:secondary", settingsText(R.string.add_search_service)))
-                add(SettingsItem("service_actions:primary", settingsText(R.string.add_app_search_service)))
+            SettingsSection.SERVICES to listOf(
+                SettingsItem("add_service", settingsText(R.string.add_service), destination = SettingsSection.SERVICE_CATALOG),
+                SettingsItem("previous_services", settingsText(R.string.previous_search_services), destination = SettingsSection.PREVIOUS_SERVICES),
+            ),
+            SettingsSection.SERVICE_CATALOG to buildList {
+                add(SettingsItem("service_website", settingsText(R.string.add_search_service)))
+                add(SettingsItem("service_app", settingsText(R.string.add_app_search_service)))
                 SearchServiceCatalog.services.mapTo(this, ::serviceItem)
             },
+            SettingsSection.PREVIOUS_SERVICES to emptyList(),
             SettingsSection.MATH to buildList {
                 val choiceContext = settingsText(title(SettingsSection.MATH))
                 add(SettingsItem(SettingId.DATE_CALCULATIONS.id, settingsText(R.string.date_calculations)))
@@ -160,6 +167,7 @@ internal object SettingsCatalog {
             },
             SettingsSection.SEARCH to buildList {
                 add(SettingsItem(SettingId.APP_ROWS.id, settingsText(R.string.settings_app_rows)))
+                add(SettingsItem(SettingId.WEB_ROWS.id, settingsText(R.string.settings_web_rows)))
                 add(SettingsItem(SettingId.EXPANDED_RESULTS.id, settingsText(R.string.expanded_results), destination = SettingsSection.EXPANDED_RESULTS))
                 add(SettingsItem(SettingId.SHOW_SETTINGS_ON_HOME.id, settingsText(R.string.show_settings_on_home)))
                 ResultColumns.editableSources.forEach { source ->

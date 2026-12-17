@@ -115,30 +115,33 @@ internal class SearchResultExecutor(
                 ExecutionResult.Opened()
             }
 
-            is ResultAction.OpenNativeApp -> {
+            is ResultAction.OpenAssistant -> {
+                val assistant = action.assistant
                 val share = Intent(Intent.ACTION_SEND)
-                    .setPackage(action.packageName)
+                    .setPackage(assistant.packageName)
                     .setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, action.text)
-                if (context.packageManager.resolveActivity(share, 0) != null && tryOpen(share)) {
+                if (assistant.shareText && context.packageManager.resolveActivity(share, 0) != null && tryOpen(share)) {
                     ExecutionResult.Opened()
                 } else {
-                    val intent = context.packageManager.getLaunchIntentForPackage(action.packageName)
-                    if (intent == null) {
-                        ExecutionResult.Failed(SearchMessage.CHATGPT_MISSING)
-                    } else {
-                        copy(context.getString(R.string.search_shortcut), action.text)
-                        context.startExternalActivity(intent)
-                        Toast.makeText(context, R.string.chatgpt_query_copied, Toast.LENGTH_SHORT).show()
-                        ExecutionResult.Opened()
+                    val launch = context.packageManager.getLaunchIntentForPackage(assistant.packageName)
+                    if (launch == null || !tryOpen(launch)) {
+                        context.startExternalActivity(browserSearchIntent(context = context, uri = assistant.website.toUri()))
                     }
+                    copyServiceQuery(result.title, action.text)
+                    ExecutionResult.Opened()
                 }
             }
 
             is ResultAction.CopyAndOpenApp -> {
-                copy(label = context.getString(R.string.search_shortcut), text = action.text)
-                context.startExternalActivity(Intent.makeMainActivity(action.component))
-                ExecutionResult.Opened()
+                val intent = Intent.makeMainActivity(action.component)
+                if (context.packageManager.resolveActivity(intent, 0) == null) {
+                    ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
+                } else {
+                    copyServiceQuery(result.title, action.text)
+                    context.startExternalActivity(intent)
+                    ExecutionResult.Opened()
+                }
             }
 
             is ResultAction.ContactMenu -> {
@@ -207,7 +210,15 @@ internal class SearchResultExecutor(
                 }
             }
 
-            is ResultAction.OpenUrl,
+            is ResultAction.OpenUrl -> {
+                val intent = requireNotNull(action.externalIntent())
+                val preferred = action.preferredPackage?.let { Intent(intent).setPackage(it) }
+                if (preferred == null || !tryOpen(preferred)) {
+                    context.startExternalActivity(intent)
+                }
+                ExecutionResult.Opened()
+            }
+
             is ResultAction.OpenDocument,
             is ResultAction.OpenCalendarEvent,
             is ResultAction.OpenSystemScreen,
@@ -253,6 +264,14 @@ internal class SearchResultExecutor(
         false
     } catch (_: SecurityException) {
         false
+    }
+
+    private fun copyServiceQuery(
+        title: String,
+        query: String,
+    ) {
+        copy(context.getString(R.string.search_shortcut), query)
+        Toast.makeText(context, context.getString(R.string.assistant_query_copied, title), Toast.LENGTH_SHORT).show()
     }
 
     private fun copy(

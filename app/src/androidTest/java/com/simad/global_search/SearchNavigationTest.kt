@@ -108,7 +108,9 @@ class SearchNavigationTest {
 
         openSettings()
         openSearchPreferences()
-        val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+        val slider = compose.onNode(
+            hasContentDescription(activity.getString(R.string.settings_app_rows)) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
+        )
         val originalRows = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
         val grid = compose.onNode(verticalGrid)
         val density = activity.resources.displayMetrics.density

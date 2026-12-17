@@ -28,14 +28,21 @@ class WebTemplatesTest {
     }
 
     @Test
+    fun olderEngineSelectionsKeepTheirPreviouslyRenderedOrder() {
+        val legacy = """{"engines":["RUSTORE","GOOGLE","CUSTOM"]}"""
+        val restored = PreferencesCodec.decodeSettings(settings = legacy)
+        assertEquals(listOf("GOOGLE", "RUSTORE", "CUSTOM"), restored.searchServices.map { it.id })
+    }
+
+    @Test
     fun storesMultipleWebsitesWithoutRestoringDeletedDefaults() {
         val legacy = """{"engines":[],"customUrl":"https://a.example/?q={query}"}"""
         val migrated = PreferencesCodec.decodeSettings(settings = legacy)
-        val first = migrated.searchServices.single { it.id == "CUSTOM" }
+        val first = migrated.previousSearchServices.single { it.id == "CUSTOM" }
         assertFalse(first.enabled)
         assertEquals("https://a.example/?q={query}", (first.destination as SearchServiceDestination.Url).template)
         val second = SearchService(id = "second", title = "Second", destination = SearchServiceDestination.Url("https://b.example/?q={query}"), enabled = true)
-        val saved = migrated.copy(searchServices = listOf(first, second))
+        val saved = migrated.copy(searchServices = listOf(second))
         assertEquals(saved, PreferencesCodec.decodeSettings(settings = PreferencesCodec.encodeSettings(saved)))
         val empty = saved.copy(searchServices = emptyList())
         assertTrue(PreferencesCodec.decodeSettings(settings = PreferencesCodec.encodeSettings(empty)).searchServices.isEmpty())
@@ -44,7 +51,6 @@ class WebTemplatesTest {
     private fun enabledServices(settings: String) = PreferencesCodec
         .decodeSettings(settings = settings)
         .searchServices
-        .filter { it.enabled }
         .map { it.id }
         .toSet()
 

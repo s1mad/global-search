@@ -8,6 +8,8 @@ import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.ContactMessenger
 import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.ResultColumns
+import com.simad.global_search.core.settings.SearchService
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.data.preferences.SettingsFormat
 import kotlinx.serialization.json.Json
@@ -24,9 +26,9 @@ class SettingsExportCompatibilityTest {
     @Test
     fun readsVersionOneExportsWithoutTheNewOptions() {
         val defaults = PreferencesCodec.decodeSettings(null)
-        val original = defaults.copy(historyEnabled = false, aliases = mapOf("example" to listOf("Example")))
+        val original = defaults.copy(historyEnabled = false, aliases = mapOf("example" to listOf("Example")), webRows = 1)
         val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(original)).jsonObject
-        val old = JsonObject(full - setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation"))
+        val old = JsonObject(full - setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation", "previousSearchServices", "webRows"))
         val expected = original.copy(
             resultColumns = ResultColumns(settings = 1, actions = 1),
             calendarDisplay = original.calendarDisplay.copy(allToday = false, pastMinutes = 0, showCalendarName = false),
@@ -108,6 +110,19 @@ class SettingsExportCompatibilityTest {
         assertEquals(configured, PreferencesCodec.decodeImportedSettings(legacy))
         val empty = configured.copy(suggestedCurrencies = emptySet())
         assertEquals(empty, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(empty)))
+    }
+
+    @Test
+    fun roundTripsActiveOrderAndPreviouslyAddedServices() {
+        val defaults = PreferencesCodec.decodeSettings(null)
+        val one = SearchService("one", "One", SearchServiceDestination.Url("https://one.example/?q={query}"), enabled = true)
+        val two = one.copy(id = "two", title = "Two")
+        val archived = one.copy(id = "archived", title = "Archived", enabled = false)
+        val configured = defaults.copy(searchServices = listOf(two, one), previousSearchServices = listOf(archived), webRows = 5)
+        val backup = PreferencesCodec.encodeSettings(configured)
+        assertEquals(configured, PreferencesCodec.decodeImportedSettings(backup))
+        assertEquals(configured, PreferencesCodec.decodeSettings(backup))
+        assertNull(PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(configured.copy(previousSearchServices = listOf(one)))))
     }
 
     @Test

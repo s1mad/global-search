@@ -71,6 +71,7 @@ internal enum class SettingId(
         "app limit",
         "количество приложений",
     ),
+    WEB_ROWS("webRows", "internet results", "результаты интернета"),
     SHOW_SETTINGS_ON_HOME(
         "hideSettingsButton",
         "settings button",

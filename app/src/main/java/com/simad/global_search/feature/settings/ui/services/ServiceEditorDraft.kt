@@ -1,5 +1,6 @@
 package com.simad.global_search.feature.settings.ui.services
 
+import android.content.ComponentName
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -13,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.input.TextFieldValue
 import com.simad.global_search.core.settings.SearchService
+import com.simad.global_search.core.settings.SearchServiceCatalog
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.feature.settings.navigation.ServiceEditorDestination
@@ -59,20 +61,14 @@ internal class ServiceEditorDraft(
     val appComponent: String?
         get() = chosenApp?.componentId ?: (target as? SearchServiceDestination.App)?.componentId
 
-    fun toService(): SearchService {
-        val initial = original ?: SearchService(id = id, title = "", destination = target, enabled = true)
-        val enteredName = name.text.trim().ifEmpty { if (target is SearchServiceDestination.App) appName else "" }
-        val renamed = enteredName != initialName
-        return initial.copy(
-            title = if (renamed) enteredName else initial.title,
-            destination = when (target) {
-                is SearchServiceDestination.Url -> target.copy(template = url.text.trim())
-                is SearchServiceDestination.App -> target.copy(componentId = appComponent)
-                SearchServiceDestination.ChatGpt -> target
-            },
-            localizedTitles = if (renamed) emptyMap() else initial.localizedTitles,
+    val service: SearchService
+        get() = (original ?: SearchService(id = id, title = "", destination = target)).edit(
+            displayedTitle = initialName,
+            name = name.text,
+            template = url.text,
+            component = appComponent,
+            componentLabel = appName,
         )
-    }
 }
 
 @Composable
@@ -82,7 +78,7 @@ internal fun rememberServiceEditorEntry(
 ): ServiceEditorDraft? = key(destination) {
     when (destination) {
         is SettingsDestination.EditService -> {
-            val service = remember { state.preferences.searchServices.find { it.id == destination.id } }
+            val service = state.preferences.searchServices.find { it.id == destination.id && !SearchServiceCatalog.isOriginal(it) }
             service?.let { rememberServiceEditorDraft(original = it, target = it.destination, installedApps = state.device.apps) }
         }
 
@@ -116,7 +112,8 @@ private fun rememberServiceEditorDraft(
     val componentId = (target as? SearchServiceDestination.App)?.componentId
     val installedApp = remember(componentId, installedApps) {
         componentId?.let { id ->
-            installedApps.find { it.component.flattenToString() == id }?.let {
+            val component = ComponentName.unflattenFromString(id)
+            installedApps.find { it.component == component }?.let {
                 ServiceAppSelection(componentId = id, label = it.label)
             }
         }

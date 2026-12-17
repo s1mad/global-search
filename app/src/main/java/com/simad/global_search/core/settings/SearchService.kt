@@ -15,13 +15,20 @@ sealed interface SearchServiceDestination {
 
     data class App(val componentId: String?) : SearchServiceDestination
 
-    data object ChatGpt : SearchServiceDestination
+    enum class Assistant(
+        val packageName: String,
+        val website: String,
+        val shareText: Boolean,
+    ) : SearchServiceDestination {
+        CHATGPT("com.openai.chatgpt", "https://chatgpt.com/", shareText = true),
+        CLAUDE("com.anthropic.claude", "https://claude.ai/", shareText = false),
+    }
 
     val valid: Boolean
         get() = when (this) {
             is Url -> WebTemplates.isValid(template)
             is App -> componentId?.let { it.indexOf('/') in 1 until it.lastIndex } == true
-            ChatGpt -> true
+            is Assistant -> true
         }
 }
 
@@ -36,12 +43,51 @@ data class SearchService(
 ) {
     fun titleFor(language: String): String = localizedTitles[language] ?: title
 
+    internal fun monogram(language: String): String? {
+        val first = titleFor(language).codePoints().filter(Character::isLetterOrDigit).findFirst()
+        return if (first.isPresent) String(Character.toChars(Character.toUpperCase(first.asInt))) else null
+    }
+
+    internal fun edit(
+        displayedTitle: String,
+        name: String,
+        template: String,
+        component: String?,
+        componentLabel: String,
+    ): SearchService {
+        val enteredName = name.trim().ifEmpty { if (destination is SearchServiceDestination.App) componentLabel else "" }
+        val renamed = enteredName != displayedTitle
+        return copy(
+            title = if (renamed) enteredName else title,
+            destination = when (val target = destination) {
+                is SearchServiceDestination.Url -> target.copy(template = template)
+                is SearchServiceDestination.App -> target.copy(componentId = component)
+                is SearchServiceDestination.Assistant -> target
+            },
+            localizedTitles = if (renamed) emptyMap() else localizedTitles,
+        ).normalizedForSearch()
+    }
+
+    internal fun normalizedForSearch(): SearchService = copy(
+        enabled = true,
+        title = title.trim().take(MAX_TITLE_LENGTH),
+        destination = when (val target = destination) {
+            is SearchServiceDestination.Url -> target.copy(template = target.template.trim().take(MAX_TEMPLATE_LENGTH))
+            else -> target
+        },
+    )
+
     val valid: Boolean
         get() = title.isNotBlank() && destination.valid
+
+    internal companion object {
+        const val MAX_TITLE_LENGTH = 80
+        const val MAX_TEMPLATE_LENGTH = 2048
+    }
 }
 
 @Serializable
-private enum class StoredHandoff { URL, PLAY_STORE, RUSTORE, CHATGPT, COPY_AND_OPEN_APP }
+private enum class StoredHandoff { URL, PLAY_STORE, RUSTORE, CHATGPT, COPY_AND_OPEN_APP, CLAUDE }
 
 @Serializable
 private data class StoredSearchService(
@@ -65,7 +111,9 @@ internal object SearchServiceSerializer : KSerializer<SearchService> {
     ) {
         val target = value.destination
         val handoff = when (target) {
-            SearchServiceDestination.ChatGpt -> StoredHandoff.CHATGPT
+            SearchServiceDestination.Assistant.CHATGPT -> StoredHandoff.CHATGPT
+
+            SearchServiceDestination.Assistant.CLAUDE -> StoredHandoff.CLAUDE
 
             is SearchServiceDestination.App -> StoredHandoff.COPY_AND_OPEN_APP
 
@@ -96,7 +144,8 @@ internal object SearchServiceSerializer : KSerializer<SearchService> {
             StoredHandoff.URL -> SearchServiceDestination.Url(template = saved.template)
             StoredHandoff.PLAY_STORE -> SearchServiceDestination.Url(template = saved.template, kind = SearchUrlKind.PLAY_STORE)
             StoredHandoff.RUSTORE -> SearchServiceDestination.Url(template = saved.template, kind = SearchUrlKind.RUSTORE)
-            StoredHandoff.CHATGPT -> SearchServiceDestination.ChatGpt
+            StoredHandoff.CHATGPT -> SearchServiceDestination.Assistant.CHATGPT
+            StoredHandoff.CLAUDE -> SearchServiceDestination.Assistant.CLAUDE
             StoredHandoff.COPY_AND_OPEN_APP -> SearchServiceDestination.App(componentId = saved.appComponent)
         }
         return SearchService(

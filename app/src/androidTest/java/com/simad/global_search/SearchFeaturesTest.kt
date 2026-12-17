@@ -25,6 +25,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.simad.global_search.core.settings.SearchServiceCatalog
+import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.platform.AppIcons
 import com.simad.global_search.ui.theme.AppDimensions
 import org.junit.After
@@ -32,13 +34,14 @@ import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.util.UUID
 
 class SearchFeaturesTest {
     @Test
     fun recreationKeepsTheSettingsPageAndUnsavedUrlDraft() {
         openAppSettings()
         compose.onNodeWithText("Search services").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add a website"))
+        compose.onNodeWithText("Add service").performClick()
         compose.onNodeWithText("Add a website").performClick()
         val draft = "https://example.com/search?q={query}"
         compose.onNode(hasSetTextAction() and hasText("Search URL")).performTextReplacement(draft)
@@ -1346,17 +1349,19 @@ class SearchFeaturesTest {
         openAppSettings()
         compose.onNodeWithText("Search services").performClick()
         val websites = listOf(
-            "Test dictionary" to "https://dictionary.example/?q={query}",
-            "Test wiki" to "https://wiki.example/?q={query}",
+            uniqueServiceTitle("Test dictionary") to "https://dictionary.example/?q={query}",
+            uniqueServiceTitle("Test wiki") to "https://wiki.example/?q={query}",
         )
         for ((name, url) in websites) {
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add a website"))
+            compose.onNodeWithText("Add service").performClick()
             compose.onNodeWithText("Add a website").performClick()
             compose.onNode(hasSetTextAction() and hasText("Name")).performTextReplacement(name)
             compose.onNode(hasSetTextAction() and hasText("Search URL")).performTextReplacement(url)
             compose.onNodeWithText("Save").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(name))
-            compose.onNode(hasContentDescription(name) and isToggleable()).assertIsOn()
+            compose.onNodeWithText(name).assertIsDisplayed()
+            compose.onNode(hasContentDescription(name) and isToggleable()).assertDoesNotExist()
         }
         for ((index, website) in websites.withIndex()) {
             val (name, _) = website
@@ -1366,21 +1371,36 @@ class SearchFeaturesTest {
             } else {
                 compose.onNodeWithContentDescription("Edit $name").performClick()
             }
-            compose.onNodeWithText("Delete").performClick()
+            val delete = hasText("Delete") and hasClickAction()
+            compose.onNode(delete and !hasAnyAncestor(isDialog())).performClick()
             compose.onNodeWithText("Delete $name from search services?").assertIsDisplayed()
-            compose.onNode(hasText("Delete") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+            compose.onNode(delete and hasAnyAncestor(isDialog())).performClick()
             compose.waitUntil(timeoutMillis = 5000) { compose.onNodeWithText("Search services").isDisplayed() }
             compose.onNodeWithText(name).assertDoesNotExist()
         }
+        compose.onNodeWithText("Previously added").performClick()
+        val restored = websites.first().first
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(hasText(restored))
+        compose.onNodeWithText(restored).performClick()
+        compose.onNodeWithText("Restore").assertIsEnabled().performClick()
+        compose.waitUntil(5000) { compose.onNodeWithText("Previously added").isDisplayed() }
+        compose.onNodeWithText(restored).assertDoesNotExist()
+        val forgotten = websites.last().first
+        forgetPreviousSearchService(forgotten)
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText(restored).assertIsDisplayed()
+        deleteActiveSearchService(restored)
+        compose.onNodeWithText("Previously added").performClick()
+        forgetPreviousSearchService(restored)
     }
 
     @Test
     fun customAppServiceCopiesTheQueryBeforeOpeningTheSelectedApp() {
-        val name = "Clipboard shortcut test"
+        val name = uniqueServiceTitle("Clipboard shortcut test")
         val query = "sample text & 42"
         openAppSettings()
         compose.onNodeWithText("Search services").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add an app"))
+        compose.onNodeWithText("Add service").performClick()
         compose.onNodeWithText("Add an app").performClick()
         compose.onNodeWithText("Save").assertIsNotEnabled()
         compose.onNode(hasSetTextAction() and hasText("Name")).performTextReplacement(name)
@@ -1392,10 +1412,11 @@ class SearchFeaturesTest {
         compose.onNodeWithText("Settings").performClick()
         compose.onNode(hasSetTextAction()).assertTextContains(name)
         compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(name))
-        compose.onNode(hasContentDescription(name) and isToggleable()).assertIsOn()
+        compose.onNodeWithText(name).assertIsDisplayed()
         activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
-        compose.onNode(hasContentDescription(name) and isToggleable()).assertIsOn()
+        compose.onNodeWithText(name).assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement(query)
@@ -1418,8 +1439,7 @@ class SearchFeaturesTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.addMonitor(monitor)
         try {
-            showWebService(name)
-            compose.onNodeWithText(name).performClick()
+            showWebService(name).performClick()
             org.junit.Assert.assertEquals(query, copiedAtLaunch)
         } finally {
             instrumentation.removeMonitor(monitor)
@@ -1433,18 +1453,38 @@ class SearchFeaturesTest {
         openAppSettings()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Search services"))
         compose.onNodeWithText("Search services").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText(name))
-        compose.onNodeWithContentDescription("Edit $name").performClick()
-        compose.onNodeWithText("Delete").performClick()
-        compose.onNode(hasText("Delete") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
-        compose.waitUntil(timeoutMillis = 5000) { compose.onNodeWithText("Search services").isDisplayed() }
-        compose.onNodeWithText(name).assertDoesNotExist()
+        deleteActiveSearchService(name)
+        compose.onNodeWithText("Previously added").performClick()
+        forgetPreviousSearchService(name)
+    }
+
+    private fun uniqueServiceTitle(title: String): String = "$title ${UUID.randomUUID().toString().take(8)}"
+
+    private fun deleteActiveSearchService(title: String) {
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(hasText(title))
+        compose.onNodeWithText(title).performClick()
+        val delete = hasText("Delete") and hasClickAction()
+        compose.onNode(delete and !hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(delete and hasAnyAncestor(isDialog())).performClick()
+        compose.waitUntil(5000) { compose.onNodeWithText("Search services").isDisplayed() }
+        compose.onNodeWithText(title).assertDoesNotExist()
+    }
+
+    private fun forgetPreviousSearchService(title: String) {
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(hasText(title))
+        compose.onNodeWithText(title).performClick()
+        val delete = hasText("Delete permanently") and hasClickAction()
+        compose.onNode(delete and !hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(delete and hasAnyAncestor(isDialog())).performClick()
+        compose.waitUntil(5000) { compose.onNodeWithText("Previously added").isDisplayed() }
+        compose.onNodeWithText(title).assertDoesNotExist()
     }
 
     @Test
     fun reopeningAnAppServiceEditorDiscardsItsUnsavedDraft() {
         openAppSettings()
         compose.onNodeWithText("Search services").performClick()
+        compose.onNodeWithText("Add service").performClick()
         val addApp = compose.onNodeWithText("Add an app")
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add an app"))
         addApp.performClick()
@@ -1469,14 +1509,25 @@ class SearchFeaturesTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val query = "кошка & чай + кофе?#"
         val store = activity.getSharedPreferences("search_preferences", android.content.Context.MODE_PRIVATE)
-        val catalog = org.json.JSONObject(store.getString("data", "{}") ?: "{}").optJSONArray("searchServices")
-        val playStore = catalog?.let { entries ->
-            (0 until entries.length())
-                .map(entries::getJSONObject)
-                .firstOrNull { it.getString("id") == "GOOGLE_PLAY" }
-                ?.getString("title")
-        } ?: "Play Store"
-        var intercepted: Intent? = null
+        val language = activity.resources.configuration.locales[0]
+            .language
+        val presetIds = listOf("GOOGLE", "YANDEX", "DUCKDUCKGO", "CHATGPT", "GOOGLE_PLAY", "RUSTORE", "CLAUDE", "PERPLEXITY", "GEMINI")
+        val titles = presetIds.associateWith { id -> SearchServiceCatalog.services.single { it.id == id }.titleFor(language) }
+
+        fun savedServiceIds(): List<String> {
+            val settings = store.getString("data", null)
+            val services = settings?.let { org.json.JSONObject(it).optJSONArray("searchServices") }
+            if (services == null) return PreferencesCodec.decodeSettings(settings).searchServices.map { it.id }
+            return (0 until services.length())
+                .map(services::getJSONObject)
+                .filter { it.optBoolean("enabled") }
+                .map { it.getString("id") }
+        }
+
+        val initialIds = savedServiceIds()
+        val addedIds = presetIds.filterNot(initialIds::contains)
+        val expectedIds = initialIds + addedIds
+        val intercepted = mutableListOf<Intent>()
         val monitor = object : android.app.Instrumentation.ActivityMonitor() {
             override fun onStartActivity(
                 intent: Intent,
@@ -1488,7 +1539,7 @@ class SearchFeaturesTest {
                     "ExternalSearchTest",
                     "Intercepted ${intent.action} ${intent.data}",
                 )
-                intercepted = intent
+                intercepted += intent
                 return android.app.Instrumentation.ActivityResult(
                     android.app.Activity.RESULT_OK,
                     null,
@@ -1496,158 +1547,105 @@ class SearchFeaturesTest {
             }
         }
         instrumentation.addMonitor(monitor)
-        val changed = mutableSetOf<String>()
         try {
             compose.onNode(hasSetTextAction()).performTextReplacement(query)
             openAppSettings()
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Search services"))
             compose.onNodeWithText("Search services").performClick()
-            listOf(
-                "Google",
-                "Yandex",
-                playStore,
-                "RuStore",
-                "ChatGPT",
-            ).forEach { service ->
-                compose.onNode(hasScrollAction()).performScrollToNode(hasText(service))
-                val choice = compose.onNode(hasContentDescription(service) and isToggleable())
-                if (
-                    choice
-                        .fetchSemanticsNode()
-                        .config[androidx.compose.ui.semantics.SemanticsProperties.ToggleableState] !=
-                    androidx.compose.ui.state.ToggleableState.On
-                ) {
-                    choice.performClick()
-                    changed += service
-                }
-                choice.assertIsOn()
+            compose.onNodeWithText("Add service").performClick()
+            val settingsList = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+            addedIds.forEach { id ->
+                val title = titles.getValue(id)
+                settingsList.performScrollToNode(hasText(title))
+                compose.onNodeWithText(title).performClick()
+                val restore = compose.onNodeWithText("Restore")
+                if (restore.isDisplayed()) restore.performClick() else compose.onNodeWithText("Add").performClick()
+                compose.waitUntil(5000) { compose.onNodeWithText("Add service").isDisplayed() }
             }
-            val json = org.json.JSONObject(
-                activity
-                    .getSharedPreferences(
-                        "search_preferences",
-                        android.content.Context.MODE_PRIVATE,
-                    ).getString(
-                        "data",
-                        null,
-                    ) ?: "{}",
-            )
-            val services = json.getJSONArray("searchServices")
-            val saved = (0 until services.length())
-                .map(services::getJSONObject)
-                .filter { it.getBoolean("enabled") }
-                .map { it.getString("id") }
-                .toSet()
-            org.junit.Assert.assertTrue(
-                saved.containsAll(
-                    setOf(
-                        "GOOGLE",
-                        "YANDEX",
-                        "GOOGLE_PLAY",
-                        "RUSTORE",
-                        "CHATGPT",
-                    ),
-                ),
-            )
+            compose.onNodeWithContentDescription("Back").performClick()
+            titles.values.forEach { title ->
+                settingsList.performScrollToNode(hasText(title))
+                compose.onNodeWithText(title).assertIsDisplayed()
+            }
+            compose.waitUntil(5000) { savedServiceIds() == expectedIds }
+            org.junit.Assert.assertEquals(expectedIds, savedServiceIds())
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithContentDescription("Back").performClick()
-            org.junit.Assert.assertNull(intercepted)
-            listOf(
-                "Google" to "www.google.com",
-                "Yandex" to "yandex.ru",
-                playStore to "play.google.com",
-                "RuStore" to "www.rustore.ru",
-            ).forEach { (service, host) ->
-                showWebService(service)
-                compose.onNodeWithText(service).assertIsDisplayed().performSemanticsAction(
-                    androidx.compose.ui.semantics.SemanticsActions.OnClick,
-                ) {
-                    it()
-                }
+            org.junit.Assert.assertTrue(intercepted.isEmpty())
+            val urlServices = listOf(
+                Triple("GOOGLE", "www.google.com", "q"),
+                Triple("YANDEX", "yandex.ru", "text"),
+                Triple("DUCKDUCKGO", "duckduckgo.com", "q"),
+                Triple("GOOGLE_PLAY", "play.google.com", "q"),
+                Triple("RUSTORE", "www.rustore.ru", "query"),
+                Triple("PERPLEXITY", "www.perplexity.ai", "q"),
+                Triple("GEMINI", "gemini.google.com", "q"),
+            )
+            urlServices.forEachIndexed { index, (id, host, parameter) ->
+                showWebService(titles.getValue(id)).performClick()
                 compose.waitForIdle()
-                val uri = intercepted!!.data!!
-                org.junit.Assert.assertEquals(
-                    host,
-                    uri.host,
-                )
-                val parameter = when (service) {
-                    "Yandex" -> "text"
-                    "RuStore" -> "query"
-                    else -> "q"
+                org.junit.Assert.assertEquals(index + 1, intercepted.size)
+                val intent = intercepted.last()
+                val uri = requireNotNull(intent.data)
+                org.junit.Assert.assertEquals(Intent.ACTION_VIEW, intent.action)
+                org.junit.Assert.assertEquals(host, uri.host)
+                org.junit.Assert.assertEquals(query, uri.getQueryParameter(parameter))
+                if (id == "RUSTORE") {
+                    org.junit.Assert.assertNotNull(intent.getPackage())
+                    org.junit.Assert.assertNotEquals("ru.vk.store", intent.getPackage())
                 }
-                org.junit.Assert.assertEquals(
-                    query,
-                    uri.getQueryParameter(parameter),
-                )
-                if (service == "RuStore") {
-                    org.junit.Assert.assertNotNull(intercepted!!.getPackage())
-                    org.junit.Assert.assertNotEquals(
-                        "ru.vk.store",
-                        intercepted!!.getPackage(),
-                    )
-                }
-                if (service == playStore) {
-                    org.junit.Assert.assertEquals(
-                        "apps",
-                        uri.getQueryParameter("c"),
-                    )
+                if (id == "GOOGLE_PLAY") {
+                    org.junit.Assert.assertEquals("apps", uri.getQueryParameter("c"))
+                    org.junit.Assert.assertEquals("com.android.vending", intent.getPackage())
                 }
             }
-            showWebService("ChatGPT")
-            val previous = intercepted
-            val installed =
-                activity.packageManager.getLaunchIntentForPackage("com.openai.chatgpt") != null
-            compose.onNodeWithText("ChatGPT").assertIsDisplayed().performSemanticsAction(
-                androidx.compose.ui.semantics.SemanticsActions.OnClick,
-            ) {
-                it()
+            val assistants = listOf(
+                Triple("CHATGPT", "com.openai.chatgpt", "https://chatgpt.com/"),
+                Triple("CLAUDE", "com.anthropic.claude", "https://claude.ai/"),
+            )
+            assistants.forEachIndexed { index, (id, appPackage, website) ->
+                showWebService(titles.getValue(id)).performClick()
+                compose.waitForIdle()
+                org.junit.Assert.assertEquals(urlServices.size + index + 1, intercepted.size)
+                val launch = intercepted.last()
+                if (launch.action == Intent.ACTION_SEND) {
+                    org.junit.Assert.assertEquals("CHATGPT", id)
+                    org.junit.Assert.assertEquals(query, launch.getStringExtra(Intent.EXTRA_TEXT))
+                    org.junit.Assert.assertEquals(appPackage, launch.`package`)
+                } else {
+                    if (activity.packageManager.getLaunchIntentForPackage(appPackage) != null) {
+                        org.junit.Assert.assertEquals(Intent.ACTION_MAIN, launch.action)
+                        org.junit.Assert.assertEquals(appPackage, launch.component?.packageName)
+                    } else {
+                        org.junit.Assert.assertEquals(Intent.ACTION_VIEW, launch.action)
+                        org.junit.Assert.assertEquals(website, launch.dataString)
+                    }
+                    org.junit.Assert.assertFalse(launch.hasExtra(Intent.EXTRA_TEXT))
+                    compose.runOnUiThread {
+                        val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
+                        org.junit.Assert.assertEquals(
+                            query,
+                            clipboard.primaryClip!!
+                                .getItemAt(0)
+                                .text
+                                .toString(),
+                        )
+                    }
+                }
             }
+            compose.onNode(hasSetTextAction()).performTextReplacement("ru.yandex.yandexmaps")
+            showWebService(titles.getValue("RUSTORE")).performClick()
             compose.waitForIdle()
-            if (installed && intercepted?.action == Intent.ACTION_SEND) {
-                org.junit.Assert.assertEquals(query, intercepted!!.getStringExtra(Intent.EXTRA_TEXT))
-                org.junit.Assert.assertEquals("com.openai.chatgpt", intercepted!!.`package`)
-            } else if (installed) {
-                org.junit.Assert.assertEquals(
-                    Intent.ACTION_MAIN,
-                    intercepted!!.action,
-                )
-                org.junit.Assert.assertEquals(
-                    "com.openai.chatgpt",
-                    intercepted!!.component!!.packageName,
-                )
-                compose.runOnUiThread {
-                    val clipboard = activity.getSystemService(
-                        android.content.ClipboardManager::class.java,
-                    )
-                    org.junit.Assert.assertEquals(
-                        query,
-                        clipboard.primaryClip!!
-                            .getItemAt(0)
-                            .text
-                            .toString(),
-                    )
-                }
-            } else {
-                compose.onNodeWithText("Install the ChatGPT app to open it").assertIsDisplayed()
-                org.junit.Assert.assertSame(
-                    previous,
-                    intercepted,
-                )
-            }
+            org.junit.Assert.assertEquals(urlServices.size + assistants.size + 1, intercepted.size)
+            val ruStore = intercepted.last()
+            org.junit.Assert.assertEquals(Intent.ACTION_VIEW, ruStore.action)
+            org.junit.Assert.assertEquals("ru.vk.store", ruStore.`package`)
+            org.junit.Assert.assertEquals("rustore://apps.rustore.ru/app/ru.yandex.yandexmaps", ruStore.dataString)
             openAppSettings()
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Search services"))
             compose.onNodeWithText("Search services").performClick()
-            listOf(
-                "Google",
-                "Yandex",
-                playStore,
-                "RuStore",
-                "ChatGPT",
-            ).forEach { service ->
-                compose.onNode(hasScrollAction()).performScrollToNode(hasText(service))
-                val choice = compose.onNode(hasContentDescription(service) and isToggleable()).assertIsOn()
-                if (service in changed) choice.performClick().assertIsOff()
-            }
+            addedIds.forEach { id -> deleteActiveSearchService(titles.getValue(id)) }
+            compose.waitUntil(5000) { savedServiceIds() == initialIds }
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithContentDescription("Back").performClick()
         } finally {
@@ -1655,18 +1653,20 @@ class SearchFeaturesTest {
         }
     }
 
-    private fun showWebService(title: String) {
-        val result = hasText(title)
+    private fun showWebService(title: String): SemanticsNodeInteraction {
+        val result = hasText(title) and hasClickAction()
+        val tile = compose.onNode(result)
         val expand = hasContentDescription("More results in Web")
-        val grid = compose.onNode(hasScrollAction())
+        val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         compose.waitUntil(5000) {
             compose.onAllNodes(result or expand).fetchSemanticsNodes().isNotEmpty()
         }
-        if (compose.onAllNodes(result).fetchSemanticsNodes().isEmpty()) {
-            grid.performScrollToNode(expand)
-            compose.onNode(expand).performClick()
+        grid.performScrollToNode(result or expand)
+        if (!tile.isDisplayed()) {
+            compose.onNode(expand).assertIsEnabled().performClick()
+            grid.performScrollToNode(result)
         }
-        grid.performScrollToNode(result)
+        return tile.assertIsDisplayed()
     }
 
     @Test

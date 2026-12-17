@@ -14,6 +14,7 @@ import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.data.preferences.PreferencesStore
 import com.simad.global_search.data.preferences.SettingsTransfer
+import com.simad.global_search.data.web.WebsiteArtwork
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -67,7 +68,13 @@ class SettingsImportReviewTest {
             }
             val folders = IndexedFolders(preferences, AndroidFolderPermissions(target), preferences, scope, Dispatchers.IO)
             val viewModel = withContext(Dispatchers.Main) {
-                SettingsViewModel(preferences, device, folders, SettingsTransfer(target, Dispatchers.IO))
+                SettingsViewModel(
+                    preferences,
+                    device,
+                    folders,
+                    SettingsTransfer(target, Dispatchers.IO),
+                    WebsiteArtwork { MutableStateFlow(emptyMap()) },
+                )
             }
             model = viewModel
             val uri = Uri.fromFile(file)

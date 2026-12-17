@@ -580,7 +580,7 @@ class LocalToolsTest {
             event(
                 "Project past",
                 google,
-                now - 7_200_000,
+                now - 10_800_000,
             )
             val futureDay = LocalDate.now().plusDays(3)
             event(
@@ -693,7 +693,7 @@ class LocalToolsTest {
                         )!!,
                 ).optInt(
                     "upcomingCount",
-                    2,
+                    SearchPreferences().upcomingCount,
                 )
 
             fun openCalendarSettings() {
@@ -731,6 +731,12 @@ class LocalToolsTest {
             }
             compose.onNode(countdown, useUnmergedTree = true).assertDoesNotExist()
 
+            fun switchToday(enabled: Boolean) {
+                compose.onNode(verticalGrid).performScrollToNode(hasText("Show all events today"))
+                val toggle = compose.onNodeWithText("Show all events today")
+                if (enabled) toggle.assertIsOff().performClick() else toggle.assertIsOn().performClick()
+            }
+
             fun changeUpcomingCount(newCount: Int) {
                 openCalendarSettings()
                 compose.onNode(verticalGrid).performScrollToNode(hasText("Events in preview"))
@@ -739,6 +745,9 @@ class LocalToolsTest {
                 compose.onNodeWithContentDescription("Back").performClick()
                 closeCalendarSettings()
             }
+            openCalendarSettings()
+            switchToday(enabled = false)
+            closeCalendarSettings()
             try {
                 changeUpcomingCount(1)
                 compose.waitUntil(5000) {
@@ -809,8 +818,9 @@ class LocalToolsTest {
                     now + 1_800_000L,
                     DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
                 )
+                val ongoingLabel = context.getString(R.string.calendar_result_time_and_name, ongoingTime, "Проекты")
                 val time = compose
-                    .onNode(hasText(ongoingTime) and hasAnyAncestor(ongoingCardSelector), useUnmergedTree = true)
+                    .onNode(hasText(ongoingLabel) and hasAnyAncestor(ongoingCardSelector), useUnmergedTree = true)
                     .fetchSemanticsNode()
                     .boundsInRoot
                 assertEquals(ring.center.y, time.center.y, 1f)
@@ -827,28 +837,24 @@ class LocalToolsTest {
             openCalendarSettings()
             val names = "Show calendar name"
             compose.onNode(verticalGrid).performScrollToNode(hasText(names))
-            compose.onNodeWithText(names).assertIsOff().performClick()
-            closeCalendarSettings()
-            compose.onNode(verticalGrid).performScrollToNode(hasText(" · Работа", substring = true))
-            compose.onNodeWithText(" · Работа", substring = true).assertIsDisplayed()
-            capture("calendar-name-enabled")
-            openCalendarSettings()
-            compose.onNode(verticalGrid).performScrollToNode(hasText(names))
             compose.onNodeWithText(names).assertIsOn().performClick()
             closeCalendarSettings()
+            compose.onNode(verticalGrid).performScrollToNode(hasText(review))
+            compose.onNodeWithText(" · Работа", substring = true).assertDoesNotExist()
+            openCalendarSettings()
+            compose.onNode(verticalGrid).performScrollToNode(hasText(names))
+            compose.onNodeWithText(names).assertIsOff().performClick()
+            closeCalendarSettings()
+            val namedReview = hasText(review) and hasText(" · Работа", substring = true)
+            compose.onNode(verticalGrid).performScrollToNode(namedReview)
+            compose.onNode(namedReview).assertIsDisplayed()
+            capture("calendar-name-enabled")
             val today = LocalDate
                 .now()
                 .atStartOfDay(ZoneOffset.UTC)
                 .toInstant()
                 .toEpochMilli()
             val fullDay = event("Выезд команды", yandex, today, allDay = true, location = "Лофт на набережной")
-
-            fun switchToday(enabled: Boolean) {
-                compose.onNode(verticalGrid).performScrollToNode(hasText("Show all events today"))
-                val toggle = compose.onNodeWithText("Show all events today")
-                if (enabled) toggle.assertIsOff().performClick() else toggle.assertIsOn().performClick()
-            }
-
             try {
                 openCalendarSettings()
                 switchToday(enabled = true)
@@ -857,9 +863,6 @@ class LocalToolsTest {
                 compose.onNodeWithText("Выезд команды").assertIsDisplayed()
                 capture("calendar-dense-day")
             } finally {
-                openCalendarSettings()
-                switchToday(enabled = false)
-                closeCalendarSettings()
                 context.contentResolver.delete(fullDay, null, null)
             }
             compose.onNode(hasSetTextAction()).performTextReplacement("calendar: from ${pastDay.minusDays(1)} to $pastDay")

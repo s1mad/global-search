@@ -29,7 +29,7 @@ data class SearchPreferences(
     val iconCornerRadius: Float = IconCorners.DEFAULT_RADIUS,
     val calendarIds: Set<Long>? = null,
     val calendarDays: Int = 30,
-    val upcomingCount: Int = 2,
+    val upcomingCount: Int = 3,
     val calendarDisplay: CalendarDisplay = CalendarDisplay(),
     val calendarWidgetEnabled: Boolean = true,
     val fileContents: Boolean = true,

@@ -52,7 +52,6 @@ object SettingsChanges {
                     CalendarDisplayFlag.AllToday -> display.copy(allToday = enabled)
                     CalendarDisplayFlag.Countdown -> display.copy(countdown = enabled)
                     CalendarDisplayFlag.Ongoing -> display.copy(highlightOngoing = enabled)
-                    CalendarDisplayFlag.Progress -> display.copy(showProgress = enabled)
                     CalendarDisplayFlag.Name -> display.copy(showCalendarName = enabled)
                 },
             )
@@ -62,8 +61,8 @@ object SettingsChanges {
             value.copy(calendarDisplay = value.calendarDisplay.copy(colorSource = change.source))
         }
 
-        is SettingsEvent.CalendarPastHours -> {
-            value.copy(calendarDisplay = value.calendarDisplay.copy(pastHours = change.hours.coerceIn(CalendarDisplay.pastHourRange)))
+        is SettingsEvent.CalendarPastMinutes -> {
+            value.copy(calendarDisplay = value.calendarDisplay.copy(pastMinutes = change.minutes.coerceIn(CalendarDisplay.pastMinuteRange)))
         }
 
         is SettingsEvent.CalendarCountdownHours -> {

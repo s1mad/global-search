@@ -126,7 +126,6 @@ internal object SettingsCatalog {
                 add(SettingsItem(SettingId.CALENDAR_COUNTDOWN_WINDOW.id, settingsText(R.string.calendar_countdown_window), destination = SettingsSection.CALENDAR_COUNTDOWN))
                 add(SettingsItem(SettingId.CALENDAR_SOON.id, settingsText(R.string.calendar_soon), destination = SettingsSection.CALENDAR_SOON))
                 add(SettingsItem(SettingId.CALENDAR_ONGOING.id, settingsText(R.string.calendar_highlight_ongoing)))
-                add(SettingsItem(SettingId.CALENDAR_PROGRESS.id, settingsText(R.string.calendar_progress)))
                 add(SettingsItem(SettingId.CALENDAR_COLORS.id, settingsText(R.string.calendar_event_colors), destination = SettingsSection.CALENDAR_COLORS))
                 add(SettingsItem(SettingId.CALENDAR_NAME.id, settingsText(R.string.calendar_show_name)))
             },
@@ -182,9 +181,8 @@ internal object SettingsCatalog {
                 ResultExpansion.options.forEach { limit -> add(SettingsItem("expanded:$limit", SettingsText { limit.toString() }, context = choiceContext)) }
             },
             SettingsSection.CALENDAR_PAST to buildList {
-                add(SettingsItem("calendarPastSlider", settingsText(R.string.calendar_past_period)))
-                add(SettingsItem("calendarPastHours", settingsText(R.string.calendar_past_custom_hours)))
-                add(SettingsItem("calendarPastApply", settingsText(R.string.calendar_past_apply), context = settingsText(R.string.calendar_past_period)))
+                val choiceContext = settingsText(title(SettingsSection.CALENDAR_PAST))
+                CalendarDisplay.pastMinutePresets.forEach { add(SettingsItem("calendarPastMinutes:$it", calendarPastText(it), context = choiceContext)) }
             },
             SettingsSection.CALENDAR_PREVIEW to buildList {
                 val choiceContext = settingsText(title(SettingsSection.CALENDAR_PREVIEW))
@@ -282,6 +280,12 @@ internal object SettingsCatalog {
         resource: Int,
         value: Int,
     ) = SettingsText { it.resources.getQuantityString(resource, value, value) }
+
+    fun calendarPastText(minutes: Int): SettingsText = if (minutes > 0 && minutes % 60 == 0) {
+        quantityText(R.plurals.calendar_hours, minutes / 60)
+    } else {
+        calendarSoonText(minutes)
+    }
 
     fun calendarSoonText(minutes: Int) = SettingsText { context ->
         if (minutes == 0) {

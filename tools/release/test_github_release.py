@@ -104,6 +104,7 @@ def mock_gh(args):
             "id": 10,
             "tag_name": fields["tag_name"],
             "target_commitish": fields["target_commitish"],
+            "name": fields["name"],
             "draft": fields["draft"] == "true",
             "prerelease": fields["prerelease"] == "true",
             "body": fields["body"],
@@ -157,7 +158,7 @@ class ReleaseTest(unittest.TestCase):
         self.git("config", "user.email", "test@example.invalid")
         self.set_version("0.0.1", "1")
         self.bootstrap = self.commit("Initialize version metadata")
-        self.target = self.commit("Advance master before the first release")
+        self.target = self.commit("feat(search): show baseline search results")
         self.state = self.root / ".state.json"
         self.state.write_text("{}")
         self.output = self.root / ".output"
@@ -388,6 +389,16 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(self.run_release("version"), "value=0.1.0\ncode=3\n")
         release = {"RELEASE_VERSION": "0.1.0", "RELEASE_SHA": merged}
         self.run_release("draft", **release)
+        draft = json.loads(self.state.read_text())["releases"][-1]
+        self.assertEqual(draft["name"], "Global Search 0.1.0")
+        self.assertIn("show baseline search results", draft["body"].lower())
+        self.assertIn(f"https://github.com/{REPO}/releases/download/v0.1.0/global-search-0.1.0.apk", draft["body"])
+        self.assertIn(f"https://github.com/{REPO}/commits/{merged}", draft["body"])
+        self.assertIn(f"https://github.com/{REPO}/tree/{merged}", draft["body"])
+        self.assertNotIn("Nightly", draft["body"])
+        self.assertTrue(draft["body"].endswith(
+            f"<!-- global-search-stable:v0.1.0:{merged} -->\n<!-- release-run:123 -->"
+        ))
         self.git("reset", "--hard", latest)
         self.assertEqual(self.run_release("pending", GITHUB_SHA=latest), f"sha={merged}\n")
         apk = self.root / "global-search-0.1.0.apk"
@@ -418,7 +429,7 @@ class ReleaseTest(unittest.TestCase):
         state = self.prepare_pr("0.2.0")
         state["pr"].update(state="closed", merge_commit_sha=merged, merged_at="2026-01-01")
         self.state.write_text(json.dumps(state))
-        latest = self.commit("Changes after the release PR")
+        latest = self.commit("fix(search): refine selection after first release")
         retry = {"GITHUB_RUN_ATTEMPT": "2"}
         self.assertEqual(self.run_release("pending", **retry), f"sha={merged}\n")
         self.run_release("pending", status=1, GITHUB_RUN_ID="124", **retry)
@@ -440,9 +451,29 @@ class ReleaseTest(unittest.TestCase):
         self.state.write_text(json.dumps(state))
         self.run_release("pending", status=1, **retry)
         self.assertEqual(self.run_release("pending", GITHUB_RUN_ID="127"), f"sha={later}\n")
-        self.run_release("draft", RELEASE_VERSION="0.3.0", RELEASE_SHA=later, GITHUB_RUN_ID="126")
+        next_release = {"RELEASE_VERSION": "0.3.0", "RELEASE_SHA": later, "GITHUB_RUN_ID": "126"}
+        state["tags"]["v0.2.0"] = latest
+        self.state.write_text(json.dumps(state))
+        self.run_release("draft", status=1, **next_release)
+        self.assertEqual(len(json.loads(self.state.read_text())["releases"]), 1)
+
+        state["tags"]["v0.2.0"] = merged
+        self.state.write_text(json.dumps(state))
+        self.run_release("draft", **next_release)
+        draft = json.loads(self.state.read_text())["releases"][-1]
+        self.assertEqual(draft["name"], "Global Search 0.3.0")
+        self.assertIn("refine selection after first release", draft["body"].lower())
+        self.assertIn(f"https://github.com/{REPO}/compare/{merged}...{later}", draft["body"])
+        self.assertNotIn("show baseline search results", draft["body"].lower())
         self.run_release("pending", status=1, **retry)
         self.assertEqual(json.loads(self.state.read_text())["publishes"], 1)
+
+    def test_stable_draft_requires_current_changelog_entry(self):
+        self.set_version("0.1.0", "2")
+        (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## 0.1.0\n\n## 0.0.1\n\nOld notes.\n")
+        merged = self.commit("chore(master): release 0.1.0")
+        self.run_release("draft", status=1, RELEASE_VERSION="0.1.0", RELEASE_SHA=merged)
+        self.assertEqual(json.loads(self.state.read_text())["releases"], [])
 
     def test_first_stable_refuses_foreign_draft_and_unexpected_assets(self):
         self.set_version("0.1.0", "2")

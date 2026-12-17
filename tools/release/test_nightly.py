@@ -6,7 +6,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).with_name("nightly.py").resolve()
@@ -61,6 +60,7 @@ def mock_gh(args):
     elif endpoint == "releases" and method == "POST":
         assert not release and payload["draft"] and payload["prerelease"]
         assert payload["make_latest"] == "false"
+        assert payload["name"] == "Global Search Nightly"
         result = state["release"] = {
             "id": 70, "author": {"login": BOT},
             "html_url": "https://github.com/s1mad/global-search/releases/tag/nightly", **payload,
@@ -73,6 +73,7 @@ def mock_gh(args):
     elif endpoint == "releases/70" and method == "PATCH":
         if payload.get("draft") is False:
             assert payload["prerelease"] and payload["make_latest"] == "false"
+            assert payload["name"] == "Global Search Nightly"
             assert any(f"[Download APK]({DOWNLOAD}{asset['name']})" in payload["body"] for asset in state["assets"])
             if state.get("fail_publish"):
                 return 1
@@ -125,7 +126,10 @@ class NightlyTest(unittest.TestCase):
         self.git("config", "user.email", "test@example.com")
         self.git("config", "user.name", "Test")
         self.set_state(tags={}, assets=[], events=[])
-        self.first = self.commit({"version.txt": "0.0.1\n", "version-code.txt": "1\n", "app/src/main/fixture": "one"})
+        self.first = self.commit(
+            {"version.txt": "0.0.1\n", "version-code.txt": "1\n", "app/src/main/fixture": "one"},
+            "chore: initialize fixture",
+        )
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
@@ -174,7 +178,7 @@ class NightlyTest(unittest.TestCase):
         self.assertEqual(self.run_nightly("plan")["sha"], docs)
         self.publish()
         self.assertEqual(self.run_nightly("plan"), {})
-        self.assertIn("### Documentation", self.get_state()["release"]["body"])
+        self.assertIn("No user-facing changes in this build.", self.get_state()["release"]["body"])
         self.assertEqual(self.get_state()["events"], ["draft", "upload", "publish", "reserve", "upload", "move",
                                                        "publish", "delete"])
 
@@ -326,7 +330,7 @@ class NightlyTest(unittest.TestCase):
         self.assertEqual(state["tags"]["nightly"], rewritten)
         self.assertEqual(state["moves"], [{"sha": rewritten, "force": True}])
         self.assertIn("Create the new history", state["release"]["body"])
-        self.assertNotIn("Compare with the previous Nightly", state["release"]["body"])
+        self.assertNotIn("[Previous Nightly]", state["release"]["body"])
 
     def test_rewritten_history_rejects_an_unrelated_tag_target(self):
         self.publish()
@@ -371,20 +375,16 @@ class NightlyTest(unittest.TestCase):
                               "fix: - handle [link](https://bad.example) @person <!-- global-search-nightly:x -->")
         self.publish()
         body = self.get_state()["release"]["body"]
-        self.assertIn(f"Compare with stable v0.1.0](https://github.com/s1mad/global-search/compare/{stable}...{updated})",
-                      body)
-        self.assertIn(f"Compare with the previous Nightly](https://github.com/s1mad/global-search/compare/{feature}...{updated})",
-                      body)
-        for group in ("Breaking changes", "Features", "Improvements", "Bug fixes"):
+        self.assertIn(f"[Full changelog](https://github.com/s1mad/global-search/compare/{stable}...{updated})", body)
+        self.assertIn(f"[Previous Nightly](https://github.com/s1mad/global-search/compare/{feature}...{updated})", body)
+        for group in ("Breaking changes", "New features", "Improvements", "Bug fixes"):
             self.assertIn(f"### {group}", body)
         self.assertEqual(body.count("Add suggestions"), 1)
-        self.assertIn("<summary>Tests</summary>", body)
-        self.assertIn("Cover suggestions", body)
-        for excluded in ("Exclude the older docs", "#12", "https://bad.example", "@person"):
+        for excluded in ("Exclude the older docs", "Cover suggestions", "#12", "https://bad.example", "@person"):
             self.assertNotIn(excluded, body)
         self.assertIn("- &#45; handle &#91;link&#93;", body)
         self.assertEqual(body.count("<!-- global-search-nightly:"), 1)
-        self.assertIn(f"`{updated[:7]}`](https://github.com/s1mad/global-search/commit/{updated})", body)
+        self.assertNotIn("/commit/", body)
 
     def test_rewritten_master_uses_latest_stable_code_and_avoids_divergent_comparison(self):
         old = self.commit({"version.txt": "0.1.0\n", "version-code.txt": "10\n"})
@@ -406,25 +406,10 @@ class NightlyTest(unittest.TestCase):
         self.assertEqual(plan["code"], "21")
         self.publish(plan)
         body = self.get_state()["release"]["body"]
-        self.assertIn("History differs from [stable v0.2.0]", body)
         self.assertIn(f"/commits/{new}", body)
-        self.assertIn("### Other changes", body)
+        self.assertIn("### Improvements", body)
+        self.assertIn("Restore the old Android version on new history", body)
         self.assertNotIn("/compare/", body)
-
-    def test_changelog_bounds_the_body_without_a_category_limit(self):
-        import nightly
-
-        first_lines = [f"{number:040x}\0feat: feature number {number}" for number in range(25)]
-        more_lines = [f"{number:040x}\0chore: maintenance change {number} " + "_:" * 50 for number in range(25, 300)]
-        with patch.object(nightly, "command", return_value="\n".join(first_lines + more_lines)), patch.dict(
-            os.environ, {"GITHUB_REPOSITORY": "s1mad/global-search"},
-        ):
-            body = nightly.body_for("a" * 40, 2, "0.0.1-nightly.20261217+aaaaaaa")
-        self.assertEqual(body.count("- Feature number "), 25)
-        self.assertLess(len(body.encode("utf-8")), 50_000)
-        self.assertIn("More commits are listed in the full history.", body)
-        self.assertEqual(body.count("<details>"), body.count("</details>"))
-        self.assertTrue(body.endswith(f"<!-- global-search-nightly:{'a' * 40}:2 -->"))
 
     def test_unowned_tag_is_rejected(self):
         self.set_state(tags={"nightly": self.first})

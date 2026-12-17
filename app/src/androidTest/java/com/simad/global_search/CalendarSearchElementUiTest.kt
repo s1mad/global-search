@@ -9,15 +9,21 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.LocaleList
 import android.provider.CalendarContract
+import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalConfiguration
@@ -39,6 +45,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.CalendarColorSource
 import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.SearchPreferences
@@ -60,6 +67,10 @@ import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.settings.presentation.CalendarDisplayFlag
 import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
+import com.simad.global_search.ui.theme.AnimationPolicyProvider
+import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.ui.theme.searchResultColor
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -68,6 +79,9 @@ import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Month
+import java.time.ZoneOffset
+import java.time.format.TextStyle
 import java.util.Locale
 
 @OptIn(ExperimentalTestApi::class)
@@ -80,6 +94,7 @@ class CalendarSearchElementUiTest {
         shape: SearchElementShape,
         indicator: CalendarIndicator?,
         preferences: SearchPreferences,
+        selected: Boolean = false,
         onClick: (SearchResult) -> Unit = {},
     ) {
         val state = SearchUiState(preferences = preferences)
@@ -91,7 +106,7 @@ class CalendarSearchElementUiTest {
                 firstInSection = true,
                 separateDay = false,
             ),
-            selected = false,
+            selected = selected,
             actions = SearchResultActions(
                 execute = { onClick(it.result) },
                 convert = { _, _ -> null },
@@ -111,27 +126,29 @@ class CalendarSearchElementUiTest {
     fun longTitlesAndLargeFontsKeepTheDateAndProgressAlignedInA72DpCard() {
         val title = "Release planning with all teams and several updates before the launch"
         val time = "09:00–10:00"
-        val status = "In progress"
+        val status = "Status fixture"
+        val locale = mutableStateOf(english)
         val fontScale = mutableStateOf(1f)
-        val ongoing = context.getString(R.string.calendar_ongoing)
         var opens = 0
         compose.setContent {
-            val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalDensity provides Density(density, fontScale.value)) {
-                MaterialTheme {
-                    Column(modifier = Modifier.width(312.dp)) {
-                        CalendarSearchElement(
-                            title = title,
-                            date = LocalDate.of(2026, 11, 27),
-                            timeLabel = time,
-                            shape = SearchElementShape.Single,
-                            modifier = Modifier.testTag("calendar-card"),
-                            statusLabel = status,
-                            eventAccent = EventAccent.ONGOING,
-                            progress = 0.5f,
-                            selected = true,
-                            onClick = { opens++ },
-                        )
+            WithLocale(locale.value) {
+                val density = LocalDensity.current.density
+                CompositionLocalProvider(LocalDensity provides Density(density, fontScale.value)) {
+                    MaterialTheme {
+                        Column(modifier = Modifier.width(312.dp)) {
+                            CalendarSearchElement(
+                                title = title,
+                                date = LocalDate.of(2026, 11, 27),
+                                timeLabel = time,
+                                shape = SearchElementShape.Single,
+                                modifier = Modifier.testTag("calendar-card"),
+                                statusLabel = status,
+                                eventAccent = EventAccent.ONGOING,
+                                progress = 0.5f,
+                                selected = true,
+                                onClick = { opens++ },
+                            )
+                        }
                     }
                 }
             }
@@ -140,33 +157,38 @@ class CalendarSearchElementUiTest {
         val inset = with(compose.density) { 12.dp.toPx() }
         val cardHeight = with(compose.density) { 72.dp.toPx() }
         val square = with(compose.density) { 48.dp.toPx() }
-        for (scale in listOf(1f, 1.5f, 2f)) {
-            compose.runOnIdle { fontScale.value = scale }
-            val bounds = card.assertIsSelected().fetchSemanticsNode().boundsInRoot
-            val badge = checkNotNull(compose.onNodeWithText("27", useUnmergedTree = true).fetchSemanticsNode().parent).boundsInRoot
-            val titleBounds = textBounds(title)
-            val monthBounds = textBounds("Nov")
-            val timeBounds = textBounds(time)
-            val statusBounds = textBounds(status)
-            val ring = compose
-                .onNodeWithContentDescription(ongoing, useUnmergedTree = true)
-                .assertIsDisplayed()
-                .fetchSemanticsNode()
-                .boundsInRoot
-            assertEquals("Font scale $scale", cardHeight, bounds.height, 1f)
-            assertEquals(square, badge.width, 1f)
-            assertEquals(square, badge.height, 1f)
-            assertEquals(inset, badge.left - bounds.left, 1f)
-            assertEquals(inset, badge.top - bounds.top, 1f)
-            assertEquals(inset, titleBounds.left - badge.right, 1f)
-            assertEquals(badge.top, titleBounds.top, 1f)
-            assertTrue(monthBounds.height > 0f && monthBounds.bottom <= badge.bottom)
-            assertTrue(titleBounds.bottom <= timeBounds.top)
-            assertEquals(badge.bottom, ring.bottom, 1f)
-            assertEquals(inset, bounds.right - ring.right, 1f)
-            assertEquals(ring.right, titleBounds.right, 1f)
-            assertEquals(ring.center.y, timeBounds.center.y, 1f)
-            assertEquals(ring.center.y, statusBounds.center.y, 1f)
+        for (language in listOf(english, russian)) {
+            val ongoing = context.withLocale(language).getString(R.string.calendar_ongoing)
+            val month = Month.NOVEMBER.getDisplayName(TextStyle.SHORT, language).trimEnd('.')
+            compose.runOnIdle { locale.value = language }
+            for (scale in listOf(1f, 1.5f, 2f)) {
+                compose.runOnIdle { fontScale.value = scale }
+                val bounds = card.assertIsSelected().fetchSemanticsNode().boundsInRoot
+                val badge = checkNotNull(compose.onNodeWithText("27", useUnmergedTree = true).fetchSemanticsNode().parent).boundsInRoot
+                val titleBounds = textBounds(title)
+                val monthBounds = textBounds(month)
+                val timeBounds = textBounds(time)
+                val statusBounds = textBounds(status)
+                val ring = compose
+                    .onNodeWithContentDescription(ongoing, useUnmergedTree = true)
+                    .assertIsDisplayed()
+                    .fetchSemanticsNode()
+                    .boundsInRoot
+                assertEquals("${language.toLanguageTag()} at font scale $scale", cardHeight, bounds.height, 1f)
+                assertEquals(square, badge.width, 1f)
+                assertEquals(square, badge.height, 1f)
+                assertEquals(inset, badge.left - bounds.left, 1f)
+                assertEquals(inset, badge.top - bounds.top, 1f)
+                assertEquals(inset, titleBounds.left - badge.right, 1f)
+                assertEquals(badge.top, titleBounds.top, 1f)
+                assertTrue(monthBounds.height > 0f && monthBounds.bottom <= badge.bottom)
+                assertTrue(titleBounds.bottom <= timeBounds.top)
+                assertEquals(badge.bottom, ring.bottom, 1f)
+                assertEquals(inset, bounds.right - ring.right, 1f)
+                assertEquals(ring.right, titleBounds.right, 1f)
+                assertEquals(ring.center.y, timeBounds.center.y, 1f)
+                assertEquals(ring.center.y, statusBounds.center.y, 1f)
+            }
         }
         card.performClick()
         compose.runOnIdle { assertEquals(1, opens) }
@@ -174,12 +196,11 @@ class CalendarSearchElementUiTest {
 
     @Test
     fun eventLabelsAndColorsFollowTheSuppliedCalendarPreferences() {
-        val allDay = context.getString(R.string.all_day)
-        val soon = context.getString(R.string.calendar_countdown_hours_minutes, 2, 5)
-        val finished = context.getString(R.string.calendar_finished_hours, 2)
-        val colors = lightColorScheme()
+        val locale = mutableStateOf(english)
+        val colors = mutableStateOf(lightColorScheme())
         val now = Instant.parse("2026-11-27T12:00:00Z").toEpochMilli()
-        val preferences = mutableStateOf(SearchPreferences())
+        val initialPreferences = SearchPreferences(calendarDisplay = CalendarDisplay(showCalendarName = false))
+        val preferences = mutableStateOf(initialPreferences)
         val events = listOf(
             event(title = "On call", allDay = true),
             event(title = "Daily sync", start = now + Duration.ofMinutes(125).toMillis()),
@@ -187,42 +208,146 @@ class CalendarSearchElementUiTest {
         )
         compose.setContent {
             val display = preferences.value.calendarDisplay
-            val indicators = CalendarTimeline(events, now, showAgenda = true, display = display).indicators(events)
-            MaterialTheme(colorScheme = colors) {
-                Column {
-                    events.forEachIndexed { index, result ->
+            val indicators = CalendarTimeline(events, now, showAgenda = true, display = display, zone = ZoneOffset.UTC).indicators(events)
+            WithLocale(locale.value) {
+                MaterialTheme(colorScheme = colors.value) {
+                    Column {
+                        events.forEachIndexed { index, result ->
+                            CalendarResultFixture(
+                                event = result,
+                                shape = when (index) {
+                                    0 -> SearchElementShape.TopEdge
+                                    events.lastIndex -> SearchElementShape.BottomEdge
+                                    else -> SearchElementShape.Middle
+                                },
+                                indicator = indicators[result.id],
+                                preferences = preferences.value,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        for (language in listOf(english, russian)) {
+            val localized = context.withLocale(language)
+            val allDay = localized.getString(R.string.all_day)
+            val soon = localized.getString(R.string.calendar_countdown_hours_minutes, 2, 5)
+            val finished = localized.getString(R.string.calendar_finished_hours, 2)
+            val calendarName = localized.getString(R.string.calendar_result_time_and_name, allDay, "Work")
+            for (scheme in listOf(lightColorScheme(), darkColorScheme())) {
+                compose.runOnIdle {
+                    locale.value = language
+                    colors.value = scheme
+                    preferences.value = initialPreferences
+                }
+                compose.onNodeWithText(allDay).assertIsDisplayed()
+                compose.onNodeWithText(soon).assertDoesNotExist()
+                compose.onNodeWithText(finished).assertDoesNotExist()
+                compose.runOnIdle {
+                    preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarCountdownHours(3))
+                    preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarPastMinutes(120))
+                }
+                compose.onNodeWithText(soon).assertIsDisplayed()
+                compose.onNodeWithText(finished).assertIsDisplayed()
+                val cardBefore = backgroundOf("On call")
+                val badgeBefore = backgroundOf("On call", badge = true)
+                compose.runOnIdle {
+                    preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarFlag(CalendarDisplayFlag.Name, true))
+                    preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarColors(CalendarColorSource.APP_THEME))
+                }
+                compose.onNodeWithText(calendarName).assertIsDisplayed()
+                assertEquals(scheme.surfaceContainerLow.toArgb(), cardBefore)
+                assertEquals(cardBefore, backgroundOf("On call"))
+                assertEquals(scheme.primaryContainer.toArgb(), backgroundOf("On call", badge = true))
+                assertNotEquals(badgeBefore, backgroundOf("On call", badge = true))
+            }
+        }
+    }
+
+    @Test
+    fun androidCalendarColorsOnlyChangeTheDateBadgeAcrossEventStates() {
+        val title = "Design review"
+        val start = Instant.parse("2026-11-27T12:00:00Z").toEpochMilli()
+        val red = 0xffe02828.toInt()
+        val green = 0xff008800.toInt()
+        val event = mutableStateOf(event(title = title, start = start, color = red))
+        val date = (event.value.details as SearchResultDetails.Calendar).event.startDate()
+        val dayText = date.dayOfMonth.toString()
+        val monthText = date.month.getDisplayName(TextStyle.SHORT, english)
+        val scheme = mutableStateOf(lightColorScheme())
+        val display = CalendarDisplay(showCalendarName = false, countdown = false)
+        val preferences = mutableStateOf(SearchPreferences(calendarDisplay = display))
+        val selected = mutableStateOf(false)
+        val offsetMinutes = mutableStateOf(-90L)
+        compose.setContent {
+            val result = event.value
+            val events = listOf(result)
+            val timeline = CalendarTimeline(
+                results = events,
+                now = start + Duration.ofMinutes(offsetMinutes.value).toMillis(),
+                showAgenda = true,
+                display = preferences.value.calendarDisplay,
+            )
+            WithLocale(english) {
+                AnimationPolicyProvider(AnimationPreferences(enabled = false)) {
+                    MaterialTheme(colorScheme = scheme.value) {
                         CalendarResultFixture(
                             event = result,
-                            shape = when (index) {
-                                0 -> SearchElementShape.TopEdge
-                                events.lastIndex -> SearchElementShape.BottomEdge
-                                else -> SearchElementShape.Middle
-                            },
-                            indicator = indicators[result.id],
+                            shape = SearchElementShape.Single,
+                            indicator = timeline.indicators(timeline.preview(limit = 3))[result.id],
                             preferences = preferences.value,
+                            selected = selected.value,
                         )
                     }
                 }
             }
         }
-        compose.onNodeWithText(allDay).assertIsDisplayed()
-        compose.onNodeWithText(soon).assertDoesNotExist()
-        compose.onNodeWithText(finished).assertDoesNotExist()
-        compose.runOnIdle {
-            preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarCountdownHours(3))
-            preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarPastHours(2))
+        val card = compose.onNode(hasText(title) and hasClickAction())
+        val local = context.withLocale(english)
+        val timeLabel = DateUtils.formatDateRange(local, start, start + Duration.ofHours(1).toMillis(), DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)
+        val time = compose.onNodeWithText(timeLabel, useUnmergedTree = true)
+        val progress = compose.onNodeWithContentDescription(local.getString(R.string.calendar_ongoing), useUnmergedTree = true)
+        for (colors in listOf(lightColorScheme(), darkColorScheme())) {
+            for (selection in listOf(false, true)) {
+                for (offset in listOf(-90L, -30L, 30L)) {
+                    compose.runOnIdle {
+                        scheme.value = colors
+                        selected.value = selection
+                        offsetMinutes.value = offset
+                        event.value = event(title = title, start = start, color = red)
+                        preferences.value = SearchPreferences(calendarDisplay = display)
+                    }
+                    val original = card.captureToImage().toPixelMap()
+                    val badgeBackground = original.badgeBackground()
+                    val redDayInk = dateInk(dayText, badgeBackground)
+                    val redMonthInk = dateInk(monthText, badgeBackground)
+                    assertEquals(colors.searchResultColor(selected = selection).toArgb(), original[original.width * 3 / 4, original.height / 2].toArgb())
+                    if (selection) card.assertIsSelected()
+                    if (!selection) {
+                        val timeColor = if (offset == -90L) colors.onSurfaceVariant else colors.primary
+                        assertTrue(time.captureToImage().toPixelMap().containsColor(timeColor))
+                    }
+                    if (offset > 0) {
+                        assertTrue(progress.captureToImage().toPixelMap().containsColor(colors.primary))
+                    } else {
+                        progress.assertDoesNotExist()
+                    }
+                    compose.runOnIdle { event.value = event(title = title, start = start, color = green) }
+                    val recolored = card.captureToImage().toPixelMap()
+                    val greenBackground = recolored.badgeBackground()
+                    assertNotEquals(badgeBackground.toArgb(), greenBackground.toArgb())
+                    assertNotEquals(redDayInk.toArgb(), dateInk(dayText, greenBackground).toArgb())
+                    assertNotEquals(redMonthInk.toArgb(), dateInk(monthText, greenBackground).toArgb())
+                    assertArrayEquals(original.pixelsOutsideBadge(), recolored.pixelsOutsideBadge())
+                    compose.runOnIdle {
+                        preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarColors(CalendarColorSource.APP_THEME))
+                    }
+                    val themed = card.captureToImage().toPixelMap()
+                    assertEquals(colors.primaryContainer.toArgb(), themed.badgeBackground().toArgb())
+                    assertArrayEquals(original.pixelsOutsideBadge(), themed.pixelsOutsideBadge())
+                }
+            }
         }
-        compose.onNodeWithText(soon).assertIsDisplayed()
-        compose.onNodeWithText(finished).assertIsDisplayed()
-        val colorBefore = backgroundOf("On call")
-        compose.runOnIdle {
-            preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarFlag(CalendarDisplayFlag.Name, true))
-            preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarColors(CalendarColorSource.APP_THEME))
-        }
-        compose.onNodeWithText("$allDay · Work").assertIsDisplayed()
-        val colorAfter = backgroundOf("On call")
-        assertEquals(colors.surfaceContainerLow.toArgb(), colorAfter)
-        assertNotEquals(colorBefore, colorAfter)
     }
 
     @Test
@@ -270,10 +395,9 @@ class CalendarSearchElementUiTest {
 
     @Test
     fun formatsTheProvidedDateInTheActiveLocale() {
-        val locale = mutableStateOf(Locale.ENGLISH)
+        val locale = mutableStateOf(english)
         compose.setContent {
-            val configuration = Configuration(LocalConfiguration.current).apply { setLocales(LocaleList(locale.value)) }
-            CompositionLocalProvider(LocalConfiguration provides configuration) {
+            WithLocale(locale.value) {
                 MaterialTheme {
                     CalendarSearchElement(
                         title = "Calendar fixture",
@@ -287,10 +411,30 @@ class CalendarSearchElementUiTest {
         }
         compose.onNodeWithText("1", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Jan", useUnmergedTree = true).assertIsDisplayed()
-        compose.runOnIdle { locale.value = Locale.forLanguageTag("ru") }
+        compose.runOnIdle { locale.value = russian }
         compose.onNodeWithText("1", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("янв", useUnmergedTree = true).assertIsDisplayed()
     }
+
+    @Composable
+    private fun WithLocale(
+        locale: Locale,
+        content: @Composable () -> Unit,
+    ) {
+        val context = LocalContext.current
+        val configuration = LocalConfiguration.current
+        val localized = remember(context, configuration, locale) { context.withLocale(locale) }
+        CompositionLocalProvider(
+            LocalContext provides localized,
+            LocalConfiguration provides localized.resources.configuration,
+            content = content,
+        )
+    }
+
+    private fun Context.withLocale(locale: Locale): Context = createConfigurationContext(Configuration(resources.configuration).apply { setLocales(LocaleList(locale)) })
+
+    private val english = Locale.forLanguageTag("en-US")
+    private val russian = Locale.forLanguageTag("ru-RU")
 
     private fun textBounds(text: String): Rect = compose
         .onNodeWithText(text, useUnmergedTree = true)
@@ -298,15 +442,60 @@ class CalendarSearchElementUiTest {
         .fetchSemanticsNode()
         .boundsInRoot
 
-    private fun backgroundOf(title: String): Int {
+    private fun backgroundOf(
+        title: String,
+        badge: Boolean = false,
+    ): Int {
         val image = compose.onNode(hasText(title) and hasClickAction()).captureToImage().toPixelMap()
-        return image[image.width * 3 / 4, image.height / 2].toArgb()
+        val x = if (badge) image.height / 4 else image.width * 3 / 4
+        return image[x, image.height / 2].toArgb()
+    }
+
+    private fun PixelMap.badgeBackground(): Color = this[height / 4, height / 2]
+
+    private fun PixelMap.pixelsOutsideBadge(): IntArray {
+        val badgeStart = with(compose.density) { AppDimensions.CardInset.roundToPx() }
+        val badgeSize = with(compose.density) { AppDimensions.BadgeSize.roundToPx() }
+        val badge = badgeStart until badgeStart + badgeSize
+        return IntArray(width * height) { index ->
+            val x = index % width
+            val y = index / width
+            if (x in badge && y in badge) 0 else this[x, y].toArgb()
+        }
+    }
+
+    private fun PixelMap.containsColor(color: Color): Boolean = (0 until height).any { y ->
+        (0 until width).any { x -> this[x, y].toArgb() == color.toArgb() }
+    }
+
+    private fun dateInk(
+        text: String,
+        background: Color,
+    ): Color {
+        val pixels = compose.onNodeWithText(text, useUnmergedTree = true).captureToImage().toPixelMap()
+        val base = background.luminance()
+        var highestContrast = 1f
+        var ink = background
+        for (y in 0 until pixels.height) {
+            for (x in 0 until pixels.width) {
+                val candidate = pixels[x, y]
+                val value = candidate.luminance()
+                val contrast = (maxOf(value, base) + 0.05f) / (minOf(value, base) + 0.05f)
+                if (contrast > highestContrast) {
+                    highestContrast = contrast
+                    ink = candidate
+                }
+            }
+        }
+        assertTrue("Rendered contrast for $text was $highestContrast", highestContrast >= 4.5f)
+        return ink
     }
 
     private fun event(
         title: String,
         allDay: Boolean = false,
         start: Long = 0L,
+        color: Int = 0xffe02828.toInt(),
     ) = SearchResult(
         id = title,
         title = title,
@@ -321,7 +510,7 @@ class CalendarSearchElementUiTest {
                 allDay = allDay,
                 calendarName = "Work",
                 account = "",
-                color = 0xffe02828.toInt(),
+                color = color,
                 location = "",
             ),
         ),

@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -48,6 +47,7 @@ import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.animationsEnabled
+import com.simad.global_search.ui.theme.calendarBadgeColors
 import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchResultColor
 import com.simad.global_search.ui.theme.toneAgainst
@@ -77,35 +77,25 @@ internal fun CalendarSearchElement(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val accent = calendarColor ?: colors.primary
-    val surface = if (eventAccent == EventAccent.ONGOING) colors.surfaceContainerHigh else colors.searchResultColor()
-    val accentOpacity = when {
-        eventAccent == EventAccent.ONGOING -> 0f
-        eventAccent == EventAccent.UPCOMING -> 0.08f
-        calendarColor != null -> 0.04f
-        else -> 0f
-    }
+    val badge = colors.calendarBadgeColors(calendarColor)
     val background by motionColorAsState(
         AnimationType.SEARCH_RESULTS,
-        targetValue = accent.copy(alpha = accentOpacity).compositeOver(surface),
+        targetValue = colors.searchResultColor(selected = selected),
         animationSpec = AppMotion.spatial(),
         label = "calendarEventBackground",
     )
-    val dateText by motionColorAsState(
-        AnimationType.SEARCH_RESULTS,
-        targetValue = if (calendarColor != null) {
-            toneAgainst(tint = calendarColor, background = colors.primaryContainer, fallback = colors.onPrimaryContainer)
-        } else {
-            colors.onPrimaryContainer
-        },
-        animationSpec = AppMotion.spatial(),
-        label = "calendarDateColor",
-    )
+    val foreground = if (selected) colors.onPrimaryContainer else colors.onSurface
+    val secondary = if (selected) foreground else colors.onSurfaceVariant
+    val timeColor = if (eventAccent == EventAccent.DEFAULT) {
+        secondary
+    } else {
+        toneAgainst(tint = colors.primary, background = background, fallback = foreground)
+    }
     Surface(
         onClick = onClick,
         shape = animatedGroupedRowShape(shape = shape.toComposeShape()),
         color = background,
-        contentColor = colors.onSurface,
+        contentColor = foreground,
         modifier = modifier
             .fillMaxWidth()
             .height(SearchElementHeight)
@@ -116,7 +106,10 @@ internal fun CalendarSearchElement(
             date = date,
             timeLabel = timeLabel,
             statusLabel = statusLabel,
-            dateText = dateText,
+            dateBackground = badge.background,
+            dateText = badge.foreground,
+            timeColor = timeColor,
+            statusColor = secondary,
             progress = progress,
         )
     }
@@ -128,7 +121,10 @@ private fun CalendarCardBody(
     date: LocalDate,
     timeLabel: String,
     statusLabel: String?,
+    dateBackground: Color,
     dateText: Color,
+    timeColor: Color,
+    statusColor: Color,
     progress: Float?,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -147,6 +143,7 @@ private fun CalendarCardBody(
     ) {
         SearchBadge(
             modifier = Modifier.size(AppDimensions.BadgeSize),
+            containerColor = dateBackground,
             contentColor = dateText,
         ) {
             Column(
@@ -192,7 +189,7 @@ private fun CalendarCardBody(
                     style = with(density) { fitCalendarLineStyle(style = typography.bodyMedium, height = CalendarProgressSize) },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = colors.onSurfaceVariant,
+                    color = timeColor,
                 )
                 if (statusLabel != null) {
                     AnimatedText(
@@ -201,7 +198,7 @@ private fun CalendarCardBody(
                         style = with(density) { fitCalendarLineStyle(style = typography.labelMedium, height = CalendarProgressSize) },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = colors.onSurfaceVariant,
+                        color = statusColor,
                     )
                 }
                 if (progress != null) {

@@ -65,7 +65,7 @@ class CalendarSearchProvider
                         start = start,
                         end = Long.MAX_VALUE,
                         zone = zone,
-                        includeEndAtStart = options.pastHours > 0,
+                        includeEndAtStart = options.pastMinutes > 0,
                     )
                 },
                 text = request.query,

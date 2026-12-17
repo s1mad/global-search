@@ -29,16 +29,33 @@ class CalendarTimelineTest {
         val display = CalendarDisplay(allToday = true)
         assertEquals(listOf(today, tomorrow), timeline(listOf(tomorrow, today), display).preview(2))
         assertEquals(listOf(today, laterToday), timeline(listOf(tomorrow, laterToday, today), display).preview(1))
-        assertEquals(listOf(today), timeline(listOf(tomorrow, laterToday, today)).preview(1))
+        assertEquals(listOf(today), timeline(listOf(tomorrow, laterToday, today), display.copy(allToday = false)).preview(1))
     }
 
     @Test
-    fun thePreviewAddsTheLastFinishedEventWhenRecentHistoryIsEnabled() {
-        val older = event("older", -135)
-        val recent = event("recent", -75)
+    fun keepsEveryRecentFinishIncludingTheExactBoundaryAndAnEventFromYesterday() {
+        val outside = event("outside", -181, end = -121)
+        val overnight = event("overnight", -1_000, end = -120)
+        val recent = event("recent", -60, end = -1)
+        val justEnded = event("just ended", -30, end = 0)
         val next = event("next", 15)
-        val display = CalendarDisplay(pastHours = 3)
-        assertEquals(listOf(recent, next), timeline(listOf(older, recent, next), display).preview(1))
+        val display = CalendarDisplay(allToday = false, pastMinutes = 120)
+        val events = listOf(recent, overnight, next, outside, recent, justEnded)
+
+        assertEquals(listOf(overnight, recent, justEnded), timeline(events, display).preview(1))
+        assertEquals(listOf(next), timeline(events, display.copy(pastMinutes = 0)).preview(1))
+    }
+
+    @Test
+    fun keepsOngoingAndAllDayEventsAndFillsOnlyTheRemainingPreviewSlots() {
+        val ongoing = event("ongoing", -30, end = 15)
+        val allDay = event("all day", -720, end = 720, allDay = true)
+        val tomorrow = event("tomorrow", 1440)
+        val dayAfter = event("day after", 2880)
+        val events = listOf(dayAfter, allDay, allDay, tomorrow, ongoing)
+
+        assertEquals(listOf(allDay, ongoing, tomorrow), timeline(events).preview(3))
+        assertEquals(listOf(allDay, ongoing), timeline(events, CalendarDisplay(allToday = false)).preview(1))
     }
 
     @Test
@@ -50,7 +67,7 @@ class CalendarTimelineTest {
         val justEnded = event("just ended", -60, end = 0)
         val inProgress = event("in progress", -59)
         val events = listOf(past, atLimit, archived, recent, justEnded, inProgress)
-        val indicators = timeline(events, CalendarDisplay(pastHours = 2)).indicators(events)
+        val indicators = timeline(events, CalendarDisplay(pastMinutes = 120)).indicators(events)
 
         assertEquals(CalendarEventStatus.Finished(Duration.ofHours(1)), indicators.getValue(past.id).status)
         assertEquals(CalendarEventStatus.Finished(Duration.ofHours(2)), indicators.getValue(atLimit.id).status)
@@ -66,8 +83,8 @@ class CalendarTimelineTest {
         val past = event("past", -150, end = -90)
         val future = event("future", 1)
         val events = listOf(past, future)
-        val disabled = CalendarTimeline(events, now, showAgenda = false, display = CalendarDisplay(), zone = ZoneOffset.UTC)
-        val enabled = CalendarTimeline(events, now, showAgenda = false, display = CalendarDisplay(pastHours = 2), zone = ZoneOffset.UTC)
+        val disabled = CalendarTimeline(events, now, showAgenda = false, display = CalendarDisplay(pastMinutes = 0), zone = ZoneOffset.UTC)
+        val enabled = CalendarTimeline(events, now, showAgenda = false, display = CalendarDisplay(pastMinutes = 120), zone = ZoneOffset.UTC)
         assertEquals(events, disabled.ordered)
         assertTrue(disabled.indicators(events).isEmpty())
         assertEquals(CalendarEventStatus.Finished(Duration.ofMinutes(90)), enabled.indicators(events).getValue(past.id).status)

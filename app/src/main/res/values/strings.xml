@@ -247,10 +247,6 @@
     <string name="fewer_results_in_source">Collapse results in %1$s</string>
     <string name="calendar_all_today">Show all events today</string>
     <string name="calendar_past">Recent past events</string>
-    <string name="calendar_past_period">Look back</string>
-    <string name="calendar_past_custom_hours">Custom hours</string>
-    <string name="calendar_past_hours_error">Enter a whole number from %1$d to %2$d</string>
-    <string name="calendar_past_apply">Apply</string>
     <string name="calendar_display_off">Off</string>
     <string name="calendar_countdown_setting">Countdown to the next event</string>
     <string name="calendar_countdown_window">Countdown window</string>
@@ -309,6 +305,16 @@
     <string name="search_result_limit_help">Sets how many results are added when a section is expanded. The number can be adjusted to fill complete rows.</string>
     <string name="search_app_rows_help">Sets the number of application rows shown before expanding the section.</string>
     <string name="search_calculation_rank_help">Places calculation results ahead of other sections when a query can be calculated.</string>
+    <string name="calendar_preview_help">The preview always includes ongoing events and events that ended within the selected period. It shows at least this many events when enough are available.</string>
+    <string name="calendar_horizon_help">The preview and regular calendar search look ahead by this many days. You can search for a specific date beyond this window.</string>
+    <string name="calendar_today_help">Keep every upcoming event today in the preview. If the preview needs more events, it adds the nearest events from later days.</string>
+    <string name="calendar_past_help">Keep every event that ended within this period, including events that started yesterday or ended exactly at the start of the period.</string>
+    <string name="calendar_countdown_help">Show time remaining until the nearest upcoming timed event in the preview.</string>
+    <string name="calendar_countdown_window_help">Show the countdown when the next timed event starts within this period.</string>
+    <string name="calendar_soon_help">Highlight upcoming timed events when they start within this period.</string>
+    <string name="calendar_ongoing_help">Highlight timed events between their start and end times.</string>
+    <string name="calendar_progress_help">The ring shows how much scheduled time has elapsed for an ongoing timed event.</string>
+    <string name="calendar_colors_help">The Android calendar color is applied to the date icon. The rest of the card uses the app color scheme.</string>
     <string name="default_search_title">Default global search</string>
     <string name="default_search_help">Some launchers let you choose a search provider. Look for “Search provider” or “Home screen search bar” in your phone or home screen settings and choose Global Search if it appears in the list.\n\nOn Xiaomi with HyperOS, open Home screen settings → Home screen search bar. Turn on the bar, tap Search provider and choose Global Search if it is listed.\n\nSome launchers do not let you change the provider. You can still open Global Search from its app icon.</string>
 </resources>

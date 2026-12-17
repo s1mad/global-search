@@ -63,7 +63,7 @@ sealed interface SettingsEvent {
 
     data class CalendarColors(val source: CalendarColorSource) : PreferenceChange
 
-    data class CalendarPastHours(val hours: Int) : PreferenceChange
+    data class CalendarPastMinutes(val minutes: Int) : PreferenceChange
 
     data class CalendarCountdownHours(val hours: Int) : PreferenceChange
 

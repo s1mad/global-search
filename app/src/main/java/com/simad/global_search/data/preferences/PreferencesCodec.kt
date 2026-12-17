@@ -39,7 +39,7 @@ internal object PreferencesCodec {
 
     private const val SCHEMA_KEY = "schemaVersion"
     private const val CURRENT_SCHEMA = 1
-    private val ADDITIVE_V1_FIELDS = setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation")
+    private val ADDITIVE_V1_FIELDS = setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "upcomingCount", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation")
     private val defaults by lazy { SearchPreferences(searchServices = SearchServiceCatalog.services) }
 
     fun encodeSettings(value: SearchPreferences): String = encodeDocument(
@@ -60,7 +60,7 @@ internal object PreferencesCodec {
     fun decodeImportedSettings(settings: String): SearchPreferences? {
         val document = parseObject(settings) ?: return null
         if (document.schemaVersion() != CURRENT_SCHEMA || !document.keys.containsAll(settingsFields(defaults).keys - ADDITIVE_V1_FIELDS)) return null
-        val imported = decodeObject<SearchPreferences>(legacyDefaults(document), decoder = importJson) ?: return null
+        val imported = decodeObject<SearchPreferences>(migrateCalendarSettings(legacyDefaults(document), legacyDefaults = true), decoder = importJson) ?: return null
         if (imported.searchServices.distinctBy { it.id }.size != imported.searchServices.size) return null
         return normalize(imported, document, CURRENT_SCHEMA)
     }
@@ -71,7 +71,7 @@ internal object PreferencesCodec {
             ?: return StoredSettings(defaults, SettingsFormat.Recover(settings))
         val version = document.schemaVersion()
         val effectiveVersion = version ?: CURRENT_SCHEMA
-        val migrated = migrate(document, effectiveVersion)
+        val migrated = migrate(migrateCalendarSettings(document, legacyDefaults = version != null && version <= CURRENT_SCHEMA), effectiveVersion)
         val decoded = decodeObject<SearchPreferences>(migrated)
         val preferences = decoded ?: recoverSettings(migrated)
         val format = when {
@@ -157,7 +157,7 @@ internal object PreferencesCodec {
             expandedResultLimit = ResultExpansion.normalize(preferences.expandedResultLimit),
             calendarDays = preferences.calendarDays.coerceIn(CalendarDisplay.horizonRange),
             calendarDisplay = preferences.calendarDisplay.copy(
-                pastHours = preferences.calendarDisplay.pastHours.coerceIn(CalendarDisplay.pastHourRange),
+                pastMinutes = preferences.calendarDisplay.pastMinutes.coerceIn(CalendarDisplay.pastMinuteRange),
                 soonMinutes = preferences.calendarDisplay.soonMinutes.coerceIn(CalendarDisplay.soonRange),
                 countdownHours = preferences.calendarDisplay.countdownHours.coerceIn(CalendarDisplay.countdownHourRange),
             ),
@@ -184,6 +184,32 @@ internal object PreferencesCodec {
                     ),
                 )
             }
+        },
+    )
+
+    private fun migrateCalendarSettings(
+        saved: JsonObject,
+        legacyDefaults: Boolean,
+    ): JsonObject = JsonObject(
+        saved.toMutableMap().apply {
+            if (legacyDefaults) putIfAbsent("upcomingCount", JsonPrimitive(2))
+            val existing = this["calendarDisplay"]
+            if (existing != null && existing !is JsonObject) return@apply
+            val calendar = existing.orEmpty().toMutableMap()
+            if ("pastMinutes" !in calendar) {
+                val legacy = calendar["pastHours"]
+                if (legacy != null) {
+                    calendar["pastMinutes"] = (legacy as? JsonPrimitive)?.intOrNull?.let {
+                        JsonPrimitive(it.coerceIn(0, CalendarDisplay.pastMinuteRange.last / 60) * 60)
+                    } ?: legacy
+                }
+            }
+            if (legacyDefaults) {
+                calendar.putIfAbsent("allToday", JsonPrimitive(false))
+                calendar.putIfAbsent("pastMinutes", JsonPrimitive(0))
+                calendar.putIfAbsent("showCalendarName", JsonPrimitive(false))
+            }
+            if (calendar.isNotEmpty()) put("calendarDisplay", JsonObject(calendar))
         },
     )
 

@@ -29,7 +29,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,7 +41,7 @@ import java.util.UUID
 
 class SettingsImportReviewTest {
     @Test
-    fun reviewingAndDismissingImportedSettingsDoesNotChangeStoredPreferences() = runBlocking {
+    fun appliesOnlyAnImportWithTheCurrentFormatAfterConfirmation() = runBlocking {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "settings-import-review-${UUID.randomUUID()}"
         val storage = target.getSharedPreferences(name, Context.MODE_PRIVATE)
@@ -78,6 +80,18 @@ class SettingsImportReviewTest {
             }
             model = viewModel
             val uri = Uri.fromFile(file)
+            val exported = file.readText()
+            file.writeText(JSONObject(exported).put("schemaVersion", 1).toString())
+            assertFalse(viewModel.reviewSettingsImport(uri))
+            assertNull(
+                viewModel.uiState
+                    .first()
+                    .editor.pendingImport,
+            )
+            assertEquals(previous, preferences.state.value)
+            assertEquals(original, storage.getString("data", null))
+
+            file.writeText(exported)
             assertTrue(viewModel.reviewSettingsImport(uri))
             withTimeout(5000) { viewModel.uiState.first { it.editor.pendingImport == imported } }
             assertEquals(previous, preferences.state.value)

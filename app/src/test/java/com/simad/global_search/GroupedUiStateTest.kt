@@ -13,19 +13,11 @@ class GroupedUiStateTest {
     }
 
     @Test
-    fun legacyWallpaperPreferenceKeepsItsPalette() {
-        assertEquals(ThemePalette.SYSTEM, palette("""{"dynamicColor":true}"""))
-        assertEquals(ThemePalette.BLUE, palette("""{"dynamicColor":false}"""))
-        assertEquals(ThemePalette.SYSTEM, palette("""{"palette":"unknown","dynamicColor":true}"""))
-        assertEquals(ThemePalette.BLUE, palette("""{"palette":"","dynamicColor":false}"""))
-    }
-
-    @Test
-    fun savedPalettesTakePrecedenceOverLegacyPreference() {
+    fun savedPalettesRemainSelected() {
         ThemePalette.entries.forEach { palette ->
-            assertEquals(palette, palette("""{"palette":"${palette.name}","dynamicColor":true}"""))
-            assertEquals(palette, palette("""{"palette":"${palette.name}","dynamicColor":false}"""))
+            assertEquals(palette, palette("""{"schemaVersion":2,"palette":"${palette.name}"}"""))
         }
+        assertEquals(ThemePalette.SYSTEM, palette("""{"schemaVersion":2,"palette":"unknown"}"""))
     }
 
     private fun palette(settings: String): ThemePalette = PreferencesCodec

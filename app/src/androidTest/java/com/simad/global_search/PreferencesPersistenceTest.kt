@@ -19,7 +19,6 @@ import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.ThemePalette
-import com.simad.global_search.core.settings.Usage
 import com.simad.global_search.data.preferences.FolderSelection
 import com.simad.global_search.data.preferences.FolderSelectionEffect
 import com.simad.global_search.data.preferences.PreferencesCodec
@@ -62,7 +61,7 @@ class PreferencesPersistenceTest {
             searchServices = listOf(
                 SearchService(
                     id = "custom",
-                    title = "Custom service",
+                    title = "example.app",
                     destination = SearchServiceDestination.App(componentId = "example.app/.MainActivity"),
                     enabled = true,
                 ),
@@ -95,7 +94,7 @@ class PreferencesPersistenceTest {
             assertTrue(transfer.write(destination = Uri.fromFile(file), preferences = preferences))
             val exported = file.readText()
             val json = JSONObject(exported)
-            assertEquals(1, json.getInt("schemaVersion"))
+            assertEquals(2, json.getInt("schemaVersion"))
             assertFalse(json.has("history"))
             assertFalse(json.has("usage"))
             assertEquals(preferences, PreferencesCodec.decodeSettings(exported))
@@ -103,7 +102,8 @@ class PreferencesPersistenceTest {
 
             listOf(
                 exported.dropLast(1),
-                JSONObject(exported).apply { put("schemaVersion", 2) }.toString(),
+                JSONObject(exported).apply { put("schemaVersion", 1) }.toString(),
+                JSONObject(exported).apply { put("schemaVersion", 3) }.toString(),
                 JSONObject(exported).apply { remove("aliases") }.toString(),
                 JSONObject(exported).apply { put("palette", "invalid") }.toString(),
             ).forEach { invalid ->
@@ -117,7 +117,7 @@ class PreferencesPersistenceTest {
 
     @Test
     fun restoresDefaultAndCustomizedSearchControls() {
-        val defaults = PreferencesCodec.decodeSettings(settings = "{}")
+        val defaults = PreferencesCodec.decodeSettings(settings = null)
         assertEquals(2, defaults.appRows)
         assertFalse(defaults.hideSettingsButton)
         val customized = defaults.copy(appRows = 3, hideSettingsButton = true)
@@ -126,18 +126,18 @@ class PreferencesPersistenceTest {
         )
         assertEquals(3, restored.appRows)
         assertTrue(restored.hideSettingsButton)
-        val low = PreferencesCodec.decodeSettings(settings = """{"appRows":0}""")
-        val high = PreferencesCodec.decodeSettings(settings = """{"appRows":99}""")
-        val oldMaximum = PreferencesCodec.decodeSettings(settings = """{"appRows":4}""")
+        val low = PreferencesCodec.decodeSettings(settings = """{"schemaVersion":2,"appRows":0}""")
+        val high = PreferencesCodec.decodeSettings(settings = """{"schemaVersion":2,"appRows":99}""")
+        val oldMaximum = PreferencesCodec.decodeSettings(settings = """{"schemaVersion":2,"appRows":4}""")
         assertEquals(1, low.appRows)
         assertEquals(5, high.appRows)
         assertEquals(4, oldMaximum.appRows)
     }
 
     @Test
-    fun migratesExplicitSearchLanguageTagsAndPreservesTheirMeaning() {
+    fun filtersUnknownSearchLanguageTagsAndPreservesKnownTags() {
         val restored = PreferencesCodec.decodeSettings(
-            settings = """{"languages":["en","system","unknown"]}""",
+            settings = """{"schemaVersion":2,"languages":["en","system","unknown"]}""",
         )
 
         assertEquals(setOf(SearchLanguage.ENGLISH, SearchLanguage.SYSTEM), restored.languages)
@@ -153,159 +153,48 @@ class PreferencesPersistenceTest {
     }
 
     @Test
-    fun readsLegacySettingsAndPreservesDisabledQuickCurrency() {
-        val legacy =
-            """
-            {
-                "engine":"GOOGLE", "dynamicColor":true, "iconSize":72, "iconRoundness":25,
-                "quickCurrencyEnabled":false, "quickCurrencyFrom":"USD", "quickCurrencyTo":"RUB",
-                "enabled":["APPS","REMOVED"], "order":["APPS","REMOVED","CALCULATOR","APPS"]
-            }
-            """.trimIndent()
-        val restored = PreferencesCodec.decodeSettings(settings = legacy)
-
-        assertEquals(listOf("GOOGLE"), restored.searchServices.filter { it.enabled }.map { it.id })
-        assertEquals(ThemePalette.SYSTEM, restored.palette)
-        assertEquals(18f, restored.iconCornerRadius)
-        assertEquals(
-            CurrencyPair(from = QuickCurrency.USD, to = QuickCurrency.RUB),
-            restored.quickCurrencyPair,
+    fun savedSettingsKeepDisabledSourcesAndQuickCurrencyDisabled() {
+        val restored = PreferencesCodec.decodeSettings(
+            """{"schemaVersion":2,"enabled":["APPS","REMOVED"],"order":["APPS","REMOVED","CALCULATOR","APPS"],"quickCurrencyEnabled":false}""",
         )
         assertFalse(restored.quickCurrencyEnabled)
-        assertEquals(
-            setOf(SearchSource.APPS, SearchSource.CALENDAR, SearchSource.CONVERTER),
-            restored.enabled,
-        )
-        assertEquals(
-            listOf(
-                SearchSource.APPS,
-                SearchSource.CALENDAR,
-                SearchSource.CALCULATOR,
-                SearchSource.CONVERTER,
-            ),
-            restored.order.take(4),
-        )
-        assertEquals(
-            restored,
-            PreferencesCodec.decodeSettings(
-                settings = PreferencesCodec.encodeSettings(restored),
-            ),
-        )
-    }
-
-    @Test
-    fun versionedSettingsDoNotEnableSourcesFromTheLegacyMigration() {
-        val restored = PreferencesCodec.decodeSettings("""{"schemaVersion":1,"enabled":["APPS"]}""")
         assertEquals(setOf(SearchSource.APPS), restored.enabled)
+        assertEquals(listOf(SearchSource.APPS, SearchSource.CALCULATOR), restored.order.take(2))
         val stored = JSONObject(PreferencesCodec.encodeSettings(restored))
-        assertEquals(1, stored.getInt("schemaVersion"))
+        assertEquals(2, stored.getInt("schemaVersion"))
         assertEquals(restored, PreferencesCodec.decodeSettings(stored.toString()))
     }
 
     @Test
-    fun readsSavedHistoryWhenSettingsAreCorrupted() {
+    fun readsSavedHistoryWhenSettingsAreCorrupted() = runBlocking {
         val record = LaunchRecord(id = "app", title = "App", query = "old", time = 123)
-        val restored = PreferencesCodec.decodeActivity(
-            settings = "{",
-            activity = """{"history":[{"id":"app","title":"App","query":"old","time":123}]}""",
-        )
-
-        assertEquals(SearchActivityHistory(history = listOf(record)), restored)
+        val activity = SearchActivityHistory(history = listOf(record))
+        assertTrue(storage.edit().putString("activity", PreferencesCodec.encodeActivity(activity)).commit())
+        withStoredSettings("{") { store ->
+            assertEquals(activity, store.activity.value)
+        }
     }
 
     @Test
-    fun migratesLegacyHistoryWithoutLosingSettingsOrAliases() = runBlocking {
-        val legacy = SearchPreferences(
-            leftHanded = true,
-            iconSize = 72,
-            aliases = mapOf(
-                "example.app" to
-                    listOf(
-                        "one",
-                        "two",
-                    ),
-            ),
-        )
-        val legacyHistory = SearchActivityHistory(
-            usage = mapOf(
-                "app" to
-                    Usage(
-                        count = 3,
-                        lastLaunch = 123,
-                    ),
-            ),
-            history = listOf(
-                LaunchRecord(
-                    id = "app",
-                    title = "App",
-                    query = "old",
-                    time = 123,
-                ),
-            ),
-        )
-        val combined = JSONObject(PreferencesCodec.encodeSettings(legacy))
-        combined.remove("schemaVersion")
-        val activity = JSONObject(PreferencesCodec.encodeActivity(legacyHistory))
-        activity.keys().forEach { key ->
-            combined.put(
-                key,
-                activity.get(key),
-            )
-        }
-        storage
-            .edit()
-            .putString(
-                "data",
-                combined.toString(),
-            ).commit()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        try {
-            val store = PreferencesStore(
-                context,
-                Clock.systemUTC(),
-                scope,
-                Dispatchers.IO,
-            )
-            assertEquals(
-                legacy,
-                store.state.value,
-            )
-            assertEquals(legacyHistory, store.activity.value)
-            awaitWrite { storage.contains("activity") }
-            assertFalse(
-                JSONObject(
-                    storage.getString(
-                        "data",
-                        "{}",
-                    )!!,
-                ).has("usage"),
-            )
-            assertFalse(
-                JSONObject(
-                    storage.getString(
-                        "data",
-                        "{}",
-                    )!!,
-                ).has("history"),
-            )
-            val restored = PreferencesCodec.decodeSettings(storage.getString("data", null))
-            assertEquals(
-                legacy,
-                restored,
-            )
-            assertEquals(
-                legacyHistory,
-                PreferencesCodec.decodeActivity(storage.getString("data", null), storage.getString("activity", null)),
-            )
-        } finally {
-            scope.coroutineContext[Job]!!.cancelAndJoin()
-            target.deleteSharedPreferences(name)
+    fun keepsOldLocalSettingsUntilAnEditAndBacksUpTheOriginal() = runBlocking {
+        val old = """{"schemaVersion":1,"aliases":{"example.app":["work"]},"history":[{"id":"app","title":"App","query":"old","time":123}]}"""
+        withStoredSettings(old) { store ->
+            assertEquals(PreferencesCodec.decodeSettings(null), store.state.value)
+            assertEquals(SearchActivityHistory(), store.activity.value)
+            assertEquals(old, storage.getString("data", null))
+            assertFalse(storage.contains("data_recovery"))
+
+            store.update { it.copy(leftHanded = true) }
+            awaitWrite { storage.getString("data_recovery", null) == old }
+            val saved = requireNotNull(storage.getString("data", null))
+            assertEquals(2, JSONObject(saved).getInt("schemaVersion"))
+            assertEquals(store.state.value, PreferencesCodec.decodeSettings(saved))
         }
     }
 
     @Test
     fun confirmingFolderSelectionClearsItsJournalAndPreservesFutureSettings() = runBlocking {
-        val original = """{"schemaVersion":2,"futureFeature":{"enabled":true},"fileAccessMode":"SHARED_STORAGE"}"""
+        val original = """{"schemaVersion":3,"futureFeature":{"enabled":true},"fileAccessMode":"SHARED_STORAGE"}"""
         val folder = FolderSelection("access-request", "content://test/tree/documents", FolderSelectionEffect.SelectFolders)
         withStoredSettings(original) { store ->
             store.recordFolderSelection(folder)
@@ -327,7 +216,7 @@ class PreferencesPersistenceTest {
 
     @Test
     fun invalidFieldKeepsAliasesAndUnchangedSettings() = runBlocking {
-        val original = """{"schemaVersion":1,"iconSize":"broken","aliases":{"example.app":["work"]}}"""
+        val original = """{"schemaVersion":2,"iconSize":"broken","aliases":{"example.app":["work"]}}"""
         withStoredSettings(original) { store ->
             val aliases = mapOf("example.app" to listOf("work"))
             assertEquals(aliases, store.state.value.aliases)
@@ -346,7 +235,7 @@ class PreferencesPersistenceTest {
         val original =
             """
             {
-                "schemaVersion":2,
+                "schemaVersion":3,
                 "themeFuture":{"color":"orange"},
                 "order":["APPS","FUTURE"],
                 "aliases":{"example.app":["work"]},
@@ -361,7 +250,7 @@ class PreferencesPersistenceTest {
             store.update { it.copy(leftHanded = true, quickCurrencyPair = it.quickCurrencyPair.reversed()) }
             awaitWrite { storage.getString("data", null)?.contains("\"leftHanded\":true") == true }
             val updated = JSONObject(storage.getString("data", null)!!)
-            assertEquals(2, updated.getInt("schemaVersion"))
+            assertEquals(3, updated.getInt("schemaVersion"))
             assertEquals("orange", updated.getJSONObject("themeFuture").getString("color"))
             assertEquals("FUTURE", updated.getJSONArray("order").getString(1))
             assertEquals(3, updated.getJSONObject("quickCurrencyPair").getInt("rounding"))

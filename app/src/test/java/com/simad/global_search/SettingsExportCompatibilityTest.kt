@@ -12,6 +12,7 @@ import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.data.preferences.SettingsFormat
+import com.simad.global_search.data.preferences.StoredSettings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -24,17 +25,21 @@ import org.junit.Test
 
 class SettingsExportCompatibilityTest {
     @Test
-    fun readsVersionOneExportsWithoutTheNewOptions() {
+    fun rejectsVersionOneAndUnversionedExportsEvenWhenTheyContainAllCurrentFields() {
         val defaults = PreferencesCodec.decodeSettings(null)
-        val original = defaults.copy(historyEnabled = false, aliases = mapOf("example" to listOf("Example")), webRows = 1)
-        val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(original)).jsonObject
-        val old = JsonObject(full - setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation", "previousSearchServices", "webRows"))
-        val expected = original.copy(
-            resultColumns = ResultColumns(settings = 1, actions = 1),
-            calendarDisplay = original.calendarDisplay.copy(allToday = false, pastMinutes = 0, showCalendarName = false),
-        )
-        assertEquals(expected, PreferencesCodec.decodeImportedSettings(old.toString()))
-        assertNull(PreferencesCodec.decodeImportedSettings(JsonObject(old - "historyEnabled").toString()))
+        val configured = defaults.copy(historyEnabled = false, aliases = mapOf("example" to listOf("Example")), webRows = 1)
+        val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(configured)).jsonObject
+        val versionOne = JsonObject(full + ("schemaVersion" to JsonPrimitive(1)))
+        val unversioned = JsonObject(versionOne - "schemaVersion")
+        val missingField = JsonObject(full - "webRows")
+
+        assertEquals(JsonPrimitive(2), full["schemaVersion"])
+        assertEquals(configured, PreferencesCodec.decodeImportedSettings(full.toString()))
+        assertNull(PreferencesCodec.decodeImportedSettings(missingField.toString()))
+        for (old in listOf(versionOne, unversioned)) {
+            assertNull(PreferencesCodec.decodeImportedSettings(old.toString()))
+            assertEquals(StoredSettings(defaults, SettingsFormat.Recover(old.toString())), PreferencesCodec.readSettings(old.toString()))
+        }
     }
 
     @Test
@@ -47,22 +52,19 @@ class SettingsExportCompatibilityTest {
             val recovered = PreferencesCodec.decodeSettings(damaged.toString())
             assertEquals(enabled.copy(fileContents = false), recovered)
         }
+        assertEquals(enabled.copy(fileContents = false), PreferencesCodec.decodeSettings(JsonObject(full - "fileContents").toString()))
         assertEquals(enabled, PreferencesCodec.decodeSettings(full.toString()))
         assertNull(PreferencesCodec.decodeImportedSettings(JsonObject(full + ("fileContents" to JsonObject(emptyMap()))).toString()))
     }
 
     @Test
-    fun newDefaultsAndExistingValuesRemainDistinct() {
+    fun freshDefaultsAndExplicitChoicesRemainDistinct() {
         val fresh = PreferencesCodec.decodeSettings(null)
         assertEquals(ResultColumns(), fresh.resultColumns)
         assertEquals(ResultColumns(2, 2, 2, 2), fresh.resultColumns)
         assertEquals(true, fresh.fileContents)
 
-        val legacy = PreferencesCodec.decodeSettings("{}")
-        assertEquals(ResultColumns(2, 2, 1, 1), legacy.resultColumns)
-        assertEquals(false, legacy.fileContents)
-
-        val explicit = PreferencesCodec.decodeSettings("""{"resultColumns":{"contacts":1,"files":1,"settings":1,"actions":1},"fileContents":false}""")
+        val explicit = PreferencesCodec.decodeSettings("""{"schemaVersion":2,"resultColumns":{"contacts":1,"files":1,"settings":1,"actions":1},"fileContents":false}""")
         assertEquals(ResultColumns(1, 1, 1, 1), explicit.resultColumns)
         assertEquals(false, explicit.fileContents)
         val restarted = PreferencesCodec.decodeSettings(PreferencesCodec.encodeSettings(fresh.copy(historyEnabled = false)))
@@ -72,13 +74,13 @@ class SettingsExportCompatibilityTest {
 
     @Test
     fun defaultsAndPersistsSmsColumnsIndependentlyOfFiles() {
-        val legacy = PreferencesCodec.decodeSettings("""{"resultColumns":{"files":1}}""")
-        assertEquals(2, legacy.resultColumns.forSource(SearchSource.SMS))
-        val oneColumn = legacy.copy(resultColumns = legacy.resultColumns.withColumns(SearchSource.SMS, 1))
+        val partial = PreferencesCodec.decodeSettings("""{"schemaVersion":2,"resultColumns":{"files":1}}""")
+        assertEquals(2, partial.resultColumns.forSource(SearchSource.SMS))
+        val oneColumn = partial.copy(resultColumns = partial.resultColumns.withColumns(SearchSource.SMS, 1))
         val restored = PreferencesCodec.decodeSettings(PreferencesCodec.encodeSettings(oneColumn))
         assertEquals(1, restored.resultColumns.forSource(SearchSource.SMS))
         assertEquals(1, restored.resultColumns.forSource(SearchSource.FILES))
-        val damaged = PreferencesCodec.decodeSettings("""{"resultColumns":{"sms":9}}""")
+        val damaged = PreferencesCodec.decodeSettings("""{"schemaVersion":2,"resultColumns":{"sms":9}}""")
         assertEquals(2, damaged.resultColumns.forSource(SearchSource.SMS))
     }
 
@@ -105,9 +107,6 @@ class SettingsExportCompatibilityTest {
         assertEquals(configured, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(configured)))
         val exported = PreferencesCodec.encodeSettings(configured)
         assertEquals(false, exported.contains("showProgress"))
-        val legacy = exported.replace("\"calendarDisplay\":{", "\"calendarDisplay\":{\"showProgress\":false,")
-        assertEquals(true, legacy.contains("showProgress"))
-        assertEquals(configured, PreferencesCodec.decodeImportedSettings(legacy))
         val empty = configured.copy(suggestedCurrencies = emptySet())
         assertEquals(empty, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(empty)))
     }
@@ -169,25 +168,6 @@ class SettingsExportCompatibilityTest {
     }
 
     @Test
-    fun keepsLegacyDefaultsWhenAStoredOrImportedCalendarOmitsThem() {
-        val defaults = PreferencesCodec.decodeSettings(null)
-        val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(defaults)).jsonObject
-        val older = JsonObject(full - setOf("upcomingCount", "calendarDisplay"))
-        val partialCalendar = JsonObject(mapOf("pastHours" to JsonPrimitive(5), "allToday" to JsonPrimitive(true)))
-        val partial = JsonObject(older + ("calendarDisplay" to partialCalendar))
-        val legacyDisplay = defaults.calendarDisplay.copy(allToday = false, pastMinutes = 0, showCalendarName = false)
-        val legacy = defaults.copy(upcomingCount = 2, calendarDisplay = legacyDisplay)
-        val migrated = legacy.copy(calendarDisplay = legacyDisplay.copy(allToday = true, pastMinutes = 300))
-
-        assertEquals(legacy, PreferencesCodec.decodeSettings(older.toString()))
-        assertEquals(legacy, PreferencesCodec.decodeImportedSettings(older.toString()))
-        assertEquals(migrated, PreferencesCodec.decodeSettings(partial.toString()))
-        assertEquals(migrated, PreferencesCodec.decodeImportedSettings(partial.toString()))
-        assertEquals(defaults, PreferencesCodec.decodeSettings(full.toString()))
-        assertEquals(defaults, PreferencesCodec.decodeImportedSettings(full.toString()))
-    }
-
-    @Test
     fun calendarDefaultsPreserveStrictImportAndTheOriginalFutureDocument() {
         val defaults = PreferencesCodec.decodeSettings(null)
         val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(defaults)).jsonObject
@@ -195,7 +175,7 @@ class SettingsExportCompatibilityTest {
         val brokenCount = JsonObject(full + ("upcomingCount" to JsonPrimitive("bad")))
         val future = JsonObject(
             (full - setOf("calendarDisplay", "upcomingCount")) +
-                mapOf("schemaVersion" to JsonPrimitive(2), "futureOption" to JsonPrimitive(true)),
+                mapOf("schemaVersion" to JsonPrimitive(3), "futureOption" to JsonPrimitive(true)),
         )
 
         assertNull(PreferencesCodec.decodeImportedSettings(brokenCalendar.toString()))
@@ -207,42 +187,18 @@ class SettingsExportCompatibilityTest {
     }
 
     @Test
-    fun defaultsCalendarPreviewAndMigratesHoursFromStorageAndImports() {
+    fun defaultsCalendarPreviewAndRejectsLegacyCalendarHours() {
         val defaults = PreferencesCodec.decodeSettings(null)
         assertEquals(3, defaults.upcomingCount)
         assertEquals(60, defaults.calendarDisplay.pastMinutes)
         assertEquals(true, defaults.calendarDisplay.allToday)
         assertEquals(true, defaults.calendarDisplay.showCalendarName)
 
-        val saved = defaults.copy(
-            upcomingCount = 2,
-            calendarDisplay = defaults.calendarDisplay.copy(allToday = false, showCalendarName = false),
-        )
-        val stored = Json.parseToJsonElement(PreferencesCodec.encodeSettings(saved)).jsonObject
-        val calendar = stored.getValue("calendarDisplay").jsonObject
-        for ((hours, minutes) in listOf(0 to 0, 5 to 300, 720 to 43_200)) {
-            val legacyCalendar = JsonObject((calendar - "pastMinutes") + ("pastHours" to JsonPrimitive(hours)))
-            val legacy = JsonObject(stored + ("calendarDisplay" to legacyCalendar))
-            val expected = saved.copy(calendarDisplay = saved.calendarDisplay.copy(pastMinutes = minutes))
-            assertEquals(expected, PreferencesCodec.decodeSettings(legacy.toString()))
-            assertEquals(expected, PreferencesCodec.decodeImportedSettings(legacy.toString()))
-            assertEquals(expected, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(expected)))
-        }
-    }
-
-    @Test
-    fun modifyingAnOldCalendarFileUsesTheNewMinutesOnTheNextRead() {
-        val defaults = PreferencesCodec.decodeSettings(null)
-        val encoded = Json.parseToJsonElement(PreferencesCodec.encodeSettings(defaults)).jsonObject
-        val calendar = encoded.getValue("calendarDisplay").jsonObject
-        val legacy = JsonObject(encoded + ("calendarDisplay" to JsonObject((calendar - "pastMinutes") + ("pastHours" to JsonPrimitive(5)))))
-        val previous = PreferencesCodec.decodeSettings(legacy.toString())
-        val edited = previous.copy(calendarDisplay = previous.calendarDisplay.copy(pastMinutes = 15))
-        val patched = PreferencesCodec.patchSettings(legacy, previous, edited)
-
-        assertEquals(300, previous.calendarDisplay.pastMinutes)
-        assertEquals(edited, PreferencesCodec.decodeSettings(patched.toString()))
-        assertEquals(edited, PreferencesCodec.decodeImportedSettings(patched.toString()))
+        val stored = Json.parseToJsonElement(PreferencesCodec.encodeSettings(defaults)).jsonObject
+        val legacyCalendar = JsonObject(mapOf("pastHours" to JsonPrimitive(5), "allToday" to JsonPrimitive(false)))
+        val legacy = JsonObject(stored + mapOf("schemaVersion" to JsonPrimitive(1), "calendarDisplay" to legacyCalendar))
+        assertEquals(defaults, PreferencesCodec.decodeSettings(legacy.toString()))
+        assertNull(PreferencesCodec.decodeImportedSettings(legacy.toString()))
     }
 
     @Test
@@ -259,17 +215,7 @@ class SettingsExportCompatibilityTest {
     }
 
     @Test
-    fun restoresLegacyPercentageWithTheSavedIconSize() {
-        val document = Json.parseToJsonElement(PreferencesCodec.encodeSettings(PreferencesCodec.decodeSettings(null))).jsonObject
-        val legacy = JsonObject(
-            (document - setOf("schemaVersion", "iconCornerRadius")) +
-                mapOf("iconSize" to JsonPrimitive(50), "iconRoundness" to JsonPrimitive(30)),
-        )
-        assertEquals(15f, PreferencesCodec.decodeSettings(legacy.toString()).iconCornerRadius, 0f)
-    }
-
-    @Test
-    fun restoresFormerThreeColumnChoicesAsTwo() {
+    fun boundsColumnCountsToTwo() {
         val previous = PreferencesCodec.decodeSettings(null).copy(
             resultColumns = ResultColumns(contacts = 3, files = 1, settings = 3, actions = 3),
         )

@@ -8,15 +8,11 @@ import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.IconCorners
-import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.core.settings.ResultExpansion
 import com.simad.global_search.core.settings.SearchLanguage
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
-import com.simad.global_search.core.settings.SearchServiceDestination
-import com.simad.global_search.core.settings.ThemePalette
-import com.simad.global_search.core.settings.WebTemplates
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -38,15 +34,11 @@ internal object PreferencesCodec {
     private val importJson = Json(json) { coerceInputValues = false }
 
     private const val SCHEMA_KEY = "schemaVersion"
-    private const val CURRENT_SCHEMA = 1
+    private const val CURRENT_SCHEMA = 2
     private const val SERVICE_RECOVERY = "searchServiceRecovery"
     private val serviceListKeys = listOf("searchServices", "previousSearchServices")
-    private val ADDITIVE_V1_FIELDS = setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "upcomingCount", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation", "previousSearchServices", "webRows")
     private val defaults by lazy { SearchPreferences(searchServices = SearchServiceCatalog.defaults) }
-    private val legacyDefaults by lazy {
-        val duckDuckGo = SearchServiceCatalog.services.single { it.id == "DUCKDUCKGO" }
-        SearchPreferences(searchServices = listOf(duckDuckGo.copy(enabled = true)), webRows = 1)
-    }
+    private val requiredExportFields by lazy { settingsFields(defaults).keys }
 
     fun encodeSettings(value: SearchPreferences): String = encodeDocument(
         JsonObject(settingsFields(value) + (SCHEMA_KEY to JsonPrimitive(CURRENT_SCHEMA))),
@@ -56,54 +48,30 @@ internal object PreferencesCodec {
 
     fun encodeActivity(value: SearchActivityHistory): String = json.encodeToString(value)
 
-    fun decodeActivity(
-        settings: String?,
-        activity: String?,
-    ): SearchActivityHistory = (parseObject(activity) ?: parseObject(settings))?.let { decodeObject<SearchActivityHistory>(it) } ?: SearchActivityHistory()
+    fun decodeActivity(activity: String?): SearchActivityHistory = parseObject(activity)?.let { decodeObject<SearchActivityHistory>(it) } ?: SearchActivityHistory()
 
     fun decodeSettings(settings: String?): SearchPreferences = readSettings(settings).preferences
 
     fun decodeImportedSettings(settings: String): SearchPreferences? {
         val document = parseObject(settings) ?: return null
-        if (document.schemaVersion() != CURRENT_SCHEMA || !document.keys.containsAll(settingsFields(defaults).keys - ADDITIVE_V1_FIELDS)) return null
-        val imported = decodeObject<SearchPreferences>(migrateCalendarSettings(legacyDefaults(document), legacyDefaults = true), decoder = importJson) ?: return null
+        if (document.schemaVersion() != CURRENT_SCHEMA || !document.keys.containsAll(requiredExportFields)) return null
+        val imported = decodeObject<SearchPreferences>(document, decoder = importJson) ?: return null
         val services = imported.searchServices + imported.previousSearchServices
         if (services.distinctBy { it.id }.size != services.size) return null
-        return normalize(imported, document, CURRENT_SCHEMA)
+        return normalize(imported)
     }
 
     fun readSettings(settings: String?): StoredSettings {
         if (settings == null) return StoredSettings(defaults, SettingsFormat.Canonical)
         val document = parseObject(settings)
-            ?: return StoredSettings(legacyDefaults, SettingsFormat.Recover(settings))
+            ?: return StoredSettings(defaults, SettingsFormat.Recover(settings))
         val version = document.schemaVersion()
-        val effectiveVersion = version ?: CURRENT_SCHEMA
+        if (version != null && version < CURRENT_SCHEMA) return StoredSettings(defaults, SettingsFormat.Recover(settings))
+
         val usableDocument = recoverServiceRecords(document)
-        val migrated = migrate(migrateCalendarSettings(usableDocument, legacyDefaults = version != null && version <= CURRENT_SCHEMA), effectiveVersion)
-        val decoded = decodeObject<SearchPreferences>(migrated)
-        val preferences = decoded ?: recoverSettings(migrated)
-        val normalized = normalize(preferences, document, effectiveVersion)
-        val format = when {
-            version == null || version >= CURRENT_SCHEMA -> {
-                SettingsFormat.Patch(usableDocument)
-            }
-
-            SERVICE_RECOVERY in usableDocument -> {
-                val upgraded = migrated.toMutableMap()
-                upgraded[SCHEMA_KEY] = JsonPrimitive(CURRENT_SCHEMA)
-                upgraded["enabled"] = json.encodeToJsonElement(normalized.enabled)
-                SettingsFormat.Patch(JsonObject(upgraded))
-            }
-
-            decoded != null -> {
-                SettingsFormat.Canonical
-            }
-
-            else -> {
-                SettingsFormat.Recover(settings)
-            }
-        }
-        return StoredSettings(normalized, format)
+        val readable = prepareStoredSettings(usableDocument)
+        val preferences = decodeObject<SearchPreferences>(readable) ?: recoverSettings(readable)
+        return StoredSettings(normalize(preferences), SettingsFormat.Patch(usableDocument))
     }
 
     private fun JsonObject.schemaVersion(): Int? {
@@ -213,29 +181,18 @@ internal object PreferencesCodec {
             .filterIsInstance<JsonObject>()
             .mapNotNull { decodeObject<SearchService>(it)?.id }
             .toSet()
-        return legacyDefaults.searchServices.filterNot { it.id in archivedIds }
+        return defaults.searchServices.filterNot { it.id in archivedIds }
     }
 
     private fun recoverSettings(document: JsonObject): SearchPreferences {
         val readable = document.filter { (key, value) ->
             decodeObject<SearchPreferences>(JsonObject(mapOf(key to value))) != null
         }
-        val recovered = decodeObject<SearchPreferences>(JsonObject(readable)) ?: return legacyDefaults
-        return if ("searchServices" in readable) recovered else recovered.copy(searchServices = legacyDefaults.searchServices)
+        return decodeObject<SearchPreferences>(JsonObject(readable)) ?: defaults
     }
 
-    private fun normalize(
-        preferences: SearchPreferences,
-        storedSettings: JsonObject,
-        version: Int,
-    ): SearchPreferences {
-        val order = preferences.order.distinct().toMutableList()
-        if (SearchSource.CALENDAR !in order) {
-            order.add(order.indexOf(SearchSource.APPS) + 1, SearchSource.CALENDAR)
-        }
-        if (SearchSource.CONVERTER !in order) {
-            order.add(order.indexOf(SearchSource.CALCULATOR) + 1, SearchSource.CONVERTER)
-        }
+    private fun normalize(preferences: SearchPreferences): SearchPreferences {
+        val order = preferences.order.distinct()
         val services = preferences.searchServices.distinctBy { it.id }
         val (active, inactive) = services.partition { it.enabled && it.valid }
         val activeIds = active.mapTo(mutableSetOf()) { it.id }
@@ -245,12 +202,7 @@ internal object PreferencesCodec {
         return preferences.copy(
             searchServices = active,
             previousSearchServices = previous.map { it.copy(enabled = false) },
-            webRows = if ("webRows" in storedSettings) AppGrid.rows(preferences.webRows) else legacyDefaults.webRows,
-            enabled = if (version >= CURRENT_SCHEMA || "calendarDays" in storedSettings) {
-                preferences.enabled
-            } else {
-                preferences.enabled + setOf(SearchSource.CALENDAR, SearchSource.CONVERTER)
-            },
+            webRows = AppGrid.rows(preferences.webRows),
             order = order + SearchSource.entries.filterNot(order::contains),
             appRows = AppGrid.rows(value = preferences.appRows),
             animation = preferences.animation.copy(
@@ -258,11 +210,7 @@ internal object PreferencesCodec {
             ),
             resultColumns = preferences.resultColumns.normalized(),
             iconSize = IconCorners.clampSize(preferences.iconSize),
-            iconCornerRadius = IconCorners.restore(
-                radius = preferences.iconCornerRadius.toDouble(),
-                legacyPercent = 28,
-                size = preferences.iconSize,
-            ),
+            iconCornerRadius = IconCorners.restoreRadius(preferences.iconCornerRadius),
             expandedResultLimit = ResultExpansion.normalize(preferences.expandedResultLimit),
             calendarDays = preferences.calendarDays.coerceIn(CalendarDisplay.horizonRange),
             calendarDisplay = preferences.calendarDisplay.copy(
@@ -276,58 +224,11 @@ internal object PreferencesCodec {
         )
     }
 
-    private fun legacyDefaults(document: JsonObject): JsonObject = JsonObject(
-        document.toMutableMap().apply {
-            if ("fileContents" !in this) put("fileContents", JsonPrimitive(false))
-            val columns = document["resultColumns"] as? JsonObject
-            if (columns == null && "resultColumns" !in document) {
-                put("resultColumns", json.encodeToJsonElement(ResultColumns(settings = 1, actions = 1)))
-            } else if (columns != null) {
-                put(
-                    "resultColumns",
-                    JsonObject(
-                        columns.toMutableMap().apply {
-                            putIfAbsent("settings", JsonPrimitive(1))
-                            putIfAbsent("actions", JsonPrimitive(1))
-                        },
-                    ),
-                )
-            }
-        },
-    )
-
-    private fun migrateCalendarSettings(
-        saved: JsonObject,
-        legacyDefaults: Boolean,
-    ): JsonObject = JsonObject(
+    private fun prepareStoredSettings(saved: JsonObject): JsonObject = JsonObject(
         saved.toMutableMap().apply {
-            if (legacyDefaults) putIfAbsent("upcomingCount", JsonPrimitive(2))
-            val existing = this["calendarDisplay"]
-            if (existing != null && existing !is JsonObject) return@apply
-            val calendar = existing.orEmpty().toMutableMap()
-            if ("pastMinutes" !in calendar) {
-                val legacy = calendar["pastHours"]
-                if (legacy != null) {
-                    calendar["pastMinutes"] = (legacy as? JsonPrimitive)?.intOrNull?.let {
-                        JsonPrimitive(it.coerceIn(0, CalendarDisplay.pastMinuteRange.last / 60) * 60)
-                    } ?: legacy
-                }
-            }
-            if (legacyDefaults) {
-                calendar.putIfAbsent("allToday", JsonPrimitive(false))
-                calendar.putIfAbsent("pastMinutes", JsonPrimitive(0))
-                calendar.putIfAbsent("showCalendarName", JsonPrimitive(false))
-            }
-            if (calendar.isNotEmpty()) put("calendarDisplay", JsonObject(calendar))
-        },
-    )
-
-    private fun migrate(
-        saved: JsonObject,
-        version: Int,
-    ) = JsonObject(
-        legacyDefaults(saved).toMutableMap().apply {
-            if (saved.primitive("fileContents")?.takeUnless { it.isString }?.booleanOrNull == null) {
+            val hasSavedFolders = (saved["folders"] as? JsonArray).orEmpty().isNotEmpty()
+            val savedFileContents = saved.primitive("fileContents")?.takeUnless { it.isString }?.booleanOrNull
+            if (savedFileContents == null && ("fileContents" in saved || hasSavedFolders)) {
                 put("fileContents", JsonPrimitive(false))
             }
             filterValues("enabled", SearchSource.entries.map { it.name })
@@ -348,34 +249,7 @@ internal object PreferencesCodec {
                 )
             }
             if (saved["searchServices"] == null) {
-                val services = if (version < CURRENT_SCHEMA) migrateSearchServices(saved) else defaultServicesOutsideArchive(saved)
-                put("searchServices", json.encodeToJsonElement(services))
-            }
-            if (version >= CURRENT_SCHEMA) return@apply
-            val storedPalette = saved.primitive("palette")?.contentOrNull
-            if (ThemePalette.entries.none { it.name == storedPalette }) {
-                val dynamic = saved.primitive("dynamicColor")?.booleanOrNull == true
-                val palette = if (dynamic) ThemePalette.SYSTEM else ThemePalette.BLUE
-                put("palette", JsonPrimitive(palette.name))
-            }
-            if ("iconCornerRadius" !in this) {
-                val radius = IconCorners.restore(
-                    radius = null,
-                    legacyPercent = saved.primitive("iconRoundness")?.intOrNull ?: 28,
-                    size = saved.primitive("iconSize")?.intOrNull ?: IconCorners.DEFAULT_SIZE,
-                )
-                put("iconCornerRadius", JsonPrimitive(radius))
-            }
-            if ("quickCurrencyPair" !in this) {
-                val from = saved.currency("quickCurrencyFrom")
-                val to = saved.currency("quickCurrencyTo")
-                if (from != null && to != null && from != to) {
-                    val pair = CurrencyPair(from = from, to = to)
-                    put(
-                        "quickCurrencyPair",
-                        json.encodeToJsonElement(CurrencyPair.serializer(), pair),
-                    )
-                }
+                put("searchServices", json.encodeToJsonElement(defaultServicesOutsideArchive(saved)))
             }
         },
     )
@@ -388,32 +262,7 @@ internal object PreferencesCodec {
         this[key] = JsonArray(values.filter { (it as? JsonPrimitive)?.contentOrNull in allowed })
     }
 
-    private fun migrateSearchServices(saved: JsonObject): List<SearchService> {
-        val enabled = (saved["engines"] as? JsonArray)
-            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            ?: saved.primitive("engine")?.contentOrNull?.let(::listOf)
-        val migrated = if (enabled == null) {
-            defaultServicesOutsideArchive(saved)
-        } else {
-            SearchServiceCatalog.services.filter { it.id in enabled }.map { it.copy(enabled = true) }
-        }
-        val defaultUrl = (legacyDefaults.searchServices.single().destination as SearchServiceDestination.Url).template
-        val custom = saved.primitive("customUrl")?.contentOrNull?.takeIf(WebTemplates::isValid)
-        val customEnabled = enabled?.contains("CUSTOM") == true
-        val template = custom ?: defaultUrl
-        return if (customEnabled || (custom != null && custom != defaultUrl)) {
-            migrated + SearchService(id = "CUSTOM", title = "Custom website", destination = SearchServiceDestination.Url(template), enabled = customEnabled, localizedTitles = mapOf("ru" to "Свой сайт"))
-        } else {
-            migrated
-        }
-    }
-
     private fun JsonObject.primitive(key: String) = this[key] as? JsonPrimitive
-
-    private fun JsonObject.currency(key: String): QuickCurrency? {
-        val code = primitive(key)?.contentOrNull
-        return QuickCurrency.entries.firstOrNull { it.name == code }
-    }
 
     private fun parseObject(value: String?): JsonObject? = if (value == null) {
         null

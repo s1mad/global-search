@@ -1,6 +1,5 @@
 package com.simad.global_search
 
-import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
@@ -29,7 +28,7 @@ class SearchServiceSettingsTest {
     fun appServicesDeriveTheirStoredTitleFromTheComponentAcrossUpdateAndImport() {
         val old = PreferencesCodec
             .readSettings(
-                """{"searchServices":[{"id":"app","title":"Old shortcut","localizedTitles":{"ru":"Старое имя"},"handoff":"COPY_AND_OPEN_APP","appComponent":"app.test/.Main","enabled":true}]}""",
+                """{"schemaVersion":2,"searchServices":[{"id":"app","title":"Old shortcut","localizedTitles":{"ru":"Старое имя"},"handoff":"COPY_AND_OPEN_APP","appComponent":"app.test/.Main","enabled":true}]}""",
             ).preferences
         val app = old.searchServices.single()
         assertTrue(app.valid)
@@ -47,8 +46,8 @@ class SearchServiceSettingsTest {
             .jsonArray
             .single()
             .jsonObject
-        val legacyExport = JsonObject(exported + ("searchServices" to JsonArray(listOf(JsonObject(exportedApp + ("title" to JsonPrimitive("Legacy name")))))))
-        val reopened = PreferencesCodec.decodeImportedSettings(legacyExport.toString())
+        val renamedExport = JsonObject(exported + ("searchServices" to JsonArray(listOf(JsonObject(exportedApp + ("title" to JsonPrimitive("Legacy name")))))))
+        val reopened = PreferencesCodec.decodeImportedSettings(renamedExport.toString())
         assertEquals(changed.searchServices, reopened?.searchServices)
     }
 
@@ -100,8 +99,8 @@ class SearchServiceSettingsTest {
     }
 
     @Test
-    fun upgradePreservesAnExplicitlyEmptyListAndRowCount() {
-        val stored = PreferencesCodec.decodeSettings("""{"schemaVersion":1,"searchServices":[],"webRows":1}""")
+    fun reopeningPreservesAnExplicitlyEmptyListAndRowCount() {
+        val stored = PreferencesCodec.decodeSettings("""{"schemaVersion":2,"searchServices":[],"webRows":1}""")
 
         assertTrue(stored.searchServices.isEmpty())
         assertEquals(1, stored.webRows)
@@ -239,7 +238,8 @@ class SearchServiceSettingsTest {
 
     @Test
     fun reorderingRequiresExactlyTheActiveIdsAndCanMoveOneService() {
-        val start = PreferencesCodec.decodeSettings("""{"engine":"DUCKDUCKGO"}""")
+        val duckDuckGo = SearchServiceCatalog.defaults.single { it.id == "DUCKDUCKGO" }
+        val start = SearchPreferences(searchServices = listOf(duckDuckGo))
         val configured = listOf("BING", "GOOGLE").fold(start) { settings, id ->
             SettingsChanges.apply(settings, SettingsEvent.AddServicePreset(id))
         }
@@ -253,7 +253,8 @@ class SearchServiceSettingsTest {
 
     @Test
     fun onlyAvailableMoveDirectionsAreExposedAtTheListBoundaries() {
-        val start = PreferencesCodec.decodeSettings("""{"engine":"DUCKDUCKGO"}""")
+        val duckDuckGo = SearchServiceCatalog.defaults.single { it.id == "DUCKDUCKGO" }
+        val start = SearchPreferences(searchServices = listOf(duckDuckGo))
         val state = SettingsUiState(preferences = start)
         assertTrue(
             state.activeServices
@@ -270,11 +271,11 @@ class SearchServiceSettingsTest {
     }
 
     @Test
-    fun migratesAnExistingServiceListAndKeepsPermanentDeletionAfterReopening() {
+    fun keepsPermanentDeletionFromTheServiceArchiveAfterReopening() {
         val old =
             """
             {
-                "schemaVersion": 1,
+                "schemaVersion": 2,
                 "futureOption": "preserved",
                 "searchServices": [
                     {"id":"BING","title":"Bing","template":"https://www.bing.com/search?q={query}","badge":"b"},
@@ -285,20 +286,20 @@ class SearchServiceSettingsTest {
             }
             """.trimIndent()
         val stored = PreferencesCodec.readSettings(old)
-        val migrated = stored.preferences
-        assertEquals(listOf("app"), migrated.searchServices.map { it.id })
-        assertEquals(listOf("old", "GOOGLE"), migrated.previousSearchServices.map { it.id })
-        assertEquals(1, migrated.webRows)
-        val edited = SettingsChanges.apply(migrated, SettingsEvent.ForgetService("old"))
+        val preferences = stored.preferences
+        assertEquals(listOf("app"), preferences.searchServices.map { it.id })
+        assertEquals(listOf("old", "GOOGLE"), preferences.previousSearchServices.map { it.id })
+        assertEquals(2, preferences.webRows)
+        val edited = SettingsChanges.apply(preferences, SettingsEvent.ForgetService("old"))
         val source = (stored.format as SettingsFormat.Patch).document
-        val written = PreferencesCodec.patchSettings(source, previous = migrated, current = edited)
+        val written = PreferencesCodec.patchSettings(source, previous = preferences, current = edited)
         assertTrue("futureOption" in written)
         assertEquals(edited, PreferencesCodec.decodeSettings(PreferencesCodec.encodeDocument(written)))
     }
 
     @Test
     fun changingAnUnrelatedPreferenceKeepsServiceRecordsFromCurrentAndFutureSchemas() {
-        for (version in listOf(1, 2)) {
+        for (version in listOf(2, 3)) {
             val original = serviceDocument(version)
             val stored = PreferencesCodec.readSettings(original.toString())
             assertEquals(listOf("active"), stored.preferences.searchServices.map { it.id })
@@ -311,7 +312,7 @@ class SearchServiceSettingsTest {
 
     @Test
     fun movingAndEditingServicesCarriesUnknownFieldsAcrossCollections() {
-        val original = serviceDocument(2)
+        val original = serviceDocument(3)
         val stored = PreferencesCodec.readSettings(original.toString())
         val start = stored.preferences
         val renamed = SettingsChanges.apply(start, SettingsEvent.SaveService(start.searchServices.single().copy(title = "Renamed")))
@@ -339,7 +340,7 @@ class SearchServiceSettingsTest {
 
     @Test
     fun recoversOnlyBrokenServiceRecordsAndKeepsNewServicesAfterReopening() {
-        for (version in listOf(0, 1, 2)) {
+        for (version in listOf(2, 3)) {
             val invalid = Json.parseToJsonElement("""{"id":"broken"}""")
             val original = serviceDocument(version)
             val archived = original.getValue("previousSearchServices").jsonArray
@@ -367,27 +368,13 @@ class SearchServiceSettingsTest {
     }
 
     @Test
-    fun addingAfterAnEntirelyBrokenListKeepsTheDefaultAndTheNewService() {
-        val stored = PreferencesCodec.readSettings("""{"schemaVersion":1,"searchServices":[{"id":"broken"}]}""")
-        assertEquals(listOf("DUCKDUCKGO"), stored.preferences.searchServices.map { it.id })
-        val edited = SettingsChanges.apply(stored.preferences, SettingsEvent.AddServicePreset("GOOGLE"))
+    fun addingAfterAnEntirelyBrokenListKeepsTheDefaultsAndTheNewService() {
+        val stored = PreferencesCodec.readSettings("""{"schemaVersion":2,"searchServices":[{"id":"broken"}]}""")
+        val defaults = PreferencesCodec.decodeSettings(null).searchServices
+        assertEquals(defaults, stored.preferences.searchServices)
+        val edited = SettingsChanges.apply(stored.preferences, SettingsEvent.AddServicePreset("BING"))
         val reopened = PreferencesCodec.decodeSettings(stored.patch(edited).toString())
-        assertEquals(listOf("DUCKDUCKGO", "GOOGLE"), reopened.searchServices.map { it.id })
-    }
-
-    @Test
-    fun recoveringLegacyServicesMigratesSourcesOnlyOnce() {
-        val stored = PreferencesCodec.readSettings(
-            """{"enabled":["APPS"],"futureOption":42,"searchServices":[{"id":"broken"}]}""",
-        )
-        val defaults = setOf(SearchSource.APPS, SearchSource.CALENDAR, SearchSource.CONVERTER)
-        assertEquals(defaults, stored.preferences.enabled)
-        val edited = stored.preferences.copy(enabled = setOf(SearchSource.APPS))
-        val updated = stored.patch(edited)
-        assertEquals(edited, PreferencesCodec.decodeSettings(updated.toString()))
-        assertEquals(JsonPrimitive(1), updated["schemaVersion"])
-        assertEquals(JsonPrimitive(42), updated["futureOption"])
-        assertEquals(1, updated.getValue("searchServiceRecovery").jsonArray.size)
+        assertEquals(defaults.map { it.id } + "BING", reopened.searchServices.map { it.id })
     }
 
     @Test
@@ -403,7 +390,7 @@ class SearchServiceSettingsTest {
             }
             """.trimIndent()
         val stored = PreferencesCodec.readSettings(original)
-        assertTrue(stored.preferences.searchServices.isEmpty())
+        assertEquals(listOf("GOOGLE", "YANDEX", "CHATGPT", "GOOGLE_PLAY", "RUSTORE"), stored.preferences.searchServices.map { it.id })
         assertEquals(
             "My DuckDuckGo",
             stored.preferences.previousSearchServices
@@ -417,7 +404,7 @@ class SearchServiceSettingsTest {
             updated
                 .getValue("searchServices")
                 .jsonArray
-                .single()
+                .single { it.jsonObject["id"] == JsonPrimitive("DUCKDUCKGO") }
                 .jsonObject["futureArtwork"],
         )
         assertEquals(restored, PreferencesCodec.decodeSettings(updated.toString()))

@@ -22,7 +22,7 @@
     <string name="settings_import_replace">Заменить настройки</string>
     <string name="settings_imported">Настройки импортированы</string>
     <string name="settings_imported_folder_access">Настройки импортированы. Для поиска папок без доступа выберите их снова.</string>
-    <string name="settings_import_failed">Не удалось импортировать настройки. Выберите полный файл экспорта из «Глобального поиска».</string>
+    <string name="settings_import_failed">Не удалось импортировать настройки. Выберите полный файл экспорта из совместимой версии «Глобального поиска». Экспорт из версии 1.0.0 несовместим.</string>
     <string name="settings_open">Открыть настройки Global Search</string>
     <string name="settings_pull_open">Открыть настройки</string>
     <string name="settings_app_rows">Максимум рядов приложений</string>

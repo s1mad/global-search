@@ -44,6 +44,7 @@ class ReleaseSmokeTest {
                 5_000,
             ),
         )
+        device.waitForIdle()
         device.pressBack()
         assertEquals(
             "settings",

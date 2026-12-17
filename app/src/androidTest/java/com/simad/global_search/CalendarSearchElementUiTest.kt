@@ -258,6 +258,7 @@ class CalendarSearchElementUiTest {
             compose.runOnIdle {
                 val intent = checkNotNull(opened)
                 assertEquals(Intent.ACTION_VIEW, intent.action)
+                assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
                 assertEquals(eventUri, intent.data)
                 assertEquals(action.start, intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, -1))
                 assertEquals(action.end, intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, -1))

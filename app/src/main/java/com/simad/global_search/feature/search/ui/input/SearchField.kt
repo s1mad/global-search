@@ -1,6 +1,7 @@
 package com.simad.global_search.feature.search.ui.input
 
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +40,7 @@ internal fun SearchField(
     numericKeyboard: Boolean,
     multiline: Boolean,
     onFocused: () -> Unit,
+    interactionSource: MutableInteractionSource,
     modifier: Modifier = Modifier,
 ) {
     val searchingLabel = stringResource(R.string.search_in_progress)
@@ -56,6 +58,7 @@ internal fun SearchField(
         } else {
             null
         },
+        interactionSource = interactionSource,
         modifier = modifier,
         leadingIcon = { inset ->
             Box(

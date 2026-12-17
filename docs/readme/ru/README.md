@@ -4,7 +4,7 @@
 
 Найдите вчерашний PDF, напишите контакту или посмотрите встречи на завтра из одной строки. Global Search показывает результаты прямо над клавиатурой, чтобы до ближайшего совпадения можно было дотянуться большим пальцем.
 
-**[Последний релиз](https://github.com/s1mad/global-search/releases/latest)** · Android 8 и новее · [Сообщить об ошибке](https://github.com/s1mad/global-search/issues/new?template=bug.yml)
+**[Сборки и релизы](https://github.com/s1mad/global-search/releases)** · Android 8 и новее · [Сообщить об ошибке](https://github.com/s1mad/global-search/issues/new?template=bug.yml)
 
 | Поиск по устройству | Перевод единиц | Оформление |
 |:---:|:---:|:---:|

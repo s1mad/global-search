@@ -4,6 +4,7 @@ on: workflow_dispatch
 
 concurrency:
   group: android-release
+  queue: max
   cancel-in-progress: false
 
 permissions:
@@ -39,15 +40,16 @@ jobs:
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
-      - name: Find a merged release to resume
+      - name: Select or resume a stable release
         id: pending
         env:
           GH_TOKEN: ${{ github.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
         run: bash tools/release/github-release.sh pending
       - name: Prepare release pull request
         id: prepare
-        if: steps.pending.outputs.sha == ''
+        if: steps.pending.outputs.sha == '' && steps.pending.outputs.complete != 'true'
         uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759
         with:
           token: ${{ steps.app.outputs.token }}
@@ -55,7 +57,7 @@ jobs:
           skip-github-release: true
       - name: Wait for CI and squash the release pull request
         id: merge
-        if: steps.pending.outputs.sha == ''
+        if: steps.pending.outputs.sha == '' && steps.pending.outputs.complete != 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           CHECKS_TOKEN: ${{ github.token }}
@@ -66,7 +68,12 @@ jobs:
         id: target
         env:
           RELEASE_SHA: ${{ steps.pending.outputs.sha || steps.merge.outputs.sha }}
+          RELEASE_COMPLETE: ${{ steps.pending.outputs.complete }}
         run: |
+          if [[ "$RELEASE_COMPLETE" == true ]]; then
+            echo "This run already published its stable release."
+            exit 0
+          fi
           if [[ -z "$RELEASE_SHA" ]]; then
             echo "No releasable changes since the last published version."
             exit 0
@@ -81,11 +88,7 @@ jobs:
       - name: Read the Android version from the release commit
         id: version
         if: steps.target.outputs.sha != ''
-        run: |
-          version=$(<version.txt)
-          [[ "$version" =~ ^[1-9][0-9]*\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          jq -e --arg version "$version" '.["."] == $version' .release-please-manifest.json >/dev/null
-          echo "value=$version" >> "$GITHUB_OUTPUT"
+        run: bash tools/release/github-release.sh version
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         if: steps.target.outputs.sha != ''
         with:
@@ -100,36 +103,32 @@ jobs:
       - name: Build the release APK
         if: steps.target.outputs.sha != ''
         run: ./gradlew :app:assembleRelease --console=plain
+      - name: Reserve the release draft for this commit
+        if: steps.target.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          RELEASE_VERSION: ${{ steps.version.outputs.value }}
+          RELEASE_SHA: ${{ steps.target.outputs.sha }}
+        run: bash tools/release/github-release.sh draft
       - name: Sign and verify the release APK
         id: apk
         if: steps.target.outputs.sha != ''
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
+          RELEASE_VERSION_CODE: ${{ steps.version.outputs.code }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bash tools/release/sign-apk.sh
-      - name: Check for an existing release draft
-        id: draft
-        if: steps.target.outputs.sha != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ steps.version.outputs.value }}
-          RELEASE_SHA: ${{ steps.target.outputs.sha }}
-        run: bash tools/release/github-release.sh draft
-      - name: Create the release draft
-        if: steps.target.outputs.sha != '' && steps.draft.outputs.exists != 'true'
-        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759
-        with:
-          token: ${{ steps.app.outputs.token }}
-          target-branch: master
-          skip-github-pull-request: true
       - name: Verify the uploaded APK and publish
         if: steps.target.outputs.sha != ''
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
           RELEASE_SHA: ${{ steps.target.outputs.sha }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
           APK_PATH: ${{ steps.apk.outputs.path }}
         run: bash tools/release/github-release.sh publish

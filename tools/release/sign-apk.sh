@@ -25,12 +25,19 @@ certificate=$("$tools/apksigner" verify --print-certs "$signed_apk" |
   sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p')
 expected_certificate=145c949619cf9dd86d62054daeab469b0abba1945ef52664671aa8bac4c536eb
 if [[ "$certificate" != "$expected_certificate" ]]; then
-  echo "The APK signer does not match the signing certificate of Global Search 1.0.0." >&2
+  echo "The APK signer does not match the signing certificate of Global Search." >&2
   exit 1
 fi
 
-version_code=$(jq -er '.elements[0].versionCode | select(type == "number" and . > 1)' \
-  "$artifact_dir/output-metadata.json")
+version_code="${RELEASE_VERSION_CODE:?}"
+if [[ ! "$version_code" =~ ^[1-9][0-9]{0,9}$ ]] || ((version_code > 2100000000)); then
+  echo "The expected Android version code is out of range." >&2
+  exit 1
+fi
+jq -e --argjson code "$version_code" --arg version "$RELEASE_VERSION" '
+  .elements | length == 1 and
+  .[0].versionCode == $code and .[0].versionName == $version
+' "$artifact_dir/output-metadata.json" >/dev/null
 "$tools/aapt" dump badging "$signed_apk" |
   awk -v expected="package: name='com.simad.global_search' versionCode='$version_code' versionName='$RELEASE_VERSION'" \
     'index($0, expected " ") == 1 { matched = 1 } END { exit !matched }'

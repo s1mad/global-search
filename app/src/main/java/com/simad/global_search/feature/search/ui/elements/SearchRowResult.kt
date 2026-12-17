@@ -51,7 +51,7 @@ internal fun SearchRowResult(
         shape = shape,
         title = title,
         subtitle = card.subtitle?.localized(),
-        caption = card.caption?.localized(),
+        caption = if (variant == SearchElementVariant.Row) card.caption?.localized() else null,
         selected = selected,
         preserveGroupShape = card.preserveGridShape && variant == SearchElementVariant.Grid,
         shrinkSubtitleToFit = card.shrinkSubtitleToFit,

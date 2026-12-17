@@ -20,4 +20,5 @@
     <string name="search_source_failed">Search is temporarily unavailable for this source.</string>
     <string name="search_access_body_with_hint">%1$s\n\n%2$s</string>
     <string name="search_access_body_with_two_hints">%1$s\n\n%2$s\n\n%3$s</string>
+    <string name="search_access_sms_help">Allow SMS access to search sent and received text messages on this device. Contact access adds contact names. Android or the app installer may restrict SMS access.</string>
 </resources>

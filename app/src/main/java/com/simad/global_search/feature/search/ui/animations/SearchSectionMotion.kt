@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.search.ui.layout.key
 import com.simad.global_search.ui.theme.LocalLayoutReflow
@@ -79,6 +80,7 @@ internal fun Modifier.searchSectionMotion(
             motionLayer = layer,
             resumesExit = visibility.resumesExit(key),
             appEdge = appEdge,
+            fadeOut = (entry as? SearchGridItem.Result)?.value?.source != SearchSource.SMS,
         ).then(placementModifier)
     if (enabled && (card || entry is SearchGridItem.Header)) {
         display.revealSearchItem(

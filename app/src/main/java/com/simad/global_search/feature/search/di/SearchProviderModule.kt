@@ -9,6 +9,7 @@ import com.simad.global_search.feature.search.providers.contacts.ContactsSearchP
 import com.simad.global_search.feature.search.providers.converter.ConverterSearchProvider
 import com.simad.global_search.feature.search.providers.files.FilesSearchProvider
 import com.simad.global_search.feature.search.providers.settings.SettingsSearchProvider
+import com.simad.global_search.feature.search.providers.sms.SmsSearchProvider
 import com.simad.global_search.feature.search.providers.web.WebSearchProvider
 import dagger.Binds
 import dagger.Module
@@ -33,6 +34,9 @@ abstract class SearchProviderModule {
 
     @Binds @IntoSet
     abstract fun contacts(provider: ContactsSearchProvider): SearchProvider
+
+    @Binds @IntoSet
+    internal abstract fun sms(provider: SmsSearchProvider): SearchProvider
 
     @Binds @IntoSet
     abstract fun files(provider: FilesSearchProvider): SearchProvider

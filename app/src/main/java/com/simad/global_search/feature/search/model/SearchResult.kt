@@ -21,6 +21,8 @@ data class SearchResult(
 ) {
     val calendar: CalendarResultDetails?
         get() = (details as? SearchResultDetails.Calendar)?.event
+    val sms: SearchResultDetails.Sms?
+        get() = details as? SearchResultDetails.Sms
     val file: SearchResultDetails.File?
         get() = details as? SearchResultDetails.File
     val fileExcerpt: String?
@@ -50,6 +52,12 @@ data class SearchResult(
 
 sealed interface SearchResultDetails {
     data class Calendar(val event: CalendarResultDetails) : SearchResultDetails
+
+    data class Sms(
+        val timestamp: Long,
+        val contactName: String?,
+        val subtitleMatches: List<IntRange> = emptyList(),
+    ) : SearchResultDetails
 
     data class File(
         val category: FileCategory,

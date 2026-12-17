@@ -37,6 +37,8 @@ internal fun accessDialogData(
 
         SearchSource.CONTACTS -> R.string.search_access_contacts_help
 
+        SearchSource.SMS -> R.string.search_access_sms_help
+
         else -> when (request.purpose) {
             AccessPurpose.SharedStorage -> R.string.search_access_storage_help
             AccessPurpose.AddFolder, AccessPurpose.SelectedFolders -> R.string.search_access_folder_help

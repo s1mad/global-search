@@ -31,6 +31,7 @@ internal fun Modifier.searchResultMotion(
     motionLayer: SearchMotionLayer,
     resumesExit: Boolean,
     appEdge: Boolean,
+    fadeOut: Boolean,
 ): Modifier {
     val arrived = remember { generation }
     if (!enabled) return this
@@ -39,7 +40,7 @@ internal fun Modifier.searchResultMotion(
     return with(scope) {
         this@searchResultMotion.animateItem(
             fadeInSpec = if (resumesExit) SearchFadeIn else snap(),
-            fadeOutSpec = searchFadeOut(appEdge),
+            fadeOutSpec = if (fadeOut) searchFadeOut(appEdge) else null,
             placementSpec = null,
         )
     }.zIndex(motionLayer.base + orderWithinLayer)

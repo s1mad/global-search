@@ -9,6 +9,7 @@ import com.simad.global_search.data.device.SourceStatus
 import com.simad.global_search.data.files.FilesRepository
 import com.simad.global_search.data.files.SharedStorageAccess
 import com.simad.global_search.data.preferences.PreferencesRepository
+import com.simad.global_search.data.sms.SmsRepository
 import com.simad.global_search.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ class AndroidDeviceDataRepository
         private val contacts: ContactsRepository,
         private val calendar: CalendarRepository,
         private val files: FilesRepository,
+        private val sms: SmsRepository,
         private val preferences: PreferencesRepository,
         private val history: SearchAccessHistory,
         @ApplicationScope scope: CoroutineScope,
@@ -69,6 +71,7 @@ class AndroidDeviceDataRepository
             val current = readPermissions()
             history.observe(current, preferences.state.value)
             permissions.value = current
+            sms.refreshAccess(smsGranted = current.sms, contactsGranted = current.contacts)
             supervisorScope {
                 launch { contacts.refresh() }
                 launch { calendar.refresh() }
@@ -85,5 +88,6 @@ class AndroidDeviceDataRepository
             calendar = calendar.hasPermission(),
             sharedStorage = SharedStorageAccess.granted(),
             readableFolders = files.allowedRoots(),
+            sms = sms.hasPermission(),
         )
     }

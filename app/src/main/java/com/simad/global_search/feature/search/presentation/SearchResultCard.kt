@@ -72,6 +72,8 @@ internal fun SearchUiState.presentResult(
 
         SearchSource.CONTACTS -> result.contactCard(copied != null)
 
+        SearchSource.SMS -> result.smsCard()
+
         SearchSource.ACTIONS, SearchSource.SETTINGS -> result.commandCard()
     }
     return SearchResultItem(result, card)

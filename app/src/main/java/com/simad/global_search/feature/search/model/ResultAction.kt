@@ -32,6 +32,11 @@ sealed interface ResultAction {
         val end: Long,
     ) : ResultAction
 
+    data class OpenSmsConversation(
+        val address: String,
+        val messageId: Long? = null,
+    ) : ResultAction
+
     data class OpenSystemScreen(val action: String) : ResultAction
 
     data class SetTimer(val seconds: Int) : ResultAction

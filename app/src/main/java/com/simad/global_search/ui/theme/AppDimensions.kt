@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.dp
 internal object AppDimensions {
     val ScreenInset = 16.dp
     val ItemGap = 2.dp
+    val SearchMatchCorner = 4.dp
     val CardInset = 12.dp
     val BadgeSize = 48.dp
     val BadgeCorner = 14.dp

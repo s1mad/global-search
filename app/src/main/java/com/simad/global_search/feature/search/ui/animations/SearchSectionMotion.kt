@@ -161,8 +161,8 @@ internal fun rememberSearchSectionMotion(
             motion != null && enabled && !resizing && (collapse != null || (!grid.isScrollInProgress && layoutReflow?.isRunning != true))
         }
     }
-    val revealSpace = remember(grid, motion, positioned, visibility.state) {
-        motion?.let { derivedStateOf { it.revealSpace(grid.layoutInfo, positioned.value, visibility.state::paints) } }
+    val revealSpace = remember(grid, motion, positioned, visibility) {
+        motion?.let { derivedStateOf { it.revealSpace(grid.layoutInfo, positioned.value, visibility) } }
     }
     return SearchSectionMotion(
         grid = grid,

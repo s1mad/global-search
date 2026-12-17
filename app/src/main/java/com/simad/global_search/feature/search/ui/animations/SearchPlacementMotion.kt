@@ -258,20 +258,22 @@ internal class SearchPlacementMotion(
     fun revealSpace(
         layout: LazyGridLayoutInfo,
         positioned: Boolean,
-        stillPainted: (Any) -> Boolean,
+        visibility: SearchVisibilityFrame,
     ): SearchRevealSpace {
         if (finished) return SearchRevealSpace { true }
         if (!ensureMeasured(layout)) return SearchRevealSpace { false }
         val current = currentSlots(layout)
         val slots = collisionSlots ?: current.mapValues { (key, slot) -> newPlacement.collisionBounds(key, slot) }.also { collisionSlots = it }
         val cards = if (positioned) slots.mapValues { (key, slot) -> slot.offsetBy(offset(key)) } else slots
+        val stillPainted = visibility.state::paints
         val blockers = blockerKeys.filter { it in newPlacement.headings || stillPainted(it) }
         val pinned = pinnedRects.mapNotNull { (key, rect) ->
             if (stillPainted(key)) key to newPlacement.collisionBounds(key, rect) else null
         }
         val departures = departingItems.filterKeys(stillPainted).values
         val sections = newPlacement.sectionByKey
-        return SearchRevealSpace { key ->
+        val groups = lazy(LazyThreadSafetyMode.NONE) { visibility.revealGroups(layout, this) }
+        return SearchRevealSpace(groups) { key ->
             val slot = slots[key] ?: return@SearchRevealSpace false
             val card = cards.getValue(key)
             if (card.bottom <= layout.searchViewportStart || card.top >= layout.viewportEndOffset) return@SearchRevealSpace false
@@ -521,10 +523,18 @@ internal class SearchPlacementMotion(
     )
 }
 
-internal class SearchRevealSpace(private val check: (Any) -> Boolean) {
+internal class SearchRevealSpace(
+    private val groups: Lazy<SearchRevealGroups>? = null,
+    private val check: (Any) -> Boolean,
+) {
     private val ready = mutableMapOf<Any, Boolean>()
 
-    fun canReveal(key: Any): Boolean = ready.getOrPut(key) { check(key) }
+    fun canReveal(
+        key: Any,
+        cohort: Set<Any>,
+    ): Boolean = isClear(key) && groups?.value?.isClear(key, cohort, ::isClear) != false
+
+    private fun isClear(key: Any): Boolean = ready.getOrPut(key) { check(key) }
 }
 
 private class SearchReflowDisplacement(

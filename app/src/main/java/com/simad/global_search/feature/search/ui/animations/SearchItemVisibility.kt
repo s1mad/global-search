@@ -165,25 +165,25 @@ internal class SearchVisibilityFrame(
 
     fun cohort(key: Any): Set<Any> = cohorts[placement.sectionByKey[key]].orEmpty().takeIf { key in it && isArrival(key) }.orEmpty()
 
-    fun revealsTogether(
-        key: Any,
-        cohort: Set<Any>,
+    fun revealGroups(
         layout: LazyGridLayoutInfo,
         motion: SearchPlacementMotion,
-    ): Sequence<Any> {
-        fun enters(candidate: Any): Boolean = candidate in arrivals || motion.isEnteringViewport(candidate)
+    ): SearchRevealGroups {
+        fun enters(key: Any): Boolean = key in arrivals || motion.isEnteringViewport(key)
         val visible = layout.visibleItemsInfo
             .asSequence()
             .filter { placement.intersectsViewport(it, layout) }
-            .map { it.key }
+            .mapTo(mutableSetOf()) { it.key }
         val arrivingSections = visible
+            .asSequence()
             .filter { it in placement.headings && enters(it) }
-            .mapNotNull { placement.sectionByKey[it] }
-            .toSet()
-        val group = placement.sectionByKey[key] in arrivingSections
-        return visible.filter { candidate ->
-            candidate != key && (candidate in cohort || (group && placement.sectionByKey[candidate] in arrivingSections && enters(candidate)))
+            .mapNotNullTo(mutableSetOf()) { placement.sectionByKey[it] }
+        val groupedArrivals = if (arrivingSections.isEmpty()) {
+            emptyList()
+        } else {
+            visible.filter { placement.sectionByKey[it] in arrivingSections && enters(it) }
         }
+        return SearchRevealGroups(visible, arrivingSections, groupedArrivals, placement.sectionByKey)
     }
 
     suspend fun measure(grid: LazyGridState) {
@@ -199,6 +199,20 @@ internal class SearchVisibilityFrame(
         pending = emptySet()
         this.previous = null
     }
+}
+
+internal class SearchRevealGroups(
+    private val visible: Set<Any>,
+    private val arrivingSections: Set<SearchSource>,
+    private val groupedArrivals: List<Any>,
+    private val sections: Map<Any, SearchSource>,
+) {
+    fun isClear(
+        key: Any,
+        cohort: Set<Any>,
+        isClear: (Any) -> Boolean,
+    ): Boolean = cohort.all { it == key || it !in visible || isClear(it) } &&
+        (sections[key] !in arrivingSections || groupedArrivals.all { it == key || isClear(it) })
 }
 
 @Composable
@@ -279,10 +293,7 @@ internal fun Modifier.revealSearchItem(
                 }
             }
             if (motion != null && revealSpace != null) {
-                snapshotFlow {
-                    val space = revealSpace.value
-                    space.canReveal(key) && visibility.revealsTogether(key, track.cohort, grid.layoutInfo, motion).all(space::canReveal)
-                }.first { it }
+                snapshotFlow { revealSpace.value.canReveal(key, track.cohort) }.first { it }
             }
         }
         visibility.state.revealTile(track)

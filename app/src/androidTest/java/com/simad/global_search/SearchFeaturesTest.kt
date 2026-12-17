@@ -994,12 +994,10 @@ class SearchFeaturesTest {
         compose.onNode(hasSetTextAction()).assertIsFocused()
         compose.onNodeWithText("Alternative names").performClick()
 
-        fun field(value: String) = compose.onNode(
-            hasSetTextAction() and SemanticsMatcher.expectValue(
-                SemanticsProperties.EditableText,
-                AnnotatedString(value),
-            ),
-        )
+        fun fieldMatcher(value: String) = hasSetTextAction() and
+            SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(value))
+
+        fun field(value: String) = compose.onNode(fieldMatcher(value))
 
         val zeta = "zzglobalzeta"
         val alpha = "zzglobalalpha"
@@ -1029,12 +1027,11 @@ class SearchFeaturesTest {
         )
 
         fun removeName(value: String) {
-            field(value).performTouchInput {
-                click(
-                    androidx.compose.ui.geometry
-                        .Offset(width - 24.dp.toPx(), centerY),
-                )
-            }
+            compose
+                .onNode(
+                    hasContentDescription("Remove field") and hasAnyAncestor(fieldMatcher(value)),
+                    useUnmergedTree = true,
+                ).performTouchInput { click() }
         }
         field("").assertIsFocused()
         val selection = TextRange(2, 4)
@@ -1050,13 +1047,26 @@ class SearchFeaturesTest {
         val caret = TextRange(3)
         field(alpha).performTextInputSelection(caret)
         hideIme()
+        val done = compose.onNodeWithText("Done")
+        val root = compose.onNode(isRoot() and hasAnyDescendant(hasText("Done")))
+        val bottomInset = compose.runOnUiThread {
+            ViewCompat
+                .getRootWindowInsets(activity.window.decorView)
+                ?.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout())
+                ?.bottom ?: 0
+        }
+        val spacing = AppDimensions.BottomSpacing.value * activity.resources.displayMetrics.density
+        compose.waitUntil(5000) {
+            val bottom = root.fetchSemanticsNode().boundsInRoot.bottom - bottomInset - spacing
+            kotlin.math.abs(done.fetchSemanticsNode().boundsInRoot.bottom - bottom) <= 1f
+        }
         removeName("")
         field("").assertDoesNotExist()
         field(alpha).assertIsFocused().assert(
             SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, caret),
         )
         org.junit.Assert.assertFalse(imeVisible())
-        compose.onNodeWithText("Done").performClick()
+        done.performClick()
         compose.onNode(hasSetTextAction()).assertIsFocused()
         waitForSavedAliases("com.android.settings", listOf(alpha, zeta))
     }

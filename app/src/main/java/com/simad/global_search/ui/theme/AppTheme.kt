@@ -9,6 +9,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -46,7 +47,10 @@ internal fun AppTheme(
 ) {
     val appearance by appearanceState.collectAsStateWithLifecycle()
     val iconGeneration by AppIcons.generation.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalIconGeneration provides iconGeneration) {
+    CompositionLocalProvider(
+        LocalIconGeneration provides iconGeneration,
+        LocalLeftHanded provides appearance.leftHanded,
+    ) {
         AnimationPolicyProvider(appearance.animation) {
             SearchTheme(
                 appearance = appearance.mode,
@@ -65,6 +69,7 @@ internal data class AppAppearance(
     val palette: ThemePalette,
     val iconCornerRadius: Float,
     val iconSize: Int,
+    val leftHanded: Boolean,
 )
 
 private fun SearchPreferences.toAppAppearance() = AppAppearance(
@@ -73,6 +78,7 @@ private fun SearchPreferences.toAppAppearance() = AppAppearance(
     palette = palette,
     iconCornerRadius = iconCornerRadius,
     iconSize = iconSize,
+    leftHanded = leftHanded,
 )
 
 @Composable
@@ -127,3 +133,4 @@ fun SearchTheme(
 internal val LocalIconCornerRadius = staticCompositionLocalOf { IconCorners.DEFAULT_RADIUS }
 internal val LocalIconSize = staticCompositionLocalOf { IconCorners.DEFAULT_SIZE }
 internal val LocalIconGeneration = staticCompositionLocalOf { 0 }
+internal val LocalLeftHanded = compositionLocalOf { false }

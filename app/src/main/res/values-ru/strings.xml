@@ -239,7 +239,7 @@
     <string name="open_file">Открыть файл</string>
     <string name="file_actions">Действия с файлом</string>
     <string name="commands_help_title">Команды поиска</string>
-    <string name="commands_help" tools:ignore="TypographyDashes">Введите команду в строку поиска и нажмите на результат. Доступные действия зависят от установленных приложений.\n\n10 мин или таймер 10 — установить таймер\nБудильник — открыть будильники\nКарта парк Горького — найти место\nПозвонить Маше или набрать +7 900 000-00-00 — открыть набор номера\nНаписать Маше — выбрать мессенджер\nВведите номер телефона, чтобы открыть доступные действия.</string>
+    <string name="commands_help" tools:ignore="TypographyDashes">Введите команду в строку поиска и нажмите на результат. Доступные действия зависят от установленных приложений.\n\n10 мин или таймер 10 — установить таймер\nБудильник — открыть будильники\nКарта парк Горького — найти место\nПозвонить Маше или набрать +7 900 000-00-00 — открыть набор номера\nНаписать Маше — выбрать мессенджер\nВведите номер телефона, чтобы открыть доступные действия.\n\nВведите смс: и текст, номер или имя контакта, чтобы искать только по СМС. Для поиска по имени нужен доступ к контактам.</string>
     <string name="contact_phone_number">Номер телефона</string>
     <string name="fewer_results">Свернуть</string>
     <string name="fewer_results_in_source">Свернуть результаты в разделе «%1$s»</string>
@@ -302,6 +302,10 @@
     <string name="messenger_copies_number">Номер скопируется</string>
     <string name="contact_columns">Две колонки для контактов</string>
     <string name="file_columns">Две колонки для файлов</string>
+    <string name="sms_source">СМС</string>
+    <string name="sms_unknown_sender">Неизвестный отправитель</string>
+    <string name="sms_timestamp">%1$s, %2$s</string>
+    <string name="sms_columns">Две колонки для СМС</string>
     <string name="setting_columns">Две колонки для настроек</string>
     <string name="command_columns">Две колонки для команд</string>
     <string name="available_search_services">Доступные сервисы</string>

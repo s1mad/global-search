@@ -1,10 +1,12 @@
 package com.simad.global_search
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import com.simad.global_search.feature.search.presentation.subtitleMatchRanges
 import com.simad.global_search.feature.search.ui.elements.highlightedSubtitle
+import com.simad.global_search.ui.mergeHighlightBoxes
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -35,6 +37,21 @@ class SearchElementSubtitleTest {
         assertEquals(
             listOf(AnnotatedString.Range(highlight, 8, 18), AnnotatedString.Range(highlight, 20, 30)),
             subtitle.spanStyles,
+        )
+    }
+
+    @Test
+    fun mergesOverlappingAndAdjacentBoxesWithoutJoiningLinesOrGaps() {
+        assertEquals(
+            listOf(Rect(0f, 0f, 20f, 10f), Rect(25f, 0f, 30f, 10f), Rect(0f, 10f, 5f, 20f)),
+            mergeHighlightBoxes(
+                listOf(
+                    Rect(10f, 0f, 20f, 10f),
+                    Rect(0f, 10f, 5f, 20f),
+                    Rect(0f, 0f, 12f, 10f),
+                    Rect(25f, 0f, 30f, 10f),
+                ),
+            ),
         )
     }
 }

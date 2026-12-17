@@ -4,17 +4,21 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Process
+import android.provider.Telephony
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.simad.global_search.R
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.data.files.SharedStorageAccess
+import com.simad.global_search.data.sms.canReadSms
 import com.simad.global_search.feature.search.model.ContactChannel
 import com.simad.global_search.feature.search.model.ContactNumber
 import com.simad.global_search.feature.search.model.OpenAppSetting
@@ -59,6 +63,8 @@ internal class SearchResultExecutor(
         is ResultAction.OpenCalendarEvent -> SearchSource.CALENDAR.takeUnless {
             ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
         }
+
+        is ResultAction.OpenSmsConversation -> SearchSource.SMS.takeUnless { context.canReadSms() }
 
         is ResultAction.OpenSharedFile -> SearchSource.FILES.takeUnless { SharedStorageAccess.granted() }
 
@@ -155,6 +161,10 @@ internal class SearchResultExecutor(
                 }
             }
 
+            is ResultAction.OpenSmsConversation -> {
+                openSmsConversation(action)
+            }
+
             is ResultAction.OpenUrlInBrowser -> {
                 context.startExternalActivity(Intent(Intent.ACTION_VIEW, action.url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(action.packageName))
                 ExecutionResult.Opened()
@@ -216,6 +226,24 @@ internal class SearchResultExecutor(
         ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
     } catch (_: IllegalArgumentException) {
         ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
+    }
+
+    private fun openSmsConversation(action: ResultAction.OpenSmsConversation): ExecutionResult {
+        val defaultApp = Telephony.Sms.getDefaultSmsPackage(context)
+        if (defaultApp != null && action.messageId != null) {
+            val uri = ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, action.messageId)
+            val message = Intent(Intent.ACTION_VIEW, uri).setPackage(defaultApp)
+            if (message.resolveActivity(context.packageManager) != null && tryOpen(message)) return ExecutionResult.Opened()
+        }
+        val recipient = action.address.takeIf(String::isNotBlank)?.let {
+            Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", it, null))
+        }
+        val preferred = recipient?.let { intent -> defaultApp?.let { Intent(intent).setPackage(it) } }
+        if (preferred != null && tryOpen(preferred)) return ExecutionResult.Opened()
+        if (recipient != null && tryOpen(recipient)) return ExecutionResult.Opened()
+        val fallback = defaultApp?.let(context.packageManager::getLaunchIntentForPackage)
+            ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING)
+        return if (tryOpen(fallback)) ExecutionResult.Opened() else ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
     }
 
     private fun tryOpen(intent: Intent): Boolean = try {

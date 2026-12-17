@@ -166,6 +166,7 @@ internal object SettingsCatalog {
                     val (setting, title) = when (source) {
                         SearchSource.CONTACTS -> SettingId.CONTACT_COLUMNS to R.string.contact_columns
                         SearchSource.FILES -> SettingId.FILE_COLUMNS to R.string.file_columns
+                        SearchSource.SMS -> SettingId.SMS_COLUMNS to R.string.sms_columns
                         SearchSource.SETTINGS -> SettingId.SETTING_COLUMNS to R.string.setting_columns
                         SearchSource.ACTIONS -> SettingId.COMMAND_COLUMNS to R.string.command_columns
                         else -> return@forEach

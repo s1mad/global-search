@@ -34,6 +34,10 @@ enum class SearchSource(
         title = R.string.contacts,
         queryPrefixes = setOf("contacts", "контакты"),
     ),
+    SMS(
+        title = R.string.sms_source,
+        queryPrefixes = setOf("sms", "смс"),
+    ),
     FILES(
         title = R.string.files,
         queryPrefixes = setOf("files", "файлы"),

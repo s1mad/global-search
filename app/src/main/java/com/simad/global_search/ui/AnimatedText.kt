@@ -20,12 +20,19 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -40,6 +47,7 @@ import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.textmotion.COMPACT_MORPH_DURATION_MILLIS
 import com.simad.global_search.ui.textmotion.LetterMorphFrame
 import com.simad.global_search.ui.textmotion.letterMorph
+import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.animationsEnabled
 
 internal data class AnimatedTextSpec(
@@ -155,6 +163,7 @@ internal fun AnimatedText(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
+    roundedHighlight: Pair<SpanStyle, Color>? = null,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = LocalTextStyle.current,
 ) {
@@ -163,7 +172,7 @@ internal fun AnimatedText(
         color = color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } },
         textDecoration = textDecoration,
     )
-    AnimatedTextPresentation(text.text, modifier, overflow, paintStyle, onTextLayout, drawOverText) { presentation, captureLayout ->
+    AnimatedTextPresentation(text.text, modifier, overflow, paintStyle, onTextLayout, drawOverText, roundedHighlight) { presentation, captureLayout ->
         Text(
             text = text,
             modifier = presentation,
@@ -196,6 +205,7 @@ private fun AnimatedTextPresentation(
     paintStyle: TextStyle,
     onTextLayout: ((TextLayoutResult) -> Unit)?,
     drawOverText: Boolean = true,
+    roundedHighlight: Pair<SpanStyle, Color>? = null,
     content: @Composable (Modifier, (TextLayoutResult) -> Unit) -> Unit,
 ) {
     if (!drawOverText) {
@@ -238,7 +248,50 @@ private fun AnimatedTextPresentation(
             }
         }
     }
-    content(modifier.animateTextMorph(motion, rendered).then(painting), captureLayout)
+    val highlightDrawing = if (roundedHighlight == null) {
+        Modifier
+    } else {
+        Modifier.drawWithCache {
+            val layout = rendered.layout?.fitted
+            val boxes = layout
+                ?.let {
+                    it.layoutInput.text.spanStyles
+                        .filter { span -> span.item == roundedHighlight.first }
+                        .flatMap { span ->
+                            (span.start until span.end.coerceAtMost(it.layoutInput.text.length)).map(it::getBoundingBox)
+                        }.filter { box -> box.width > 0f && box.height > 0f }
+                }.orEmpty()
+            val merged = mergeHighlightBoxes(boxes)
+            val radius = CornerRadius(AppDimensions.SearchMatchCorner.toPx())
+            onDrawWithContent {
+                clipRect {
+                    merged.forEach { box ->
+                        drawRoundRect(
+                            color = roundedHighlight.second,
+                            topLeft = Offset(box.left, box.top),
+                            size = Size(box.width, box.height),
+                            cornerRadius = radius,
+                        )
+                    }
+                }
+                drawContent()
+            }
+        }
+    }
+    content(modifier.then(highlightDrawing).animateTextMorph(motion, rendered).then(painting), captureLayout)
+}
+
+internal fun mergeHighlightBoxes(boxes: List<Rect>): List<Rect> {
+    val merged = mutableListOf<Rect>()
+    boxes.sortedWith(compareBy({ it.top }, { it.left })).forEach { box ->
+        val previous = merged.lastOrNull()
+        if (previous != null && previous.top == box.top && previous.bottom == box.bottom && box.left <= previous.right + 0.5f) {
+            merged[merged.lastIndex] = Rect(previous.left, previous.top, maxOf(previous.right, box.right), previous.bottom)
+        } else {
+            merged.add(box)
+        }
+    }
+    return merged
 }
 
 @Composable

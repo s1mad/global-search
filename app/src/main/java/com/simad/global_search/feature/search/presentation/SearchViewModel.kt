@@ -224,12 +224,15 @@ class SearchViewModel
                 }
 
                 is SearchEvent.ResultOpened -> {
-                    preferences.record(
-                        id = event.result.id,
-                        title = event.result.title,
-                        source = event.result.source,
-                        query = event.query ?: _uiState.value.input.text,
-                    )
+                    val query = event.query ?: _uiState.value.input.text
+                    if (event.result.source != SearchSource.SMS && SearchInput.start(query).parsed.source != SearchSource.SMS) {
+                        preferences.record(
+                            id = event.result.id,
+                            title = event.result.title,
+                            source = event.result.source,
+                            query = query,
+                        )
+                    }
                     val text = when (val action = event.result.action) {
                         is ResultAction.Copy -> action.text
                         is ResultAction.CopyContactNumber -> action.text

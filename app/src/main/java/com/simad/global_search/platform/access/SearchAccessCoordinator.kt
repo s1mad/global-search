@@ -343,6 +343,7 @@ internal class SearchAccessCoordinator(
         get() = when (this) {
             SearchSource.CALENDAR -> Manifest.permission.READ_CALENDAR
             SearchSource.CONTACTS -> Manifest.permission.READ_CONTACTS
+            SearchSource.SMS -> Manifest.permission.READ_SMS
             else -> null
         }
 

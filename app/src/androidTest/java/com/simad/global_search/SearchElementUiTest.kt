@@ -17,9 +17,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,8 +35,12 @@ import com.simad.global_search.R
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.data.device.DeviceData
+import com.simad.global_search.feature.search.presentation.SearchCardText
+import com.simad.global_search.feature.search.presentation.SearchRowBadge
+import com.simad.global_search.feature.search.presentation.SearchRowCard
 import com.simad.global_search.feature.search.ui.elements.SearchElement
 import com.simad.global_search.feature.search.ui.elements.SearchElementVariant
+import com.simad.global_search.feature.search.ui.elements.SearchRowResult
 import com.simad.global_search.feature.search.ui.layout.SearchElementShape
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.feature.settings.ui.components.InstalledAppPicker
@@ -160,6 +166,53 @@ class SearchElementUiTest {
     }
 
     @Test
+    fun messagesShowDatesOnlyInSingleColumnRows() {
+        val number = "+15550101001"
+        val longName = "Alexandra Montgomery Alexander"
+        val date = "12.12.2026, 06:10"
+        val variant = mutableStateOf(SearchElementVariant.Grid)
+        val direction = mutableStateOf(LayoutDirection.Ltr)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
+                MaterialTheme {
+                    Column(Modifier.width(184.dp)) {
+                        for (sender in listOf(number, longName)) {
+                            SearchRowResult(
+                                resultId = sender,
+                                card = SearchRowCard(
+                                    title = SearchCardText.Plain(sender),
+                                    subtitle = SearchCardText.Plain("Picnic at noon"),
+                                    badge = SearchRowBadge.Icon(R.drawable.symbol_sms),
+                                    caption = SearchCardText.Plain(date),
+                                ),
+                                variant = variant.value,
+                                shape = SearchElementShape.Single,
+                                selected = false,
+                                onAction = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        for (layoutDirection in LayoutDirection.entries) {
+            compose.runOnIdle {
+                direction.value = layoutDirection
+                variant.value = SearchElementVariant.Grid
+            }
+            compose.onAllNodesWithText(date, useUnmergedTree = true).assertCountEquals(0)
+            val phoneLayout = textLayout(number)
+            val nameLayout = textLayout(longName)
+            assertTrue(phoneLayout.getLineEnd(0, visibleEnd = true) >= 8)
+            assertTrue(nameLayout.getLineEnd(0, visibleEnd = true) >= "Alexandra".length)
+            assertTrue(nameLayout.isLineEllipsized(0))
+            compose.runOnIdle { variant.value = SearchElementVariant.Row }
+            compose.onAllNodesWithText(date, useUnmergedTree = true).assertCountEquals(2)
+        }
+    }
+
+    @Test
     fun ellipsisSharesTheMatchBackgroundOnlyWhenTheMatchIsCut() {
         val continuingMatch = "Matched words that must get cut before the end"
         val completedMatch = "Found text with a long continuation after the match"
@@ -201,6 +254,35 @@ class SearchElementUiTest {
 
         assertEquals(true to true, edges(continuingMatch))
         assertEquals(true to false, edges(completedMatch))
+    }
+
+    @Test
+    fun separateAndOverlappingMatchesKeepEveryVisibleBackground() {
+        val subtitle = "alpha middle alpha"
+        val highlight = Color.Magenta
+        compose.setContent {
+            MaterialTheme(colorScheme = lightColorScheme(primary = highlight, onPrimary = Color.Black)) {
+                SearchElement(
+                    modifier = Modifier.width(320.dp),
+                    variant = SearchElementVariant.Row,
+                    shape = SearchElementShape.Single,
+                    title = "Result",
+                    subtitle = subtitle,
+                    onClick = {},
+                    subtitleMatches = listOf(0..3, 2..4, 13..17),
+                    leading = {},
+                )
+            }
+        }
+        val pixels = compose.onNodeWithText(subtitle, useUnmergedTree = true).captureToImage().toPixelMap()
+
+        fun highlighted(x: Int): Boolean = (0 until pixels.height).any { y -> pixels[x, y] == highlight }
+        val groups = (0 until pixels.width).filter(::highlighted).fold(mutableListOf<IntRange>()) { ranges, x ->
+            val last = ranges.lastOrNull()
+            if (last == null || x > last.last + 1) ranges.add(x..x) else ranges[ranges.lastIndex] = last.first..x
+            ranges
+        }
+        assertEquals(2, groups.size)
     }
 
     @Test

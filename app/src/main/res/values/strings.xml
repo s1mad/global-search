@@ -241,7 +241,7 @@
     <string name="open_file">Open file</string>
     <string name="file_actions">File actions</string>
     <string name="commands_help_title">Search commands</string>
-    <string name="commands_help">Type a command in the search field and tap the result. The options depend on the apps installed on your device.\n\n10 min or timer 10 — set a timer\nAlarm — open alarms\nMap Central Park — find a place\nCall Alex or call +1 415 555 0112 — open the dialer\nMessage Alex — choose a messaging app\nEnter a phone number to see its contact actions.</string>
+    <string name="commands_help">Type a command in the search field and tap the result. The options depend on the apps installed on your device.\n\n10 min or timer 10 — set a timer\nAlarm — open alarms\nMap Central Park — find a place\nCall Alex or call +1 415 555 0112 — open the dialer\nMessage Alex — choose a messaging app\nEnter a phone number to see its contact actions.\n\nUse sms: followed by text, a phone number, or a contact name to search only SMS. Contact names require Contacts access.</string>
     <string name="contact_phone_number">Phone number</string>
     <string name="fewer_results">Less</string>
     <string name="fewer_results_in_source">Collapse results in %1$s</string>
@@ -297,6 +297,10 @@
     <string name="messenger_copies_number">Copies the number</string>
     <string name="contact_columns">Two columns for contacts</string>
     <string name="file_columns">Two columns for files</string>
+    <string name="sms_source">SMS</string>
+    <string name="sms_unknown_sender">Unknown sender</string>
+    <string name="sms_timestamp">%1$s, %2$s</string>
+    <string name="sms_columns">Two columns for SMS</string>
     <string name="setting_columns">Two columns for settings</string>
     <string name="command_columns">Two columns for commands</string>
     <string name="available_search_services">Available presets</string>

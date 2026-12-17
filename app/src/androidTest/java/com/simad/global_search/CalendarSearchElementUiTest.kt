@@ -311,7 +311,7 @@ class CalendarSearchElementUiTest {
         val progress = compose.onNodeWithContentDescription(local.getString(R.string.calendar_ongoing), useUnmergedTree = true)
         for (colors in listOf(lightColorScheme(), darkColorScheme())) {
             for (selection in listOf(false, true)) {
-                for (offset in listOf(-90L, -30L, 30L)) {
+                for (offset in listOf(-90L, -30L, 30L, 70L)) {
                     compose.runOnIdle {
                         scheme.value = colors
                         selected.value = selection
@@ -326,16 +326,19 @@ class CalendarSearchElementUiTest {
                     val accent = when (offset) {
                         -90L -> EventAccent.DEFAULT
                         -30L -> EventAccent.UPCOMING
-                        else -> EventAccent.ONGOING
+                        30L -> EventAccent.ONGOING
+                        else -> EventAccent.FINISHED
                     }
-                    val rowColor = colors.calendarCardColor(accent, selection)
+                    val rowColor = colors.calendarCardColor(accent)
                     assertEquals(rowColor.toArgb(), original[original.width * 3 / 4, original.height / 2].toArgb())
-                    if (selection) card.assertIsSelected()
-                    if (!selection) {
-                        val timeColor = if (offset == -90L) colors.onSurfaceVariant else toneAgainst(colors.primary, rowColor, colors.onSurface)
-                        assertTrue(time.captureToImage().toPixelMap().containsColor(timeColor))
+                    if (selection) {
+                        card.assertIsSelected()
+                        assertEquals(colors.primary.toArgb(), original[original.width / 2, 0].toArgb())
                     }
-                    if (offset > 0) {
+                    val foreground = if (accent == EventAccent.ONGOING) colors.onPrimaryContainer else colors.onSurface
+                    val timeColor = if (offset == -90L) colors.onSurfaceVariant else toneAgainst(colors.primary, rowColor, foreground)
+                    assertTrue(time.captureToImage().toPixelMap().containsColor(timeColor))
+                    if (offset == 30L) {
                         assertTrue(progress.captureToImage().toPixelMap().containsColor(colors.primary))
                     } else {
                         progress.assertDoesNotExist()

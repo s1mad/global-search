@@ -16,9 +16,9 @@ class CalendarBadgeColorsTest {
     fun calendarTintsTheBadgeAndKeepsReadableDatesInBothThemes() {
         val calendarColors = listOf(Color.Black, Color.White, Color.Red, Color.Green, Color.Blue, Color(0xff777777))
         for (scheme in listOf(lightColorScheme(), darkColorScheme())) {
-            val cards = EventAccent.entries.map { scheme.calendarCardColor(it, false) }
+            val cards = EventAccent.entries.map { scheme.calendarCardColor(it) }
             assertEquals(4, cards.distinct().size)
-            for (card in cards + scheme.calendarCardColor(EventAccent.DEFAULT, true)) {
+            for (card in cards) {
                 for (color in calendarColors + listOf(card, null)) {
                     val badge = scheme.calendarBadgeColors(color, card)
                     assertTrue(contrast(badge.background, card) >= 1.5f)

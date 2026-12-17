@@ -1,6 +1,7 @@
 package com.simad.global_search.feature.search.ui.elements
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +52,6 @@ import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.animationsEnabled
 import com.simad.global_search.ui.theme.calendarBadgeColors
 import com.simad.global_search.ui.theme.motionColorAsState
-import com.simad.global_search.ui.theme.searchResultColor
 import com.simad.global_search.ui.theme.toneAgainst
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -66,15 +66,11 @@ private val CalendarMonthHeight = AppDimensions.BadgeSize - CalendarDayHeight - 
 
 internal fun ColorScheme.calendarCardColor(
     accent: EventAccent,
-    selected: Boolean,
-): Color {
-    if (selected) return searchResultColor(selected = true)
-    return when (accent) {
-        EventAccent.DEFAULT -> surfaceContainerLow
-        EventAccent.FINISHED -> lerp(surfaceContainerLow, secondaryContainer, 0.6f)
-        EventAccent.ONGOING -> primaryContainer
-        EventAccent.UPCOMING -> lerp(surfaceContainerLow, tertiaryContainer, 0.85f)
-    }
+): Color = when (accent) {
+    EventAccent.DEFAULT -> surfaceContainerLow
+    EventAccent.FINISHED -> lerp(surfaceContainerLow, secondaryContainer, 0.6f)
+    EventAccent.ONGOING -> primaryContainer
+    EventAccent.UPCOMING -> lerp(surfaceContainerLow, tertiaryContainer, 0.85f)
 }
 
 @Composable
@@ -94,13 +90,13 @@ internal fun CalendarSearchElement(
     val colors = MaterialTheme.colorScheme
     val background by motionColorAsState(
         AnimationType.SEARCH_RESULTS,
-        targetValue = colors.calendarCardColor(eventAccent, selected),
+        targetValue = colors.calendarCardColor(eventAccent),
         animationSpec = AppMotion.spatial(),
         label = "calendarEventBackground",
     )
     val badge = remember(colors, calendarColor, background) { colors.calendarBadgeColors(calendarColor, background) }
-    val foreground = if (selected || eventAccent == EventAccent.ONGOING) colors.onPrimaryContainer else colors.onSurface
-    val secondary = if (selected) foreground else colors.onSurfaceVariant
+    val foreground = if (eventAccent == EventAccent.ONGOING) colors.onPrimaryContainer else colors.onSurface
+    val secondary = colors.onSurfaceVariant
     val timeColor = if (eventAccent == EventAccent.DEFAULT) {
         secondary
     } else {
@@ -110,6 +106,7 @@ internal fun CalendarSearchElement(
         onClick = onClick,
         shape = animatedGroupedRowShape(shape = shape.toComposeShape()),
         color = background,
+        border = if (selected) BorderStroke(1.dp, colors.primary) else null,
         contentColor = foreground,
         modifier = modifier
             .fillMaxWidth()

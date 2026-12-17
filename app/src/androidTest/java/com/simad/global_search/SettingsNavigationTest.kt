@@ -7,6 +7,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
+import com.simad.global_search.core.settings.SettingsSection
+import com.simad.global_search.feature.settings.navigation.SettingsDestination
+import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.feature.settings.ui.SettingsNavigation
 import org.junit.Assert.assertEquals
@@ -37,6 +40,62 @@ class SettingsNavigationTest {
         compose.onNodeWithText("Add a website").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("User aliases").assertIsDisplayed()
+    }
+
+    @Test
+    fun appRowsHelpOpensWithoutMovingTheSlider() {
+        var events = 0
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(),
+                    onEvent = { events++ },
+                    onSystemAction = {},
+                    onDismiss = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.SEARCH),
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("About Maximum app rows").performClick()
+        compose.onNodeWithText("Sets the number of application rows shown before expanding the section.").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, events) }
+    }
+
+    @Test
+    fun documentContentsCanBeDisabledBeforeAccessIsGranted() {
+        var event: SettingsEvent? = null
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(),
+                    onEvent = { event = it },
+                    onSystemAction = {},
+                    onDismiss = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.FILES),
+                )
+            }
+        }
+        compose.onNodeWithText("Search document contents").assertIsOn().performClick()
+        compose.runOnIdle { assertEquals(SettingsEvent.FileContents(false), event) }
+    }
+
+    @Test
+    fun documentContentsHelpDoesNotChangeTheSetting() {
+        var events = 0
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(),
+                    onEvent = { events++ },
+                    onSystemAction = {},
+                    onDismiss = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.FILES),
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("About Search document contents").performClick()
+        compose.onNodeWithText("Search text inside UTF-8 text files, JSON and XML up to 128 KiB. PDF and office documents are not supported. Indexing has a shared size limit.").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, events) }
     }
 
     @Test

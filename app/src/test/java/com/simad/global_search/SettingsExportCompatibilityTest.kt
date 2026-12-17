@@ -9,6 +9,7 @@ import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.data.preferences.PreferencesCodec
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -23,8 +24,48 @@ class SettingsExportCompatibilityTest {
         val original = defaults.copy(historyEnabled = false, aliases = mapOf("example" to listOf("Example")))
         val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(original)).jsonObject
         val old = JsonObject(full - setOf("fileAccessMode", "dateCalculations", "contactActions", "calendarDisplay", "contactMessengers", "expandedResultLimit", "resultColumns", "prioritizeCalculations", "suggestedCurrencies", "animation"))
-        assertEquals(original, PreferencesCodec.decodeImportedSettings(old.toString()))
+        assertEquals(original.copy(resultColumns = ResultColumns(settings = 1, actions = 1)), PreferencesCodec.decodeImportedSettings(old.toString()))
         assertNull(PreferencesCodec.decodeImportedSettings(JsonObject(old - "historyEnabled").toString()))
+    }
+
+    @Test
+    fun damagedDocumentContentsFlagDoesNotEnableReadingExistingFolders() {
+        val folders = listOf("content://example/tree/documents")
+        val enabled = PreferencesCodec.decodeSettings(null).copy(folders = folders)
+        val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(enabled)).jsonObject
+        for (invalid in listOf("{}", "null", "[]", "1", "\"true\"")) {
+            val damaged = JsonObject(full + ("fileContents" to Json.parseToJsonElement(invalid)))
+            val recovered = PreferencesCodec.decodeSettings(damaged.toString())
+            assertEquals(enabled.copy(fileContents = false), recovered)
+        }
+        assertEquals(enabled, PreferencesCodec.decodeSettings(full.toString()))
+        assertNull(PreferencesCodec.decodeImportedSettings(JsonObject(full + ("fileContents" to JsonObject(emptyMap()))).toString()))
+    }
+
+    @Test
+    fun newDefaultsAndExistingValuesRemainDistinct() {
+        val fresh = PreferencesCodec.decodeSettings(null)
+        assertEquals(ResultColumns(), fresh.resultColumns)
+        assertEquals(ResultColumns(2, 2, 2, 2), fresh.resultColumns)
+        assertEquals(true, fresh.fileContents)
+
+        val legacy = PreferencesCodec.decodeSettings("{}")
+        assertEquals(ResultColumns(2, 2, 1, 1), legacy.resultColumns)
+        assertEquals(false, legacy.fileContents)
+
+        val explicit = PreferencesCodec.decodeSettings("""{"resultColumns":{"contacts":1,"files":1,"settings":1,"actions":1},"fileContents":false}""")
+        assertEquals(ResultColumns(1, 1, 1, 1), explicit.resultColumns)
+        assertEquals(false, explicit.fileContents)
+        val restarted = PreferencesCodec.decodeSettings(PreferencesCodec.encodeSettings(fresh.copy(historyEnabled = false)))
+        assertEquals(fresh.resultColumns, restarted.resultColumns)
+        assertEquals(true, restarted.fileContents)
+    }
+
+    @Test
+    fun importRejectsUnknownSourceValues() {
+        val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(PreferencesCodec.decodeSettings(null))).jsonObject
+        val invalid = JsonObject(full + ("enabled" to JsonArray(listOf(JsonPrimitive("UNKNOWN_SOURCE")))))
+        assertNull(PreferencesCodec.decodeImportedSettings(invalid.toString()))
     }
 
     @Test

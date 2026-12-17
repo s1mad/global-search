@@ -7,6 +7,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from release_notes import is_ancestor, render_notes
+
 
 SHA = r"[0-9a-f]{40}"
 CODE = r"[1-9][0-9]{0,9}"
@@ -14,21 +16,6 @@ VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 APK_NAME = rf"global-search-{VERSION}-nightly\.[0-9]{{8}}-[a-f0-9]{{7}}-{CODE}-[1-9][0-9]*-[1-9][0-9]*\.apk"
 DIGEST = r"sha256:[0-9a-f]{64}"
 MAX_CODE = 2_100_000_000
-CHANGE_GROUPS = {
-    "Breaking changes": (),
-    "Features": ("feat",),
-    "Improvements": ("perf", "refactor"),
-    "Bug fixes": ("fix", "revert"),
-    "Documentation": ("docs",),
-    "Other changes": (),
-    "Build and release": ("build", "ci"),
-    "Dependencies": ("deps",),
-    "Tests": ("test",),
-    "Maintenance": ("chore", "style"),
-}
-TECHNICAL_GROUPS = {"Build and release", "Dependencies", "Tests", "Maintenance"}
-CONVENTIONAL = re.compile(r"([a-z]+)(?:\(([\w./-]+)\))?(!)?: (.+)")
-NOTES_LIMIT = 48_000
 
 
 def require(condition, message):
@@ -136,16 +123,6 @@ def latest_stable(releases, trusted):
     return stable_metadata(latest, trusted)
 
 
-def is_ancestor(before, after):
-    exists = subprocess.run(["git", "cat-file", "-e", f"{before}^{{commit}}"], capture_output=True)
-    if exists.returncode:
-        return False
-    result = subprocess.run(["git", "merge-base", "--is-ancestor", before, after])
-    if result.returncode != 1:
-        result.check_returncode()
-    return result.returncode == 0
-
-
 def select(sha, trusted=False):
     if not master_is(sha):
         print("Master advanced. Start a new Nightly run.")
@@ -202,102 +179,11 @@ def assets_for(release):
     return api(f"releases/{release['id']}/assets", paginate=True)
 
 
-def changelog(repository, sha, stable_sha):
-    revision = f"{stable_sha}..{sha}" if stable_sha else sha
-    history = command("git", "log", "--no-merges", "--topo-order", "--format=%H%x00%s", revision)
-    groups = {name: {} for name in CHANGE_GROUPS}
-    for entry in history.split("\n") if history else ():
-        commit_sha, subject = entry.split("\0", 1)
-        subject = re.sub(r" \(#[1-9][0-9]*\)$", "", subject).strip()
-        match = CONVENTIONAL.fullmatch(subject)
-        if match:
-            kind, scope, breaking, title = match.groups()
-            if scope == "deps":
-                kind = "deps"
-            elif kind in ("fix", "perf", "refactor") and scope in ("build", "ci", "release"):
-                kind = "ci"
-        else:
-            kind, breaking, title = None, False, subject
-        group = "Breaking changes" if breaking else next(
-            (name for name, kinds in CHANGE_GROUPS.items() if kind in kinds), "Other changes",
-        )
-        title = "".join(char for char in title if char.isprintable()).strip() or "Untitled commit"
-        title = title[0].upper() + title[1:]
-        title = title if len(title) <= 150 else title[:147].rstrip() + "..."
-        title = "".join(char if char.isalnum() or char in " ," else f"&#{ord(char)};" for char in title)
-        groups[group].setdefault(title, []).append(f"[`{commit_sha[:7]}`]({repository}/commit/{commit_sha})")
-
-    lines = ["", "## Changelog"]
-    budget = NOTES_LIMIT
-    omitted = False
-    for name, entries in groups.items():
-        if not entries:
-            continue
-        if name in TECHNICAL_GROUPS:
-            opening = ["", "<details>", f"<summary>{name}</summary>", ""]
-            closing = ["", "</details>"]
-        else:
-            opening = ["", f"### {name}", ""]
-            closing = []
-        section_cost = sum(len(line) + 1 for line in opening + closing)
-        for title, links in entries.items():
-            first_link = links[0]
-            line = f"- {title} ({first_link}"
-            cost = len(line.encode("utf-8")) + 2
-            if section_cost + cost > budget:
-                omitted = True
-                break
-            if opening:
-                lines += opening
-                opening = []
-                budget -= section_cost
-                section_cost = 0
-            budget -= cost
-            for link in links[1:]:
-                cost = len(link) + 2
-                if cost > budget:
-                    omitted = True
-                    break
-                line += ", " + link
-                budget -= cost
-            lines.append(line + ")")
-        if not opening:
-            lines += closing
-    if omitted:
-        lines += ["", "More commits are listed in the full history."]
-    elif not history:
-        lines += ["", "No new commits since the stable release."]
-    return lines
-
-
-def body_for(sha, code, version, stable=None, asset_name=None, previous_sha=None):
+def body_for(sha, code, base_sha, asset_name=None, previous_sha=None):
     repository = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
-    lines = [
-        f"Android Nightly {version} (version code {code}).",
-        "This preview may be unstable.",
-        "",
-    ]
-    if asset_name:
-        lines.append(f"- [Download APK]({repository}/releases/download/nightly/{asset_name})")
-    lines += [
-        f"- [Source code]({repository}/tree/{sha})",
-        f"- [Full commit history]({repository}/commits/{sha})",
-    ]
-    stable_tag, stable_sha, _ = stable if stable else (None, None, None)
-    if stable:
-        if stable_sha == sha:
-            lines.append(f"- Built from the same commit as [stable {stable_tag}]({repository}/releases/tag/{stable_tag}).")
-        elif is_ancestor(stable_sha, sha):
-            lines.append(f"- [Compare with stable {stable_tag}]({repository}/compare/{stable_sha}...{sha})")
-        else:
-            lines.append(f"- History differs from [stable {stable_tag}]({repository}/releases/tag/{stable_tag}).")
-    if previous_sha and previous_sha not in (sha, stable_sha) and is_ancestor(previous_sha, sha):
-        lines.append(f"- [Compare with the previous Nightly]({repository}/compare/{previous_sha}...{sha})")
-    if not stable:
-        lines += ["", "Changelog from the start of the project."]
-    lines += changelog(repository, sha, stable_sha)
-    lines += ["", f"<!-- global-search-nightly:{sha}:{code} -->"]
-    return "\n".join(lines)
+    notes = render_notes(repository, sha, base_sha, nightly=True, asset_name=asset_name,
+                         tag="nightly", previous_sha=previous_sha)
+    return f"{notes}\n\n<!-- global-search-nightly:{sha}:{code} -->"
 
 
 def edit_release(release, **changes):
@@ -332,10 +218,11 @@ def publish(sha, version, code, release, current, pending, stable):
     require(re.fullmatch(APK_NAME, asset_path.name), "Invalid Nightly asset name.")
     digest = "sha256:" + hashlib.sha256(apk.read_bytes()).hexdigest()
 
+    base_sha = stable[1] if stable else None
     draft = release is None or release["draft"]
     if draft:
-        draft_fields = dict(tag_name="nightly", name="Nightly", target_commitish=sha, draft=True,
-                            prerelease=True, make_latest="false", body=body_for(sha, code, version, stable))
+        draft_fields = dict(tag_name="nightly", name="Global Search Nightly", target_commitish=sha, draft=True,
+                            prerelease=True, make_latest="false", body=body_for(sha, code, base_sha))
         release = api("releases", "POST", draft_fields) if release is None else edit_release(release, **draft_fields)
         require(nightly_state(release, trusted=True)[0] == (sha, code) and release["draft"],
                 "GitHub did not reserve the requested Nightly draft.")
@@ -358,7 +245,7 @@ def publish(sha, version, code, release, current, pending, stable):
     if not master_is(sha):
         print("Master advanced during upload. Start a new Nightly run.")
         return
-    body = body_for(sha, code, version, stable, asset["name"], None if draft else current[0])
+    body = body_for(sha, code, base_sha, asset["name"], None if draft else current[0])
     if draft:
         attachments = assets_for(release)
         require(all(asset_owned(item) for item in attachments), "The Nightly draft contains foreign attachments.")
@@ -381,7 +268,8 @@ def publish(sha, version, code, release, current, pending, stable):
             return
 
     try:
-        published = edit_release(release, body=body, draft=False, prerelease=True, make_latest="false", target_commitish=sha)
+        published = edit_release(release, name="Global Search Nightly", body=body, draft=False, prerelease=True,
+                                 make_latest="false", target_commitish=sha)
     except subprocess.CalledProcessError:
         if not draft:
             observed = api(f"releases/{release['id']}")

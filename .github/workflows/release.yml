@@ -84,6 +84,7 @@ jobs:
         if: steps.target.outputs.sha != ''
         with:
           ref: ${{ steps.target.outputs.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Read the Android version from the release commit
         id: version

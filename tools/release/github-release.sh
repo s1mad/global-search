@@ -379,8 +379,26 @@ stable_release_id() {
     '
 }
 
+stable_notes_base() {
+  local metadata version release sha
+  metadata=$(version_metadata "$RELEASE_SHA^") || return
+  version=${metadata% *}
+  if [[ "$version" == "$source_version" ]]; then
+    return
+  fi
+  release=$(find_release "v$version") || return
+  sha=$(jq -er '.target_commitish | select(test("^[a-f0-9]{40}$"))' <<< "$release") ||
+    fail "The previous stable release v$version is missing."
+  RELEASE_VERSION="$version" RELEASE_SHA="$sha" stable_release_id false <<< "$release" >/dev/null ||
+    fail "The previous stable release v$version has invalid metadata."
+  [[ "$(tag_sha "v$version")" == "$sha" ]] && git merge-base --is-ancestor "$sha" "$RELEASE_SHA^" &&
+    [[ "$(version_metadata "$sha")" == "$metadata" ]] ||
+    fail "The previous stable release v$version does not match the release history."
+  printf '%s\n' "$sha"
+}
+
 reserve_draft() {
-  local tag release id notes body marker identity
+  local tag release id notes body marker identity base_sha script_dir
   tag="v${RELEASE_VERSION:?}"
   [[ "$RELEASE_VERSION" != "$source_version" ]] || fail "The source version cannot be published."
   [[ "$(git rev-parse HEAD)" == "${RELEASE_SHA:?}" ]]
@@ -407,8 +425,12 @@ reserve_draft() {
     matched { print }
   ' CHANGELOG.md)
   [[ -n "${notes//[[:space:]]/}" ]] || fail "Release notes are missing for $RELEASE_VERSION."
+  base_sha=$(stable_notes_base)
+  script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+  notes=$(python3 "$script_dir/stable_notes.py" "https://github.com/$GITHUB_REPOSITORY" \
+    "$RELEASE_SHA" "$base_sha" "global-search-$RELEASE_VERSION.apk" "$tag")
   gh api --method POST "$api/releases" -f tag_name="$tag" -f target_commitish="$RELEASE_SHA" \
-    -f name="$RELEASE_VERSION" -F draft=true -F prerelease=false \
+    -f name="Global Search $RELEASE_VERSION" -F draft=true -F prerelease=false \
     -f body="$notes"$'\n\n'"$identity"$'\n'"$marker" |
     stable_release_id true >/dev/null
 }

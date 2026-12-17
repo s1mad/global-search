@@ -149,19 +149,20 @@ class SettingsNavigationTest {
                 )
             }
         }
-        val standardStart = compose
-            .onNodeWithText("Add service")
+
+        fun textStart(label: String) = compose
+            .onNodeWithText(label, useUnmergedTree = true)
             .fetchSemanticsNode()
             .boundsInRoot.left
+
+        val standardStart = textStart("Add service")
         compose.onNodeWithText("Add service").performClick()
-        val app = compose.onNodeWithText("Add an app")
-        val website = compose.onNodeWithText("Add a website")
-        assertEquals(standardStart, app.fetchSemanticsNode().boundsInRoot.left, 0.1f)
-        assertEquals(standardStart, website.fetchSemanticsNode().boundsInRoot.left, 0.1f)
-        app.performClick()
+        assertEquals(standardStart, textStart("Add an app"), 0.1f)
+        assertEquals(standardStart, textStart("Add a website"), 0.1f)
+        compose.onNodeWithText("Add an app").performClick()
         compose.onNodeWithText("Choose an app").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
-        website.performClick()
+        compose.onNodeWithText("Add a website").performClick()
         compose.onNodeWithText("Search URL").assertIsDisplayed()
     }
 

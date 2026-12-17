@@ -58,8 +58,10 @@ jobs:
             if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
               merge=$GITHUB_SHA
             fi
-            if [[ -n "$merge" ]] && gh api "$api/git/commits/$merge" |
-                jq -e --arg head "$EXPECTED_HEAD" --arg base "$(jq -r .base.sha <<< "$pr")" \
+            if [[ -n "$merge" ]] &&
+                base=$(gh api "$api/git/ref/heads/master" --jq .object.sha) &&
+                gh api "$api/git/commits/$merge" |
+                jq -e --arg head "$EXPECTED_HEAD" --arg base "$base" \
                   '[.parents[].sha] == [$base, $head]' >/dev/null; then
               echo "merge=$merge" >> "$GITHUB_OUTPUT"
               exit 0

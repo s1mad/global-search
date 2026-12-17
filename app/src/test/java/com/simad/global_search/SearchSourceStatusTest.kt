@@ -101,6 +101,42 @@ class SearchSourceStatusTest {
     }
 
     @Test
+    fun accessRequestsFollowUsableSectionsInConfiguredOrder() {
+        val settings = SearchSource.SETTINGS
+        val order = listOf(files, settings, calendar, apps, contacts)
+        val ready = state(*order.toTypedArray())
+            .withResult(settings)
+            .withResult(apps)
+            .withResult(calendar)
+            .withoutAccess()
+        val search = ready.copy(preferences = ready.preferences.copy(order = order))
+
+        assertEquals(listOf(settings, apps, files, calendar, contacts), search.headers().keys.toList())
+        val granted = search.copy(device = search.device.copy(permissions = DevicePermissions(calendar = true)))
+        assertEquals(listOf(settings, calendar, apps, files, contacts), granted.headers().keys.toList())
+        assertEquals(order, search.preferences.order)
+    }
+
+    @Test
+    fun homeKeepsAppsCloserToTheFieldThanTheCalendarPermissionRequest() {
+        val search = state(calendar, apps).withResult(apps).withoutAccess()
+        val home = search.copy(
+            input = SearchInput(),
+            results = search.results.copy(query = ""),
+            preferences = search.preferences.copy(order = listOf(calendar, apps)),
+        )
+        assertEquals(listOf(apps, calendar), home.headers().keys.toList())
+        assertEquals(
+            listOf(calendar),
+            search
+                .filtered(calendar)
+                .headers()
+                .keys
+                .toList(),
+        )
+    }
+
+    @Test
     fun initialMissingAccessAppearsOnlyForEligibleSections() {
         val search = state(apps, contacts, calendar, files).withResult(apps).withoutAccess()
         assertEquals(setOf(contacts, calendar, files), search.headers().filterValues { it.accessAction == SearchAccessAction.Configure }.keys)

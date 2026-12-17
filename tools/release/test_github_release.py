@@ -76,15 +76,25 @@ def mock_gh(args):
         sha = args[1].split("/")[-1]
         output = {"tree": {"sha": sha}}
         if sha == state.get("merge_sha"):
-            output = {"tree": {"sha": pr["head"]["sha"]}, "parents": [{"sha": pr["base"]["sha"]}]}
+            output = {
+                "tree": {"sha": pr["head"]["sha"]},
+                "parents": [{"sha": pr["base"]["sha"]}],
+                "message": f"{pr['title']}\n\n{state['merge_message']}",
+            }
     elif args[0] == "api" and args[1].startswith(prefix + "git/trees/"):
         output = {
             "tree": [{"path": path, "mode": "100644"} for path in state["files"][args[1].split("/")[-1]]]
         }
     elif args[:2] == ["pr", "checks"]:
-        output = [{"name": job, "state": state.get("check_state", "SUCCESS")} for job in ("check", "img")]
+        responses = state.get("check_responses")
+        output = responses.pop(0) if responses else [
+            {"name": job, "state": state.get("check_state", "SUCCESS")} for job in ("check", "img")
+        ]
     elif args[:3] == ["api", "--method", "PUT"]:
         assert f"sha={pr['head']['sha']}" in args
+        assert f"commit_title={pr['title']}" in args
+        state["merge_message"] = next(arg.removeprefix("commit_message=") for arg in args
+                                      if arg.startswith("commit_message="))
         state["merges"] = state.get("merges", 0) + 1
         output = {"merged": True, "sha": state["merge_sha"]}
     elif args[:4] == ["api", "--method", "POST", prefix + "releases"]:
@@ -96,7 +106,7 @@ def mock_gh(args):
             "draft": fields["draft"] == "true",
             "prerelease": fields["prerelease"] == "true",
             "body": fields["body"],
-            "author": {"login": "github-actions[bot]"},
+            "author": {"login": "release[bot]"},
             "assets": [],
         }
         releases.append(output)
@@ -111,6 +121,8 @@ def mock_gh(args):
             output["body"] = next(arg.removeprefix("body=") for arg in args if arg.startswith("body="))
     elif args[:2] == ["api", prefix + "releases/10"]:
         output = releases[-1]
+        if state.get("attach_unexpected_asset"):
+            output["assets"].append({"name": "unexpected.txt", "state": "uploaded"})
     elif args[:2] == ["release", "upload"]:
         asset = Path(args[3])
         releases[-1]["assets"] = [{
@@ -151,6 +163,9 @@ class ReleaseTest(unittest.TestCase):
         gh = self.root / "gh"
         gh.write_text('#!/bin/sh\nexec "$PYTHON_EXE" "$MOCK_SCRIPT" --mock-gh "$@"\n')
         gh.chmod(0o700)
+        sleep = self.root / "sleep"
+        sleep.write_text("#!/bin/sh\nexit 0\n")
+        sleep.chmod(0o700)
         self.env = {
             **os.environ,
             "PATH": f"{self.root}:{os.environ['PATH']}",
@@ -171,9 +186,10 @@ class ReleaseTest(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
 
-    def commit(self, message):
+    def commit(self, message, body=None):
         self.git("add", "version.txt", "version-code.txt", ".release-please-manifest.json", "CHANGELOG.md")
-        self.git("commit", "-qm", message, "--allow-empty")
+        args = ("-m", body) if body else ()
+        self.git("commit", "-qm", message, "--allow-empty", *args)
         return self.git("rev-parse", "HEAD")
 
     def set_version(self, version, code):
@@ -270,6 +286,28 @@ class ReleaseTest(unittest.TestCase):
         state = json.loads(self.state.read_text())
         self.assertEqual(state["counter_updates"], 1)
         self.assertEqual(state["merges"], 1)
+        self.assertEqual(state["merge_message"], "<!-- release-run:123 -->")
+
+    def test_retry_rejects_a_release_pr_based_on_newer_master(self):
+        self.state.write_text(json.dumps(self.prepare_pr()))
+        self.run_release("merge", status=1, GITHUB_RUN_ATTEMPT="2", GITHUB_SHA=self.bootstrap)
+        state = json.loads(self.state.read_text())
+        self.assertNotIn("counter_updates", state)
+        self.assertNotIn("merges", state)
+
+    def test_release_pr_requires_exact_check_names(self):
+        state = self.prepare_pr()
+        state["check_responses"] = [[
+            {"name": "precheck", "state": "SUCCESS"},
+            {"name": "img (draft)", "state": "SUCCESS"},
+        ], [
+            {"name": "check", "state": "FAILURE"},
+        ]]
+        self.state.write_text(json.dumps(state))
+        self.run_release("merge", status=1)
+        state = json.loads(self.state.read_text())
+        self.assertNotIn("merges", state)
+        self.assertEqual(state["check_responses"], [])
 
     def test_merged_release_retries_use_the_same_commit_and_clear_the_label(self):
         self.set_version("3.0.0", "2")
@@ -298,6 +336,76 @@ class ReleaseTest(unittest.TestCase):
         state = json.loads(self.state.read_text())
         self.assertEqual(state["publishes"], 1)
         self.assertNotIn({"name": "autorelease: pending"}, state["pr"]["labels"])
+
+    def test_retry_resumes_its_squash_and_stops_before_a_later_release(self):
+        self.set_version("0.2.0", "2")
+        merged = self.commit("chore(master): release 0.2.0", "<!-- release-run:123 -->")
+        state = self.prepare_pr("0.2.0")
+        state["pr"].update(state="closed", merge_commit_sha=merged, merged_at="2026-01-01")
+        self.state.write_text(json.dumps(state))
+        latest = self.commit("Changes after the release PR")
+        retry = {"GITHUB_RUN_ATTEMPT": "2"}
+        self.assertEqual(self.run_release("pending", **retry), f"sha={merged}\n")
+        self.run_release("pending", status=1, GITHUB_RUN_ID="124", **retry)
+
+        self.git("checkout", "--detach", merged)
+        release = {"RELEASE_VERSION": "0.2.0", "RELEASE_SHA": merged, "GITHUB_RUN_ID": "125"}
+        self.run_release("draft", **release)
+        apk = self.root / "global-search-0.2.0.apk"
+        apk.write_bytes(b"mock artifact")
+        self.run_release("publish", APK_PATH=str(apk), **release)
+        self.git("reset", "--hard", latest)
+        self.assertEqual(self.run_release("pending", **retry), "complete=true\n")
+        self.run_release("pending", status=1, GITHUB_RUN_ID="124", **retry)
+
+        self.set_version("0.3.0", "3")
+        later = self.commit("chore(master): release 0.3.0", "<!-- release-run:126 -->")
+        state = json.loads(self.state.read_text())
+        state["pr"].update(title="chore(master): release 0.3.0", merge_commit_sha=later)
+        self.state.write_text(json.dumps(state))
+        self.run_release("pending", status=1, **retry)
+        self.assertEqual(self.run_release("pending", GITHUB_RUN_ID="127"), f"sha={later}\n")
+        self.run_release("draft", RELEASE_VERSION="0.3.0", RELEASE_SHA=later, GITHUB_RUN_ID="126")
+        self.run_release("pending", status=1, **retry)
+        self.assertEqual(json.loads(self.state.read_text())["publishes"], 1)
+
+    def test_bootstrap_refuses_foreign_draft_and_unexpected_assets(self):
+        foreign = {
+            "id": 10, "tag_name": "v0.1.0", "target_commitish": self.bootstrap, "draft": True,
+            "prerelease": False, "author": {"login": "github-actions[bot]"}, "assets": [],
+            "body": "Foreign draft",
+        }
+        for author, body in (
+            ("github-actions[bot]", f"<!-- global-search-stable:v0.1.0:{self.bootstrap} -->"),
+            ("release[bot]", "Draft without the stable release marker"),
+        ):
+            with self.subTest(author=author):
+                state = {"releases": [{**foreign, "author": {"login": author}, "body": body}]}
+                self.state.write_text(json.dumps(state))
+                self.run_release("pending", status=1)
+                self.git("checkout", "--detach", self.bootstrap)
+                self.run_release("draft", status=1, RELEASE_VERSION="0.1.0", RELEASE_SHA=self.bootstrap)
+                self.git("reset", "--hard", self.target)
+                self.assertEqual(json.loads(self.state.read_text())["releases"], state["releases"])
+
+        self.state.write_text("{}")
+        release = {"RELEASE_VERSION": "0.1.0", "RELEASE_SHA": self.target}
+        self.run_release("draft", **release)
+        clean = json.loads(self.state.read_text())
+        state = json.loads(self.state.read_text())
+        state["releases"][0]["assets"] = [{"name": "unexpected.txt", "state": "uploaded"}]
+        self.state.write_text(json.dumps(state))
+        self.run_release("pending", status=1)
+        self.run_release("draft", status=1, **release)
+
+        clean["attach_unexpected_asset"] = True
+        self.state.write_text(json.dumps(clean))
+        apk = self.root / "global-search-0.1.0.apk"
+        apk.write_bytes(b"mock artifact")
+        self.run_release("publish", status=1, APK_PATH=str(apk), **release)
+        state = json.loads(self.state.read_text())
+        self.assertNotIn("publishes", state)
+        self.assertTrue(state["releases"][0]["draft"])
 
     def test_release_pr_rejects_extra_files_counter_jumps_and_overflow(self):
         state = self.prepare_pr()

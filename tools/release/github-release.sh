@@ -83,6 +83,10 @@ mark_tagged() {
   fi
 }
 
+release_identity() {
+  printf '<!-- global-search-stable:v%s:%s -->\n' "$1" "$2"
+}
+
 release_marker() {
   [[ "${GITHUB_RUN_ID:?}" =~ ^[1-9][0-9]*$ ]] || fail "Invalid workflow run ID."
   printf '<!-- release-run:%s -->\n' "$GITHUB_RUN_ID"
@@ -90,16 +94,18 @@ release_marker() {
 
 pending_release() {
   local metadata version code current_release release_commit pr marker
+  local retry=false bound=false
+  marker=$(release_marker)
   metadata=$(version_metadata HEAD)
   read -r version code <<< "$metadata"
   current_release=$(find_release "v$version")
   if [[ "${GITHUB_RUN_ATTEMPT:-1}" != 1 ]]; then
-    marker=$(release_marker)
+    retry=true
     local completed
     completed=$(gh api "$api/releases" --paginate --slurp |
-      jq -r --arg marker "$marker" '
+      jq -r --arg marker "$marker" --arg actor "${APP_SLUG:?}[bot]" '
         flatten | any(.draft == false and .prerelease == false and
-          .author.login == "github-actions[bot]" and ((.body // "") | contains($marker)))
+          .author.login == $actor and ((.body // "") | contains($marker)))
       ')
     if [[ "$completed" == true ]] &&
         ! jq -e --arg marker "$marker" '(.body // "") | contains($marker)' <<< "$current_release" >/dev/null; then
@@ -108,10 +114,8 @@ pending_release() {
     fi
   fi
   if [[ "$current_release" != null ]]; then
-    release_commit=$(jq -er '
-      select(.prerelease == false and .author.login == "github-actions[bot]") |
-      .target_commitish | select(test("^[a-f0-9]{40}$"))
-    ' <<< "$current_release")
+    release_commit=$(jq -er '.target_commitish | select(test("^[a-f0-9]{40}$"))' <<< "$current_release")
+    RELEASE_VERSION="$version" RELEASE_SHA="$release_commit" stable_release_id <<< "$current_release" >/dev/null
     git merge-base --is-ancestor "$release_commit" HEAD ||
       fail "The release commit must be in master history."
     [[ "$(version_metadata "$release_commit")" == "$metadata" ]] ||
@@ -123,6 +127,14 @@ pending_release() {
     [[ "$(version_metadata "$release_commit")" == "$metadata" ]]
   else
     release_commit=$(git log --first-parent -1 --format=%H -- version.txt version-code.txt)
+  fi
+
+  if jq -e --arg marker "$marker" '(.body // "") | contains($marker)' <<< "$current_release" >/dev/null ||
+      [[ "$(git show -s --format=%b "$release_commit")" == "$marker" ]]; then
+    bound=true
+  fi
+  if [[ "$retry" == true && "$bound" == false && "${GITHUB_SHA:?}" != "$(git rev-parse HEAD)" ]]; then
+    fail "This run started from an older master and has no current release. Start a new Release Android run."
   fi
 
   if [[ "$version" != 0.1.0 || "$code" != 1 ]]; then
@@ -144,8 +156,7 @@ pending_release() {
     if [[ -n "${pr:-}" ]] && jq -e 'any(.labels[]; .name == "autorelease: pending")' <<< "$pr" >/dev/null; then
       mark_tagged "$pr"
     fi
-    marker=$(release_marker)
-    if jq -e --arg marker "$marker" '(.body // "") | contains($marker)' <<< "$current_release" >/dev/null; then
+    if [[ "$bound" == true ]]; then
       echo "complete=true" >> "$GITHUB_OUTPUT"
     fi
     return
@@ -210,6 +221,9 @@ merge_release_pr() {
   ' <<< "$pr")
   jq -e --arg head "$head" '.sha == null or .sha == $head' <<< "${RELEASE_PR:-null}" >/dev/null
   base=$(jq -er '.base.sha | select(test("^[a-f0-9]{40}$"))' <<< "$pr")
+  if [[ "${GITHUB_RUN_ATTEMPT:-1}" != 1 && "$base" != "${GITHUB_SHA:?}" ]]; then
+    fail "Master has advanced since this run started. Start a new Release Android run."
+  fi
   files=$(release_pr_files "$base" "$head") ||
     fail "The release PR is out of date or has an invalid set of files."
 
@@ -251,12 +265,21 @@ merge_release_pr() {
     ' <<< "$pr" >/dev/null
     if checks=$(GH_TOKEN="${CHECKS_TOKEN:?}" gh pr checks "$number" --repo "$GITHUB_REPOSITORY" \
       --required --json name,state); then
-      if jq -e 'map(select(.state == "SUCCESS") | .name) | contains(["check", "img"])' <<< "$checks" >/dev/null; then
-        merged=$(gh api --method PUT "$api/pulls/$number/merge" -f merge_method=squash -f sha="$head")
+      if jq -e '
+        any(.[]; .name == "check" and .state == "SUCCESS") and
+        any(.[]; .name == "img" and .state == "SUCCESS")
+      ' <<< "$checks" >/dev/null; then
+        local marker
+        marker=$(release_marker)
+        merged=$(gh api --method PUT "$api/pulls/$number/merge" -f merge_method=squash -f sha="$head" \
+          -f commit_title="chore(master): release $version" -f commit_message="$marker")
         local sha
         sha=$(jq -er 'select(.merged == true) | .sha | select(test("^[a-f0-9]{40}$"))' <<< "$merged")
         gh api "$api/git/commits/$sha" |
-          jq -e --arg tree "$tree" --arg base "$base" '.tree.sha == $tree and [.parents[].sha] == [$base]' >/dev/null ||
+          jq -e --arg tree "$tree" --arg base "$base" --arg marker "$marker" '
+            .tree.sha == $tree and [.parents[].sha] == [$base] and
+            (.message | split("\n") | index($marker) != null)
+          ' >/dev/null ||
           fail "The merge did not match the reviewed release PR."
         echo "sha=$sha" >> "$GITHUB_OUTPUT"
         return
@@ -273,26 +296,32 @@ merge_release_pr() {
   fail "Timed out waiting for required checks on release PR #$number."
 }
 
-draft_id() {
-  jq -er --arg sha "${RELEASE_SHA:?}" '
-    select(.draft and .prerelease == false and .target_commitish == $sha and
-      .author.login == "github-actions[bot]") | .id
-  '
+stable_release_id() {
+  local asset="global-search-${RELEASE_VERSION:?}.apk" identity
+  identity=$(release_identity "$RELEASE_VERSION" "${RELEASE_SHA:?}")
+  jq -er --arg sha "$RELEASE_SHA" --arg tag "v$RELEASE_VERSION" --arg actor "${APP_SLUG:?}[bot]" \
+    --arg identity "$identity" --arg asset "$asset" --argjson draft "${1:-null}" '
+      select(.prerelease == false and .target_commitish == $sha and .tag_name == $tag and
+        .author.login == $actor and ($draft == null or .draft == $draft) and
+        ((.body // "") | split("\n") | index($identity) != null) and
+        (.assets | type == "array" and length <= 1 and all(.[]; .name == $asset))) | .id
+    '
 }
 
 reserve_draft() {
-  local tag release id notes body marker
+  local tag release id notes body marker identity
   tag="v${RELEASE_VERSION:?}"
   [[ "$(git rev-parse HEAD)" == "${RELEASE_SHA:?}" ]]
   verify_tag "$tag" "$RELEASE_SHA"
   release=$(find_release "$tag")
   marker=$(release_marker)
+  identity=$(release_identity "$RELEASE_VERSION" "$RELEASE_SHA")
   if [[ "$release" != null ]]; then
-    id=$(draft_id <<< "$release")
+    id=$(stable_release_id true <<< "$release")
     body=$(jq -r '.body // ""' <<< "$release")
     if [[ "$body" != *"$marker"* ]]; then
       gh api --method PATCH "$api/releases/$id" -f body="$body"$'\n\n'"$marker" |
-        draft_id >/dev/null
+        stable_release_id true >/dev/null
     fi
     return
   fi
@@ -306,16 +335,19 @@ reserve_draft() {
   ' CHANGELOG.md)
   [[ -n "${notes//[[:space:]]/}" ]] || fail "Release notes are missing for $RELEASE_VERSION."
   gh api --method POST "$api/releases" -f tag_name="$tag" -f target_commitish="$RELEASE_SHA" \
-    -f name="$RELEASE_VERSION" -F draft=true -F prerelease=false -f body="$notes"$'\n\n'"$marker" |
-    draft_id >/dev/null
+    -f name="$RELEASE_VERSION" -F draft=true -F prerelease=false \
+    -f body="$notes"$'\n\n'"$identity"$'\n'"$marker" |
+    stable_release_id true >/dev/null
 }
 
 publish_release() {
   local tag apk release id digest asset_digest pr
   tag="v${RELEASE_VERSION:?}"
   apk="${APK_PATH:?}"
+  [[ "${apk##*/}" == "global-search-$RELEASE_VERSION.apk" ]] ||
+    fail "The signed APK has an unexpected file name."
   release=$(find_release "$tag")
-  id=$(draft_id <<< "$release")
+  id=$(stable_release_id true <<< "$release")
   verify_tag "$tag" "$RELEASE_SHA"
 
   digest="sha256:$(sha256sum "$apk" | cut -d ' ' -f 1)"
@@ -323,12 +355,15 @@ publish_release() {
   if [[ "$asset_digest" != "$digest" ]]; then
     gh release upload "$tag" "$apk" --clobber --repo "$GITHUB_REPOSITORY"
   fi
-  gh api "$api/releases/$id" | jq -e --arg sha "$RELEASE_SHA" --arg name "${apk##*/}" --arg digest "$digest" '
-    .draft and .prerelease == false and .target_commitish == $sha and
-    any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)
-  ' >/dev/null
-  gh api --method PATCH "$api/releases/$id" -F draft=false -f make_latest=true |
-    jq -er --arg tag "$tag" 'select(.draft == false and .prerelease == false and .tag_name == $tag) | .html_url'
+  release=$(gh api "$api/releases/$id")
+  [[ "$(stable_release_id true <<< "$release")" == "$id" ]] ||
+    fail "The release draft changed after uploading the APK."
+  jq -e --arg digest "$digest" '
+    .assets | length == 1 and .[0].state == "uploaded" and .[0].digest == $digest
+  ' <<< "$release" >/dev/null
+  release=$(gh api --method PATCH "$api/releases/$id" -F draft=false -f make_latest=true)
+  [[ "$(stable_release_id false <<< "$release")" == "$id" ]]
+  jq -er .html_url <<< "$release"
   [[ "$(tag_sha "$tag")" == "$RELEASE_SHA" ]]
   if [[ "$RELEASE_VERSION" != 0.1.0 ]]; then
     pr=$(find_merged_pr "$RELEASE_SHA" "$RELEASE_VERSION")

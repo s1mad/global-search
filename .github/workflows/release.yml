@@ -111,7 +111,8 @@ jobs:
       - name: Reserve the release draft for this commit
         if: steps.target.outputs.sha != ''
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
           RELEASE_SHA: ${{ steps.target.outputs.sha }}
         run: bash tools/release/github-release.sh draft

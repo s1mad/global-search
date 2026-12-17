@@ -82,7 +82,6 @@ internal object SettingsCatalog {
                 add(SettingsItem(SettingId.FILES.id, settingsText(R.string.files), destination = SettingsSection.FILES))
                 add(SettingsItem("SettingsFileActions:secondary", settingsText(R.string.export_settings)))
                 add(SettingsItem("SettingsFileActions:primary", settingsText(R.string.import_settings)))
-                add(SettingsItem(SettingId.DEFAULT_SEARCH.id, settingsText(R.string.default_search_title)))
             },
             SettingsSection.SOURCES to buildList {
                 SearchSource.entries.forEach { source -> add(SettingsItem("source:${source.name}", settingsText(source.title), context = settingsText(R.string.settings_sources))) }

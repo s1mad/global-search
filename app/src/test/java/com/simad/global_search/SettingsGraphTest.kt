@@ -62,7 +62,6 @@ class SettingsGraphTest {
                 SettingId.FILES.id,
                 "SettingsFileActions:secondary",
                 "SettingsFileActions:primary",
-                SettingId.DEFAULT_SEARCH.id,
             ),
             ids,
         )

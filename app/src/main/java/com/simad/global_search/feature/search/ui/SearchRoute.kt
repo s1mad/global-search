@@ -46,8 +46,6 @@ private data class ContactMenuSelection(
 internal fun SearchRoute(
     launch: SearchLaunchRequest,
     active: Boolean,
-    interactionsBlocked: Boolean,
-    canInteract: () -> Boolean,
     onAccessRequest: (SearchAccessRequest) -> Unit,
     onNavigateToSettings: (String?) -> Unit,
     onEditAliases: (AppEntry) -> Unit,
@@ -81,7 +79,6 @@ internal fun SearchRoute(
         selection: SearchResultSelection,
         query: String? = null,
     ) {
-        if (!canInteract()) return
         val result = selection.result
         val action = viewModel.actionForSelection(selection) ?: return
         contactMenuExpanded = false
@@ -122,7 +119,7 @@ internal fun SearchRoute(
     SearchScreen(
         uiState = state,
         inputActions = SearchInputActions(
-            editQuery = { text, lineBreak -> if (canInteract()) viewModel.editQuery(text, lineBreak) else null },
+            editQuery = viewModel::editQuery,
             toggleNumericKeyboard = viewModel::toggleNumericKeyboard,
             addDraft = viewModel::addDraft,
             focusDraft = viewModel::focusDraft,
@@ -135,7 +132,7 @@ internal fun SearchRoute(
         onExpandSection = viewModel::expandSection,
         onCollapseSection = viewModel::collapseSection,
         screenState = screenState,
-        active = screenActive && !interactionsBlocked,
+        active = screenActive,
         onSubmitResult = { result ->
             viewModel.resultForKeyboardSelection(displayedState = state, result = result)?.let { activate(it.selection()) }
         },
@@ -145,8 +142,7 @@ internal fun SearchRoute(
             execute = { activate(it) },
             convert = { result, action ->
                 viewModel
-                    .takeIf { canInteract() }
-                    ?.resultForKeyboardSelection(state, result)
+                    .resultForKeyboardSelection(state, result)
                     ?.takeIf { it.conversion == result.conversion }
                     ?.let { viewModel.changeConversion(it, action) }
             },

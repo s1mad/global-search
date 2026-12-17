@@ -60,7 +60,6 @@ internal enum class SettingId(
         "search history",
         "история поиска",
     ),
-    DEFAULT_SEARCH("defaultSearch", "global search provider", "поиск по умолчанию"),
     PRIORITIZE_CALCULATIONS("prioritizeCalculations"),
     CONTACT_COLUMNS("contactColumns"),
     COMMAND_COLUMNS("commandColumns"),

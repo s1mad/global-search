@@ -1,6 +1,5 @@
 package com.simad.global_search.feature.settings.ui.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,7 +41,6 @@ import com.simad.global_search.ui.theme.AppDimensions
 
 internal sealed interface SettingsElementAction {
     data class Chevron(
-        @DrawableRes val icon: Int = R.drawable.symbol_chevron_right,
         val onClick: () -> Unit,
     ) : SettingsElementAction
 
@@ -113,7 +111,7 @@ internal fun SettingsElementShape.toComposeShape(): RoundedCornerShape {
 @Composable
 internal fun SettingsElement(
     title: String,
-    action: SettingsElementAction,
+    action: SettingsElementAction?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     shape: SettingsElementShape = SettingsElementShape.Single,
@@ -175,7 +173,7 @@ internal fun SettingsElement(
                 accessory?.invoke()
                 when (action) {
                     is SettingsElementAction.Chevron -> {
-                        SettingsActionIcon(action.icon)
+                        SettingsChevron()
                     }
 
                     is SettingsElementAction.Switch -> {
@@ -205,10 +203,10 @@ internal fun SettingsElement(
                             modifier = Modifier.height(AppDimensions.SettingsActionDividerHeight),
                             color = colors.outlineVariant,
                         )
-                        SettingsActionIcon(R.drawable.symbol_chevron_right)
+                        SettingsChevron()
                     }
 
-                    is SettingsElementAction.Slider -> {
+                    is SettingsElementAction.Slider, null -> {
                         Unit
                     }
                 }
@@ -217,7 +215,7 @@ internal fun SettingsElement(
     }
 }
 
-private fun Modifier.settingsRowInteraction(action: SettingsElementAction): Modifier = when (action) {
+private fun Modifier.settingsRowInteraction(action: SettingsElementAction?): Modifier = when (action) {
     is SettingsElementAction.Chevron -> {
         clickable(role = Role.Button, onClick = action.onClick)
     }
@@ -247,7 +245,7 @@ private fun Modifier.settingsRowInteraction(action: SettingsElementAction): Modi
             .semantics { contentDescription = action.navigationLabel }
     }
 
-    is SettingsElementAction.Slider -> {
+    is SettingsElementAction.Slider, null -> {
         this
     }
 }
@@ -272,11 +270,9 @@ private fun SettingsElementText(
 }
 
 @Composable
-private fun SettingsActionIcon(
-    @DrawableRes icon: Int,
-) {
+private fun SettingsChevron() {
     Icon(
-        painter = painterResource(icon),
+        painter = painterResource(R.drawable.symbol_chevron_right),
         contentDescription = null,
         modifier = Modifier.size(AppDimensions.MenuActionIconSize),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,

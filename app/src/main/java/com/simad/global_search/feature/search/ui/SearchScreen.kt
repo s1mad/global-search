@@ -100,9 +100,7 @@ internal fun SearchScreen(
     }
     val rankAtStart = rankStartsAtLayoutStart(uiState.preferences.leftHanded, LocalLayoutDirection.current)
     val sections = rememberSearchSectionLayouts(layout, rankAtStart)
-    val entries = remember(sections, layout.hasStatus) {
-        sections.gridItems(showStatus = layout.hasStatus)
-    }
+    val entries = remember(sections, layout.hasStatus) { sections.gridItems(showStatus = layout.hasStatus) }
     val results = remember(sections) { sections.flatMap { it.keyboardResults } }
     val primary = if (query.text.isNotBlank() && focusedDraft == null) viewport.selectedResult(results) else null
     val submit = primary?.takeIf { uiState.resultsCurrent && uiState.hasCurrentResults(it.source) }

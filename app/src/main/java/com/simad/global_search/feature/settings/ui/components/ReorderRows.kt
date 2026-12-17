@@ -36,8 +36,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import com.simad.global_search.R
@@ -95,6 +97,7 @@ internal val LocalReorderViewport = staticCompositionLocalOf<ReorderViewport?> {
 internal fun <T : Any> ReorderRows(
     ids: List<T>,
     reorder: (List<T>) -> Unit,
+    handleSize: Dp = AppDimensions.BadgeSize,
     content: @Composable (T, SettingsElementShape, @Composable () -> Unit) -> Unit,
 ) {
     val animated = animationsEnabled(AnimationType.APPEARANCE)
@@ -203,7 +206,8 @@ internal fun <T : Any> ReorderRows(
                         var handleCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                         Box(
                             modifier = Modifier
-                                .size(AppDimensions.BadgeSize)
+                                .size(handleSize)
+                                .testTag("reorder_handle")
                                 .background(
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                     shape = RoundedCornerShape(AppDimensions.BadgeCorner),

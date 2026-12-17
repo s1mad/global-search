@@ -4,11 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -44,7 +43,7 @@ internal fun servicesPage(): SettingsPage = listPage(SettingsSection.SERVICES, h
             settingsBlock(key = "active_services", reorderable = true) {
                 val moveLater = stringResource(R.string.move_service_later)
                 val moveEarlier = stringResource(R.string.move_service_earlier)
-                ReorderRows(ids = services.keys.toList(), reorder = { onEvent(SettingsEvent.ServiceOrder(it)) }) { id, shape, handle ->
+                ReorderRows(ids = services.keys.toList(), reorder = { onEvent(SettingsEvent.ServiceOrder(it)) }, handleSize = AppDimensions.SearchServiceBadgeSize) { id, shape, handle ->
                     val (service, editable, moves, icon) = services.getValue(id)
                     val label = SettingsCatalog.serviceItem(service).title.resolve(LocalContext.current)
                     SettingsElement(
@@ -71,7 +70,7 @@ internal fun servicesPage(): SettingsPage = listPage(SettingsSection.SERVICES, h
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (moves.isNotEmpty()) handle()
-                                SearchServiceBadge(icon = icon)
+                                SearchServiceBadge(icon = icon, modifier = Modifier.testTag("service_badge"))
                             }
                         },
                         shape = shape,
@@ -93,13 +92,11 @@ internal fun serviceCatalogPage(): SettingsPage = listPage(SettingsSection.SERVI
         this += SettingsRow(
             item = SettingsCatalog.item("service_app"),
             subtitle = { stringResource(R.string.copy_and_open_app) },
-            leading = { Icon(painterResource(R.drawable.symbol_open_in_new), contentDescription = null) },
             action = { SettingsElementAction.Chevron { onNavigate(SettingsDestination.NewService(NewServiceKind.APPLICATION)) } },
         )
         this += SettingsRow(
             item = SettingsCatalog.item("service_website"),
             subtitle = { stringResource(R.string.add_search_website_description) },
-            leading = { Icon(painterResource(R.drawable.symbol_public), contentDescription = null) },
             action = { SettingsElementAction.Chevron { onNavigate(SettingsDestination.NewService(NewServiceKind.WEBSITE)) } },
         )
     }

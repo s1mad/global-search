@@ -137,6 +137,65 @@ class SettingsNavigationTest {
     }
 
     @Test
+    fun customServiceEntriesUseStandardTextAlignmentAndOpenEditors() {
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(),
+                    onEvent = {},
+                    onSystemAction = {},
+                    onDismiss = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.SERVICES),
+                )
+            }
+        }
+        val standardStart = compose
+            .onNodeWithText("Add service")
+            .fetchSemanticsNode()
+            .boundsInRoot.left
+        compose.onNodeWithText("Add service").performClick()
+        val app = compose.onNodeWithText("Add an app")
+        val website = compose.onNodeWithText("Add a website")
+        assertEquals(standardStart, app.fetchSemanticsNode().boundsInRoot.left, 0.1f)
+        assertEquals(standardStart, website.fetchSemanticsNode().boundsInRoot.left, 0.1f)
+        app.performClick()
+        compose.onNodeWithText("Choose an app").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        website.performClick()
+        compose.onNodeWithText("Search URL").assertIsDisplayed()
+    }
+
+    @Test
+    fun serviceHandleAndBadgeHaveEqualVisualBounds() {
+        val services = listOf("First", "Second").map { title ->
+            SearchService(id = title, title = title, destination = SearchServiceDestination.Url("https://example.com/?q={query}"), enabled = true)
+        }
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(preferences = SearchPreferences(searchServices = services)),
+                    onEvent = {},
+                    onSystemAction = {},
+                    onDismiss = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.SERVICES),
+                )
+            }
+        }
+        val handle = compose
+            .onAllNodesWithTag("reorder_handle", useUnmergedTree = true)
+            .onFirst()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        val badge = compose
+            .onAllNodesWithTag("service_badge", useUnmergedTree = true)
+            .onFirst()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertEquals(badge.width, handle.width, 0.1f)
+        assertEquals(badge.height, handle.height, 0.1f)
+    }
+
+    @Test
     fun serviceReorderingIsAvailableOnlyWhenAnotherServiceExists() {
         val services = listOf("First", "Second").map { title ->
             SearchService(id = title, title = title, destination = SearchServiceDestination.Url("https://example.com/?q={query}"), enabled = true)

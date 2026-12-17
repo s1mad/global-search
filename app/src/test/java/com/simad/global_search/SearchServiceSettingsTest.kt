@@ -100,6 +100,24 @@ class SearchServiceSettingsTest {
     }
 
     @Test
+    fun customWebsiteAndAppCanBeEditedAndRestoredFromSavedSettings() {
+        val start = PreferencesCodec.decodeSettings(null)
+        val website = SearchService("website", "Website", SearchServiceDestination.Url("https://example.com/?q={query}"), enabled = true)
+        val app = SearchService("app", "App", SearchServiceDestination.App("example.app/.Main"), enabled = true)
+        val added = listOf(website, app).fold(start) { settings, service ->
+            SettingsChanges.apply(settings, SettingsEvent.SaveService(service))
+        }
+        val editedWebsite = website.copy(title = "Edited website", destination = SearchServiceDestination.Url("https://example.org/search?q={query}"))
+        val editedApp = app.copy(title = "Edited app", destination = SearchServiceDestination.App("example.app/.Other"))
+        val edited = listOf(editedWebsite, editedApp).fold(added) { settings, service ->
+            SettingsChanges.apply(settings, SettingsEvent.SaveService(service))
+        }
+        val restored = PreferencesCodec.decodeSettings(PreferencesCodec.encodeSettings(edited))
+        assertEquals(start.searchServices + listOf(editedWebsite, editedApp), restored.searchServices)
+        assertEquals(start.searchServices, restored.searchServices.take(start.searchServices.size))
+    }
+
+    @Test
     fun customAndModifiedServicesRetainTheirContentsUntilPermanentlyDeleted() {
         val start = PreferencesCodec.decodeSettings(null)
         val google = SearchServiceCatalog.services.first { it.id == "GOOGLE" }.copy(enabled = true, title = "My Google")

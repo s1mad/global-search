@@ -51,8 +51,12 @@ internal fun SearchServiceIcon(
 )
 
 @Composable
-internal fun SearchServiceBadge(icon: ServiceIcon) = SearchServiceIcon(
+internal fun SearchServiceBadge(
+    icon: ServiceIcon,
+    modifier: Modifier = Modifier,
+) = SearchServiceIcon(
     artwork = icon.artwork,
+    modifier = modifier,
     websiteIcon = icon.websiteIcon,
     size = AppDimensions.SearchServiceBadgeSize,
     shape = RoundedCornerShape(AppDimensions.SearchServiceBadgeCorner),

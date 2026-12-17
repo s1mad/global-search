@@ -1,6 +1,7 @@
 package com.simad.global_search.feature.settings.ui.pages
 
 import androidx.compose.ui.res.stringResource
+import com.simad.global_search.R
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.data.apps.AppEntry
@@ -47,6 +48,12 @@ internal fun mainPage(): SettingsPage = listPage(SettingsSection.MAIN) {
         onPrimary = { onSystemAction(SettingsSystemAction.Import) },
         separated = true,
     )
+    settingsGroup(separated = true) {
+        this += SettingsRow(
+            item = SettingsCatalog.item(SettingId.DEFAULT_SEARCH.id),
+            action = { SettingsElementAction.Chevron(R.drawable.ic_settings_help) { onSystemAction(SettingsSystemAction.DefaultSearch) } },
+        )
+    }
 }
 
 internal fun aliasesPage(): SettingsPage = SettingsPage.AppPicker(SettingsCatalog.title(SettingsSection.ALIASES), AppEntry::aliasDestination)

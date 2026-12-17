@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 internal fun SettingsRoute(
     onDismiss: () -> Unit,
     onAccessRequest: (SearchAccessRequest) -> Unit,
+    onOpenDefaultSearch: () -> Unit,
     initialDestination: SettingsDestination = SettingsDestination.Page(SettingsSection.MAIN),
     targetSetting: String? = null,
 ) {
@@ -89,6 +90,10 @@ internal fun SettingsRoute(
             when (action) {
                 is SettingsSystemAction.Access -> {
                     onAccessRequest(action.request)
+                }
+
+                SettingsSystemAction.DefaultSearch -> {
+                    onOpenDefaultSearch()
                 }
 
                 SettingsSystemAction.Export -> {

@@ -314,4 +314,11 @@
     <string name="search_result_limit_help">Задаёт количество результатов при раскрытии раздела. Число может уменьшаться для заполнения полных строк.</string>
     <string name="search_app_rows_help">Задаёт число строк приложений до раскрытия раздела.</string>
     <string name="search_calculation_rank_help">Помещает результаты вычислений выше других разделов, если запрос можно вычислить.</string>
+    <string name="default_search_title">Глобальный поиск по умолчанию</string>
+    <string name="default_search_direct">В настройках поиска выберите Global Search, если он есть в списке.</string>
+    <string name="default_search_selected">Global Search уже выбран по умолчанию.</string>
+    <string name="default_search_unavailable">На некоторых телефонах можно выбрать поставщика поиска по умолчанию.\n\nОткройте настройки телефона и введите в поиске «Поставщик поиска» или «Панель поиска на рабочем столе». Если найдёте такой пункт, откройте его и выберите Global Search.\n\nЕсли пункта нет, проверьте настройки рабочего стола. Некоторые лаунчеры не позволяют менять поставщика.</string>
+    <string name="default_search_xiaomi_direct">Выбор поставщика зависит от версии HyperOS и настроек рабочего стола.</string>
+    <string name="default_search_xiaomi_instructions">Откройте «Настройки рабочего стола» → «Панель поиска на рабочем столе». Включите панель, нажмите «Поставщик поиска» и выберите Global Search.\n\nЕсли не нашли раздел, введите «Поставщик поиска» в поиске по настройкам телефона.</string>
+    <string name="default_search_open">В настройки</string>
 </resources>

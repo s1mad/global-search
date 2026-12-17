@@ -309,4 +309,11 @@
     <string name="search_result_limit_help">Sets how many results are added when a section is expanded. The number can be adjusted to fill complete rows.</string>
     <string name="search_app_rows_help">Sets the number of application rows shown before expanding the section.</string>
     <string name="search_calculation_rank_help">Places calculation results ahead of other sections when a query can be calculated.</string>
+    <string name="default_search_title">Default global search</string>
+    <string name="default_search_direct">In Search settings, choose Global Search if it appears in the list.</string>
+    <string name="default_search_selected">Global Search is already the default.</string>
+    <string name="default_search_unavailable">Some phones let you choose a default search provider.\n\nOpen your phone’s settings and search for “Search provider” or “Home screen search bar”. If you find the option, open it and choose Global Search.\n\nIf it’s missing, check your home screen settings. Some launchers don’t let you change the provider.</string>
+    <string name="default_search_xiaomi_direct">The available search providers depend on your HyperOS version and home screen settings.</string>
+    <string name="default_search_xiaomi_instructions">Open Home screen settings → Home screen search bar. Turn on the bar, tap Search provider and choose Global Search.\n\nIf you can’t find the option, search for “Search provider” in your phone’s settings.</string>
+    <string name="default_search_open">Settings</string>
 </resources>

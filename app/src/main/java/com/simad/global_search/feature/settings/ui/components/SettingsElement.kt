@@ -1,5 +1,6 @@
 package com.simad.global_search.feature.settings.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import com.simad.global_search.ui.theme.AppDimensions
 
 internal sealed interface SettingsElementAction {
     data class Chevron(
+        @DrawableRes val icon: Int = R.drawable.symbol_chevron_right,
         val onClick: () -> Unit,
     ) : SettingsElementAction
 
@@ -173,7 +175,7 @@ internal fun SettingsElement(
                 accessory?.invoke()
                 when (action) {
                     is SettingsElementAction.Chevron -> {
-                        SettingsChevron()
+                        SettingsActionIcon(action.icon)
                     }
 
                     is SettingsElementAction.Switch -> {
@@ -203,7 +205,7 @@ internal fun SettingsElement(
                             modifier = Modifier.height(AppDimensions.SettingsActionDividerHeight),
                             color = colors.outlineVariant,
                         )
-                        SettingsChevron()
+                        SettingsActionIcon(R.drawable.symbol_chevron_right)
                     }
 
                     is SettingsElementAction.Slider -> {
@@ -270,9 +272,11 @@ private fun SettingsElementText(
 }
 
 @Composable
-private fun SettingsChevron() {
+private fun SettingsActionIcon(
+    @DrawableRes icon: Int,
+) {
     Icon(
-        painter = painterResource(R.drawable.symbol_chevron_right),
+        painter = painterResource(icon),
         contentDescription = null,
         modifier = Modifier.size(AppDimensions.MenuActionIconSize),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -24,3 +24,11 @@
 | Добавление настройки | Поисковые цели описаны в [SettingsCatalog](../../app/src/main/java/com/simad/global_search/feature/settings/catalog/SettingsCatalog.kt), страницы собирает [SettingsGraph](../../app/src/main/java/com/simad/global_search/feature/settings/ui/SettingsGraph.kt). Изменения модели настроек находятся в [SettingsChanges](../../app/src/main/java/com/simad/global_search/feature/settings/presentation/SettingsChanges.kt). |
 
 Инструкции по сборке и измерениям находятся в [руководстве по проверкам](performance.md).
+
+## Выбор глобального поиска
+
+[DefaultSearchViewModel](../../app/src/main/java/com/simad/global_search/feature/defaultsearch/DefaultSearchViewModel.kt) проверяет текущего поставщика и доступные системные экраны при открытии справки из настроек. Состояние открытой справки восстанавливается после пересоздания Activity и сбрасывается при новом системном запросе.
+
+[DefaultSearchSystem](../../app/src/main/java/com/simad/global_search/feature/defaultsearch/DefaultSearchSystem.kt) определяет текущий HOME через `ACTION_MAIN` и `CATEGORY_HOME`. Для штатного лаунчера Xiaomi приложение открывает доступный экспортированный обработчик `ACTION_APPLICATION_PREFERENCES` из того же пакета. Если обработчика нет или Android отклоняет запуск, приложение показывает путь к поставщику поиска вручную. Наличие пункта и список поставщиков зависят от прошивки. [Android Intent](https://developer.android.com/reference/android/content/Intent#ACTION_APPLICATION_PREFERENCES), [Справка Xiaomi](https://www.mi.com/global/support/article/KA-33179/)
+
+На остальных устройствах приложение ищет обработчик `ACTION_SEARCH_SETTINGS` в пакете системных настроек. При отсутствии прямого маршрута ручной пункт показывает пояснение. Системного провайдера Android приложение проверяет через `SearchManager.getGlobalSearchActivity()`. Выбор поставщика рабочего стола в HyperOS этим API не проверяется. [Android Settings](https://developer.android.com/reference/android/provider/Settings#ACTION_SEARCH_SETTINGS), [Android SearchManager](https://developer.android.com/reference/android/app/SearchManager#getGlobalSearchActivity())

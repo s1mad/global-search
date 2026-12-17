@@ -9,6 +9,7 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -26,6 +27,8 @@ import com.simad.global_search.data.device.AndroidDeviceDataRepository
 import com.simad.global_search.data.device.SearchAccessHistory
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.PreferencesRepository
+import com.simad.global_search.feature.defaultsearch.DefaultSearchViewModel
+import com.simad.global_search.feature.defaultsearch.openDefaultSearchSettings
 import com.simad.global_search.feature.search.model.SearchLaunchRequest
 import com.simad.global_search.feature.search.ui.input.InitialSearchKeyboard
 import com.simad.global_search.feature.search.ui.input.LocalInitialSearchKeyboard
@@ -50,6 +53,7 @@ class SearchActivity : ComponentActivity() {
 
     @Inject lateinit var indexedFolders: IndexedFolders
 
+    private val defaultSearch by viewModels<DefaultSearchViewModel>()
     private lateinit var access: SearchAccessCoordinator
     private lateinit var launch: MutableState<SystemLaunch>
 
@@ -72,6 +76,7 @@ class SearchActivity : ComponentActivity() {
             },
         )
         launch = mutableStateOf(initialLaunch)
+        defaultSearch.startSession(id = initialLaunch.search.id, restored = savedInstanceState != null)
         initialLaunch.initialKeyboard?.let { keyboard ->
             lifecycleScope.launch { keyboard.showInitialContentWhenReady(initialDraw::await) }
         }
@@ -92,6 +97,8 @@ class SearchActivity : ComponentActivity() {
                             launch = request.search,
                             opensSettings = request.opensSettings,
                             onAccessRequest = access::request,
+                            defaultSearch = defaultSearch,
+                            onOpenDefaultSearchSettings = ::openDefaultSearchSettings,
                         )
                         SearchAccessDialogHost(access)
                     }
@@ -104,7 +111,7 @@ class SearchActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val fromLauncher = intent.isLauncherEntry()
-        launch.value = systemLaunch(
+        val request = systemLaunch(
             intent = intent,
             id = launch.value.search.id + 1,
             initialKeyboard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && fromLauncher) {
@@ -113,6 +120,8 @@ class SearchActivity : ComponentActivity() {
                 null
             },
         )
+        defaultSearch.startSession(id = request.search.id, restored = false)
+        launch.value = request
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

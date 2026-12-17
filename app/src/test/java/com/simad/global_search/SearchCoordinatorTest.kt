@@ -244,6 +244,66 @@ class SearchCoordinatorTest {
     }
 
     @Test
+    fun aSlowCollectorReceivesTheLatestResultsFromEverySource() = runTest {
+        val filesReady = CompletableDeferred<Unit>()
+        val calendarReady = CompletableDeferred<Unit>()
+        val collectorReady = CompletableDeferred<Unit>()
+        val coordinator = SearchCoordinator(
+            setOf(
+                provider(SearchSource.APPS),
+                provider(SearchSource.FILES) { filesReady.await() },
+                provider(SearchSource.CALENDAR) { calendarReady.await() },
+            ),
+            StandardTestDispatcher(testScheduler),
+        )
+        val session = SearchSession(input = SearchInput.start("camera"), configuration = all)
+        val states = mutableListOf<SearchState>()
+        backgroundScope.launch {
+            coordinator.search(flowOf(session)).collect {
+                states += it.state
+                collectorReady.await()
+            }
+        }
+        runCurrent()
+        assertEquals(setOf(SearchSource.APPS), states.single().sections.keys)
+
+        filesReady.complete(Unit)
+        runCurrent()
+        calendarReady.complete(Unit)
+        runCurrent()
+        collectorReady.complete(Unit)
+        runCurrent()
+
+        assertEquals(2, states.size)
+        assertEquals(setOf(SearchSource.APPS, SearchSource.FILES, SearchSource.CALENDAR), states.last().sections.keys)
+        assertTrue(states.last().pendingSources.isEmpty())
+    }
+
+    @Test
+    fun theHomeScreenWaitsForAppsBeforePublishingOtherSources() = runTest {
+        val appsReady = CompletableDeferred<Unit>()
+        val calendarReady = CompletableDeferred<Unit>()
+        val coordinator = SearchCoordinator(
+            setOf(
+                provider(SearchSource.APPS) { appsReady.await() },
+                provider(SearchSource.CALENDAR) { calendarReady.complete(Unit) },
+            ),
+            StandardTestDispatcher(testScheduler),
+        )
+        val states = mutableListOf<SearchState>()
+        backgroundScope.launch {
+            coordinator.search(flowOf(SearchSession(input = SearchInput(), configuration = all))).collect { states += it.state }
+        }
+        runCurrent()
+        assertTrue(calendarReady.isCompleted)
+        assertTrue(states.isEmpty())
+
+        appsReady.complete(Unit)
+        runCurrent()
+        assertEquals(setOf(SearchSource.APPS, SearchSource.CALENDAR), states.single().sections.keys)
+    }
+
+    @Test
     fun replacingTheQueryCancelsPendingSourcesAndPublishesOnlyCurrentResults() = runTest {
         val cancelled = mutableListOf<String>()
         val files = provider(SearchSource.FILES) { request ->
@@ -283,7 +343,7 @@ class SearchCoordinatorTest {
     }
 
     @Test
-    fun aFailedSourceDropsItsPreviousResultsAndKeepsOtherSources() = runTest {
+    fun pendingAndFailedSourcesDoNotReturnResultsFromThePreviousQuery() = runTest {
         val permissionCheck = CompletableDeferred<Unit>()
         val files = provider(SearchSource.FILES) { request ->
             if (request.query == "new") {
@@ -313,15 +373,7 @@ class SearchCoordinatorTest {
         input.value = input.value.changeQuery("new")
         runCurrent()
         assertTrue(SearchSource.FILES in states.last().pendingSources)
-        assertEquals(
-            "old",
-            states
-                .last()
-                .sections
-                .getValue(SearchSource.FILES)
-                .single()
-                .title,
-        )
+        assertFalse(SearchSource.FILES in states.last().sections)
         permissionCheck.complete(Unit)
         runCurrent()
         val settled = states.last()

@@ -58,6 +58,7 @@ internal fun SearchElement(
     shrinkSubtitleToFit: Boolean = false,
     subtitleMatches: List<IntRange> = emptyList(),
     caption: String? = null,
+    resultQuery: String? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     leading: @Composable () -> Unit,
@@ -118,6 +119,7 @@ internal fun SearchElement(
                 ) {
                     AnimatedText(
                         text = title,
+                        crossfadeKey = resultQuery,
                         style = if (grid) typography.bodyMedium else typography.bodyLarge,
                         maxLines = if (subtitle == null && caption == null) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
@@ -128,6 +130,7 @@ internal fun SearchElement(
                 if (subtitle != null) {
                     SearchElementSubtitle(
                         text = subtitle,
+                        resultQuery = resultQuery,
                         matches = subtitleMatches,
                         shrinkToFit = shrinkSubtitleToFit,
                         style = if (grid) typography.bodySmall else typography.bodyMedium,
@@ -163,6 +166,7 @@ private fun SearchElementSubtitle(
     shrinkToFit: Boolean,
     style: TextStyle,
     color: Color,
+    resultQuery: String?,
 ) {
     val colors = MaterialTheme.colorScheme
     val highlight = SpanStyle(color = colors.onPrimary)
@@ -173,6 +177,7 @@ private fun SearchElementSubtitle(
         AnimatedText(
             text = display,
             roundedHighlight = (highlight to colors.primary).takeIf { matches.isNotEmpty() },
+            crossfadeKey = resultQuery,
             style = if (shrinkToFit) fittedSubtitleStyle(display, style, constraints.maxWidth) else style,
             color = color,
             maxLines = 1,

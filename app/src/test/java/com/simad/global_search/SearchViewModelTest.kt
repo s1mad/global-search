@@ -107,6 +107,298 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun typingPublishesReadyResultsDuringContinuousInputAndRestoresTheEditor() = runTest {
+        val saved = SavedStateHandle()
+        val model = model(savedState = saved, initialQuery = "old")
+        val previous = model.uiState.value
+        val oldResult = previous.results.sections
+            .getValue(SearchSource.APPS)
+            .single()
+        val text = "abcdefghijklmno"
+
+        for (length in 1..text.length) {
+            val query = text.take(length)
+            model.editQuery(query)
+            assertEquals(query, model.editorInput.value.text)
+            assertEquals(query, saved.get<String>("query"))
+            assertNull(model.resultForKeyboardSelection(previous, oldResult))
+            runCurrent()
+            assertEquals(query, model.uiState.value.input.text)
+            assertEquals(
+                query,
+                model.uiState.value.results.sections
+                    .getValue(SearchSource.APPS)
+                    .single()
+                    .title,
+            )
+            if (length < text.length) {
+                advanceTimeBy(100)
+                runCurrent()
+                assertEquals(
+                    query,
+                    model.uiState.value.results.sections
+                        .getValue(SearchSource.APPS)
+                        .single()
+                        .title,
+                )
+            }
+        }
+
+        model.viewModelScope.cancel()
+        val restored = model(savedState = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
+        assertEquals(text, restored.editorInput.value.text)
+        assertEquals(
+            text,
+            restored.uiState.value.results.sections
+                .getValue(SearchSource.APPS)
+                .single()
+                .title,
+        )
+    }
+
+    @Test
+    fun editorUpdatesWhileThePreviousResultsRemainVisibleUntilTheNewResultsArrive() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val model = model(initialQuery = "old")
+        val displayed = model.uiState.value
+        val oldResult = displayed.results.sections
+            .getValue(SearchSource.APPS)
+            .single()
+        beforeResults = { request -> if (request.query == "new") gate.await() }
+
+        model.editQuery("new")
+        runCurrent()
+        assertEquals("new", model.editorInput.value.text)
+        assertEquals("old", model.uiState.value.input.text)
+        assertEquals(
+            oldResult,
+            model.uiState.value.results.sections
+                .getValue(SearchSource.APPS)
+                .single(),
+        )
+        assertTrue(model.uiState.value.sections.showLoading)
+        assertNull(model.resultForKeyboardSelection(displayed, oldResult))
+
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals("new", model.uiState.value.input.text)
+        assertEquals(
+            "new",
+            model.uiState.value.results.sections
+                .getValue(SearchSource.APPS)
+                .single()
+                .title,
+        )
+    }
+
+    @Test
+    fun lateResultsCannotOverwriteTheEditorAndClearingCancelsThePendingPublication() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        beforeResults = { request -> if (request.query == "old") gate.await() }
+        val model = model(initialQuery = "old")
+        model.editQuery("older")
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals("older", model.editorInput.value.text)
+        assertEquals(
+            "older",
+            model.uiState.value.results.sections
+                .getValue(SearchSource.APPS)
+                .single()
+                .title,
+        )
+
+        model.editQuery("")
+        runCurrent()
+        assertEquals("", model.editorInput.value.text)
+        assertEquals("", model.uiState.value.input.text)
+        assertEquals(
+            "",
+            model.uiState.value.results.sections
+                .getValue(SearchSource.APPS)
+                .single()
+                .title,
+        )
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals("", model.editorInput.value.text)
+        assertEquals("", model.uiState.value.input.text)
+    }
+
+    @Test
+    fun returningToTheDisplayedQueryRejectsTheOldKeyboardSelection() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        beforeResults = { request -> if (request.query == "cats") gate.await() }
+        val model = model(initialQuery = "cat")
+        val displayed = model.uiState.value
+        val result = displayed.results.sections
+            .getValue(SearchSource.APPS)
+            .single()
+        model.editQuery("cats")
+        runCurrent()
+        model.editQuery("cat")
+        assertNull(model.resultForKeyboardSelection(displayed, result))
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals("cat", model.editorInput.value.text)
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals("cat", model.editorInput.value.text)
+        assertEquals("cat", model.uiState.value.input.text)
+        assertEquals(
+            "cat",
+            model.uiState.value.results.sections
+                .getValue(SearchSource.APPS)
+                .single()
+                .title,
+        )
+        val current = model.uiState.value
+        val currentResult = current.results.sections
+            .getValue(SearchSource.APPS)
+            .single()
+        assertNull(model.resultForKeyboardSelection(displayed, result))
+        assertEquals(currentResult, model.resultForKeyboardSelection(current, currentResult))
+    }
+
+    @Test
+    fun currentQueryPublishesFastResultsWhileAnotherSourceIsPending() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val web = object : SearchProvider {
+            override val source = SearchSource.WEB
+
+            override fun search(request: SearchRequest) = flow {
+                if (request.query == "cats") {
+                    started.complete(Unit)
+                    gate.await()
+                }
+                emit(listOf(SearchResult("web", request.query, "", source, 1, ResultAction.Copy(request.query))))
+            }
+        }
+        val model = model(providers = setOf(apps, web), initialQuery = "cat")
+        model.editQuery("cats")
+        runCurrent()
+        assertTrue(started.isCompleted)
+        val partial = model.uiState.value
+        assertEquals("cats", partial.input.text)
+        assertTrue(partial.hasCurrentResults(SearchSource.APPS))
+        assertFalse(partial.hasCurrentResults(SearchSource.WEB))
+        assertEquals(
+            "cats",
+            partial.results.sections
+                .getValue(SearchSource.APPS)
+                .single()
+                .title,
+        )
+
+        gate.complete(Unit)
+        runCurrent()
+        assertTrue(model.uiState.value.hasCurrentResults(SearchSource.WEB))
+        assertEquals(
+            "cats",
+            model.uiState.value.results.sections
+                .getValue(SearchSource.WEB)
+                .single()
+                .title,
+        )
+    }
+
+    @Test
+    fun readyWebResultsKeepTheLastDisplayedAppsWhileTheLatestAppsLoad() = runTest {
+        val latestApps = CompletableDeferred<Unit>()
+        beforeResults = { request -> if (request.query == "search") latestApps.await() }
+        val web = object : SearchProvider {
+            override val source = SearchSource.WEB
+
+            override fun search(request: SearchRequest) = flowOf(
+                listOf(SearchResult("web", request.query, "", source, 1, ResultAction.Copy(request.query))),
+            )
+        }
+        val model = model(providers = setOf(apps, web), initialQuery = "old")
+        for (query in listOf("sea", "sear", "search")) {
+            model.editQuery(query)
+            runCurrent()
+            assertEquals(query, model.uiState.value.input.text)
+            assertEquals(
+                query,
+                model.uiState.value.results.sections
+                    .getValue(SearchSource.WEB)
+                    .single()
+                    .title,
+            )
+            advanceTimeBy(50)
+        }
+        assertEquals(4, searches)
+        runCurrent()
+
+        val partial = model.uiState.value
+        assertEquals("search", partial.input.text)
+        assertEquals(
+            "sear",
+            partial.results.sections
+                .getValue(SearchSource.APPS)
+                .single()
+                .title,
+        )
+        assertEquals(
+            "search",
+            partial.results.sections
+                .getValue(SearchSource.WEB)
+                .single()
+                .title,
+        )
+        assertFalse(partial.hasCurrentResults(SearchSource.APPS))
+        assertTrue(partial.hasCurrentResults(SearchSource.WEB))
+
+        latestApps.complete(Unit)
+        runCurrent()
+        val current = model.uiState.value
+        assertTrue(current.hasCurrentResults(SearchSource.APPS))
+        assertEquals(
+            "search",
+            current.results.sections
+                .getValue(SearchSource.APPS)
+                .single()
+                .title,
+        )
+    }
+
+    @Test
+    fun aLeadingDigitShowsCalculatorControlsImmediatelyWithoutTheConverter() = runTest {
+        preferences.update { it.copy(enabled = setOf(SearchSource.APPS, SearchSource.CALCULATOR)) }
+        val model = model(initialQuery = "old")
+
+        model.editQuery("2")
+
+        assertEquals("2", model.editorInput.value.text)
+        assertEquals("2", model.uiState.value.input.text)
+        assertTrue(model.uiState.value.calculation.showControls)
+    }
+
+    @Test
+    fun typingAnAppNameWithAnEmbeddedDigitPublishesReadyResults() = runTest {
+        val model = model(initialQuery = "mp")
+
+        model.editQuery("mp3")
+        runCurrent()
+        advanceTimeBy(100)
+        model.editQuery("mp3 player")
+        runCurrent()
+
+        assertEquals("mp3 player", model.editorInput.value.text)
+        assertEquals("mp3 player", model.uiState.value.input.text)
+        assertEquals(
+            "mp3 player",
+            model.uiState.value.results.sections
+                .getValue(SearchSource.APPS)
+                .single()
+                .title,
+        )
+    }
+
+    @Test
     fun changingTheLaunchClearsTheRestoredDraftAndSectionExpansion() = runTest {
         val appResults = List(20) { index ->
             SearchResult("app:$index", "App $index", "", SearchSource.APPS, 1, ResultAction.Copy("App $index"))
@@ -332,7 +624,7 @@ class SearchViewModelTest {
         val quick = model.currentConversion()
         val edited = model.changeConversion(quick, ConversionAction.ChooseUnit(ConversionSide.TO, "GBP"))!!
         assertEquals("20 RUB in GBP", edited)
-        model.editQuery(edited, insertedLineBreak = false)
+        model.editQuery(edited)
         runCurrent()
         assertEquals(
             "GBP",
@@ -346,7 +638,7 @@ class SearchViewModelTest {
 
         val swap = model.changeConversion(model.currentConversion(), ConversionAction.Swap)
         assertEquals("0.13", CurrencyConverter.requests(swap!!).single().amount)
-        model.editQuery("20", insertedLineBreak = false)
+        model.editQuery("20")
         runCurrent()
         assertEquals(
             initial.quickCurrencyPair.to.name,
@@ -470,7 +762,8 @@ class SearchViewModelTest {
                 ?.single()
                 ?.title,
         )
-        assertFalse(model.uiState.value.resultsCurrent)
+        assertFalse(model.uiState.value.hasCurrentResults(SearchSource.APPS))
+        assertTrue(model.uiState.value.hasCurrentResults(SearchSource.WEB))
         gate.complete(Unit)
         runCurrent()
         assertEquals(

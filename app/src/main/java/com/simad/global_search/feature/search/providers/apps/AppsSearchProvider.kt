@@ -143,7 +143,7 @@ class AppsSearchProvider
                         ),
                     )
                 }
-        }.onEach { results -> apps.prepareSearchIcons(previewComponents(results)) }.flowOn(dispatcher)
+        }.flowOn(dispatcher)
 
         private fun previewComponents(results: List<SearchResult>) = results
             .take(AppGrid.resultLimit(rows = preferences.state.value.appRows))

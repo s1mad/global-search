@@ -10,12 +10,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
@@ -165,25 +165,25 @@ internal class SearchVisibilityFrame(
 
     fun cohort(key: Any): Set<Any> = cohorts[placement.sectionByKey[key]].orEmpty().takeIf { key in it && isArrival(key) }.orEmpty()
 
-    fun revealsTogether(
-        key: Any,
-        cohort: Set<Any>,
+    fun revealGroups(
         layout: LazyGridLayoutInfo,
         motion: SearchPlacementMotion,
-    ): Sequence<Any> {
-        fun enters(candidate: Any): Boolean = candidate in arrivals || motion.isEnteringViewport(candidate)
+    ): SearchRevealGroups {
+        fun enters(key: Any): Boolean = key in arrivals || motion.isEnteringViewport(key)
         val visible = layout.visibleItemsInfo
             .asSequence()
             .filter { placement.intersectsViewport(it, layout) }
-            .map { it.key }
+            .mapTo(mutableSetOf()) { it.key }
         val arrivingSections = visible
+            .asSequence()
             .filter { it in placement.headings && enters(it) }
-            .mapNotNull { placement.sectionByKey[it] }
-            .toSet()
-        val group = placement.sectionByKey[key] in arrivingSections
-        return visible.filter { candidate ->
-            candidate != key && (candidate in cohort || (group && placement.sectionByKey[candidate] in arrivingSections && enters(candidate)))
+            .mapNotNullTo(mutableSetOf()) { placement.sectionByKey[it] }
+        val groupedArrivals = if (arrivingSections.isEmpty()) {
+            emptyList()
+        } else {
+            visible.filter { placement.sectionByKey[it] in arrivingSections && enters(it) }
         }
+        return SearchRevealGroups(visible, arrivingSections, groupedArrivals, placement.sectionByKey)
     }
 
     suspend fun measure(grid: LazyGridState) {
@@ -199,6 +199,20 @@ internal class SearchVisibilityFrame(
         pending = emptySet()
         this.previous = null
     }
+}
+
+internal class SearchRevealGroups(
+    private val visible: Set<Any>,
+    private val arrivingSections: Set<SearchSource>,
+    private val groupedArrivals: List<Any>,
+    private val sections: Map<Any, SearchSource>,
+) {
+    fun isClear(
+        key: Any,
+        cohort: Set<Any>,
+        isClear: (Any) -> Boolean,
+    ): Boolean = cohort.all { it == key || it !in visible || isClear(it) } &&
+        (sections[key] !in arrivingSections || groupedArrivals.all { it == key || isClear(it) })
 }
 
 @Composable
@@ -226,7 +240,7 @@ internal fun Modifier.revealSearchItem(
     motion: SearchPlacementMotion?,
     appEdge: Boolean,
     tile: Boolean,
-    usePlacement: () -> Boolean,
+    revealSpace: State<SearchRevealSpace>?,
 ): Modifier {
     val returnsImmediately = motion?.returnsOnCollapse(key) == true
     val fromOutside = motion?.takeIf { it.isEnteringViewport(key) }
@@ -241,7 +255,6 @@ internal fun Modifier.revealSearchItem(
     SideEffect {
         track.appEdge = appEdge
     }
-    val actualPlacement by rememberUpdatedState(usePlacement)
 
     fun alpha(): Float = if (returnsImmediately) {
         1f
@@ -251,7 +264,7 @@ internal fun Modifier.revealSearchItem(
         track.alpha.value
     }
 
-    LaunchedEffect(track, motion, visibility) {
+    LaunchedEffect(track, motion, visibility, revealSpace) {
         if (returnsImmediately) {
             track.alpha.snapTo(1f)
             track.scale?.snapTo(1f)
@@ -279,15 +292,9 @@ internal fun Modifier.revealSearchItem(
                     return@LaunchedEffect
                 }
             }
-            snapshotFlow {
-                if (motion == null) return@snapshotFlow true
-                val layout = grid.layoutInfo
-                val positioned = actualPlacement()
-                val canReveal = { candidate: Any ->
-                    motion.canReveal(candidate, layout, positioned, stillPainted = visibility.state::paints)
-                }
-                canReveal(key) && visibility.revealsTogether(key, track.cohort, layout, motion).all(canReveal)
-            }.first { it }
+            if (motion != null && revealSpace != null) {
+                snapshotFlow { revealSpace.value.canReveal(key, track.cohort) }.first { it }
+            }
         }
         visibility.state.revealTile(track)
         if (track.alpha.value < 1f) track.alpha.animateTo(1f, SearchFadeIn)

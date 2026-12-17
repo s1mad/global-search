@@ -56,7 +56,7 @@ internal fun SearchUiState.presentResult(
         SearchSource.APPS -> (result.action as? ResultAction.LaunchApp)?.component?.let { component ->
             SearchResultCard.App(
                 component = component,
-                aliases = appsByComponent[component] ?: AppEntry(component, result.title, emptyMap()),
+                aliases = device.appsByComponent[component] ?: AppEntry(component, result.title, emptyMap()),
             )
         } ?: SearchResultCard.GenericTile
 

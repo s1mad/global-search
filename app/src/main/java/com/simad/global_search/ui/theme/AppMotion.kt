@@ -28,6 +28,7 @@ internal object AppMotion {
     const val SPATIAL_DURATION = 240
     val settingsDragScrollSpeed = 640.dp
     const val REFLOW_STIFFNESS = Spring.StiffnessMedium
+    const val SEARCH_QUERY_REFLOW_STIFFNESS = 6000f
     const val APP_TILE_REVEAL_SCALE = 0.89f
     const val APP_TILE_REPLACEMENT_VELOCITY = -6f
     val spatialEasing = FastOutSlowInEasing
@@ -36,9 +37,12 @@ internal object AppMotion {
 
     fun editorResize(): FiniteAnimationSpec<IntSize> = tween(durationMillis = 168, easing = LinearOutSlowInEasing)
 
-    fun <T> reflow(visibilityThreshold: T): FiniteAnimationSpec<T> = spring(
+    fun <T> reflow(
+        visibilityThreshold: T,
+        stiffness: Float,
+    ): FiniteAnimationSpec<T> = spring(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = REFLOW_STIFFNESS,
+        stiffness = stiffness,
         visibilityThreshold = visibilityThreshold,
     )
 

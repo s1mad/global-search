@@ -3,18 +3,17 @@ package com.simad.global_search.feature.search.engine
 import com.simad.global_search.core.search.SearchNormalizer
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.di.CpuDispatcher
-import com.simad.global_search.feature.search.engine.SearchEngine
 import com.simad.global_search.feature.search.model.SearchProvider
 import com.simad.global_search.feature.search.model.SearchRequest
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.runningReduce
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,15 +45,15 @@ class SearchCoordinator
                         providers = active,
                         dispatcher = dispatcher,
                     ).filterNot { state ->
-                        SearchSource.APPS in state.pendingSources ||
-                            (state.isSearching && state.pendingSources.size == active.size)
-                    }.map {
+                        val pending = state.pendingSources
+                        (query.isBlank() && SearchSource.APPS in pending) ||
+                            (pending.isNotEmpty() && pending.size == active.size)
+                    }.map { state ->
                         SearchUpdate(
                             session = session,
-                            state = it.copy(sourceFilter = source),
+                            state = state.copy(sourceFilter = source),
                         )
                     }
-            }.runningReduce { previous, next ->
-                next.keepPendingSectionsFrom(previous)
-            }.flowOn(dispatcher)
+            }.conflate()
+            .flowOn(dispatcher)
     }

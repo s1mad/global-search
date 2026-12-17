@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
@@ -29,20 +30,23 @@ internal fun SearchAppArtwork(
     size: Dp,
 ) {
     if (!animationsEnabled(AnimationType.SEARCH_RESULTS)) {
-        AppTileIcon(component = component, size = size)
+        key(component) { AppTileIcon(component = component, size = size) }
         return
     }
     val artwork = remember { TileArtworkBlend(component) }
-    val layers = artwork.layers
+    val context = LocalContext.current
     val iconGeneration = LocalIconGeneration.current
-    if (layers.singleOrNull()?.key != component) {
-        val context = LocalContext.current
+    if (artwork.layers.singleOrNull()?.key != component) {
         val ownBackground = MaterialTheme.colorScheme.primaryContainer.convert(ColorSpaces.Srgb)
         val fallbackBackground = MaterialTheme.colorScheme.searchResultColor().convert(ColorSpaces.Srgb)
         val latestIconGeneration by rememberUpdatedState(iconGeneration)
         val onReplacement by rememberUpdatedState(LocalSearchTileReplacement.current)
         LaunchedEffect(artwork, component) {
-            val incoming = artwork.loadReplacementIcon(component, component, context, iconGeneration)
+            val incoming = if (component.packageName != context.packageName && artwork.layers.none { it.key == component }) {
+                AppIcons.cached(component)?.let { LoadedTileIcon(it, iconGeneration) }
+            } else {
+                null
+            }
             artwork.blendTo(component, incoming, latestIconGeneration, onReplacement) { art, loaded ->
                 if (art.packageName == context.packageName) {
                     ownBackground

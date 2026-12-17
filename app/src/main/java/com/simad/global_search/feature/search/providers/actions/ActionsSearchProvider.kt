@@ -58,6 +58,7 @@ class ActionsSearchProvider
 
         override fun search(request: SearchRequest) = contacts.contacts.map { indexedContacts ->
             if (request.query.isBlank()) return@map emptyList()
+            val searchContext = currentCoroutineContext()
             val results = mutableListOf<SearchResult>()
 
             fun add(
@@ -67,6 +68,7 @@ class ActionsSearchProvider
                 score: Int,
                 action: ResultAction,
             ) {
+                searchContext.ensureActive()
                 if (action.externalIntent()?.resolveActivity(context.packageManager) != null) {
                     results += SearchResult(
                         id = "action:$id",
@@ -133,7 +135,7 @@ class ActionsSearchProvider
                     val names = ContactNameSearch(queries = MessageContactQuery.names(name), options = request.options)
                     indexedContacts
                         .mapNotNull { contact ->
-                            currentCoroutineContext().ensureActive()
+                            searchContext.ensureActive()
                             val score = names.score(contact.document)
                             if (score == 0) null else contact to score
                         }.sortedByDescending { it.second }

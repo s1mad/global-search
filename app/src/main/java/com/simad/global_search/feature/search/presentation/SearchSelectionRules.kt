@@ -16,7 +16,11 @@ import com.simad.global_search.feature.search.model.SearchInput
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.model.SearchResultSelection
 
-internal fun SearchUiState.session() = SearchSession(input = input, configuration = preferences.searchConfiguration())
+internal fun SearchUiState.session() = SearchSession(
+    input = input,
+    configuration = preferences.searchConfiguration(),
+    inputRevision = inputRevision,
+)
 
 internal fun resultForKeyboardSelection(
     displayedState: SearchUiState,

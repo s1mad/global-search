@@ -121,9 +121,11 @@ internal class SearchPlacementMotion(
     private val oldPlacement: SearchPlacementLayout,
     newPlacement: SearchPlacementLayout,
     private val collapsingSource: SearchSource?,
+    private val stiffness: Float,
 ) {
     val token = Any()
     private val collapse: Boolean get() = collapsingSource != null
+    private val reflowFrequency = sqrt(stiffness)
     private val spring = Animatable(Offset(1f, 0f), Offset.VectorConverter)
     private val blockedSpring = Animatable(Offset(1f, 0f), Offset.VectorConverter)
     private var blockedHeadings by mutableStateOf(emptySet<Any>())
@@ -210,11 +212,13 @@ internal class SearchPlacementMotion(
 
     private var visibleLayout: LazyGridLayoutInfo? = null
     private var slots = emptyMap<Any, IntRect>()
+    private var collisionSlots: Map<Any, IntRect>? = null
 
     private fun currentSlots(layout: LazyGridLayoutInfo): Map<Any, IntRect> {
         if (visibleLayout !== layout) {
             visibleLayout = layout
             slots = layout.visibleItemsInfo.associate { item -> item.key to newPlacement.motionBounds(item) }
+            collisionSlots = null
         }
         return slots
     }
@@ -247,42 +251,45 @@ internal class SearchPlacementMotion(
         newPlacement = placement
         departingItems = departuresFor(placement)
         measuredLayout = null
+        visibleLayout = null
         initialViewport = null
     }
 
-    fun canReveal(
-        key: Any,
+    fun revealSpace(
         layout: LazyGridLayoutInfo,
         positioned: Boolean,
-        stillPainted: (Any) -> Boolean,
-    ): Boolean {
-        if (finished) return true
-        if (!ensureMeasured(layout)) return false
+        visibility: SearchVisibilityFrame,
+    ): SearchRevealSpace {
+        if (finished) return SearchRevealSpace { true }
+        if (!ensureMeasured(layout)) return SearchRevealSpace { false }
         val current = currentSlots(layout)
-        val slot = current[key]?.let { newPlacement.collisionBounds(key, it) } ?: return false
-        val card = if (positioned) slot.offsetBy(offset(key, layout)) else slot
-        val section = newPlacement.sectionByKey[key]
-        if (card.bottom <= layout.searchViewportStart || card.top >= layout.viewportEndOffset) return false
-        if (layout.contains(slot) && !layout.contains(card)) return false
-        for ((pinnedKey, pinnedRect) in pinnedRects) {
-            if (pinnedKey != key && newPlacement.collisionBounds(pinnedKey, pinnedRect).overlaps(card) && stillPainted(pinnedKey)) return false
+        val slots = collisionSlots ?: current.mapValues { (key, slot) -> newPlacement.collisionBounds(key, slot) }.also { collisionSlots = it }
+        val cards = if (positioned) slots.mapValues { (key, slot) -> slot.offsetBy(offset(key)) } else slots
+        val stillPainted = visibility.state::paints
+        val blockers = blockerKeys.filter { it in newPlacement.headings || stillPainted(it) }
+        val pinned = pinnedRects.mapNotNull { (key, rect) ->
+            if (stillPainted(key)) key to newPlacement.collisionBounds(key, rect) else null
         }
-        for (blockerKey in blockerKeys) {
-            if (blockerKey == key) continue
-            if (blockerKey !in newPlacement.headings && !stillPainted(blockerKey)) continue
-            val target = current[blockerKey]?.let { newPlacement.collisionBounds(blockerKey, it) } ?: continue
-            val blocker = if (positioned) target.offsetBy(offset(blockerKey, layout)) else target
-            if (blocker.overlaps(card)) return false
-            if (slot.left >= target.right || slot.right <= target.left) continue
-            if (slot.bottom <= target.top && card.bottom > blocker.top) return false
-            if (slot.top >= target.bottom && card.top < blocker.bottom) return false
+        val departures = departingItems.filterKeys(stillPainted).values
+        val sections = newPlacement.sectionByKey
+        val groups = lazy(LazyThreadSafetyMode.NONE) { visibility.revealGroups(layout, this) }
+        return SearchRevealSpace(groups) { key ->
+            val slot = slots[key] ?: return@SearchRevealSpace false
+            val card = cards.getValue(key)
+            if (card.bottom <= layout.searchViewportStart || card.top >= layout.viewportEndOffset) return@SearchRevealSpace false
+            if (layout.contains(slot) && !layout.contains(card)) return@SearchRevealSpace false
+            if (pinned.any { (pinnedKey, rect) -> pinnedKey != key && rect.overlaps(card) }) return@SearchRevealSpace false
+            for (blockerKey in blockers) {
+                if (blockerKey == key) continue
+                val target = slots[blockerKey] ?: continue
+                val blocker = cards.getValue(blockerKey)
+                if (blocker.overlaps(card)) return@SearchRevealSpace false
+                if (slot.left >= target.right || slot.right <= target.left) continue
+                if (slot.bottom <= target.top && card.bottom > blocker.top) return@SearchRevealSpace false
+                if (slot.top >= target.bottom && card.top < blocker.bottom) return@SearchRevealSpace false
+            }
+            departures.none { old -> old.rect.overlaps(card) && (old.rect != card || old.section != sections[key]) }
         }
-        for ((oldKey, old) in departingItems) {
-            if (!old.rect.overlaps(card)) continue
-            val isSameCell = old.rect == card && old.section == section
-            if (!isSameCell && stillPainted(oldKey)) return false
-        }
-        return true
     }
 
     private fun departuresFor(placement: SearchPlacementLayout): Map<Any, DepartingItem> = buildMap {
@@ -351,11 +358,7 @@ internal class SearchPlacementMotion(
         return true
     }
 
-    private fun offset(
-        key: Any,
-        layout: LazyGridLayoutInfo,
-    ): IntOffset {
-        if (finished || !ensureMeasured(layout)) return IntOffset.Zero
+    private fun offset(key: Any): IntOffset {
         val displacement = displacement(key) ?: return IntOffset.Zero
         return displacement.at(springFor(displacement).value).rounded()
     }
@@ -412,6 +415,7 @@ internal class SearchPlacementMotion(
                         anchorKey = key,
                         offset = Offset((old.left - next.left).toFloat(), (next.bottom - old.bottom).toFloat()),
                         velocity = beforeVelocity[key] ?: Offset.Zero,
+                        reflowFrequency = reflowFrequency,
                     ),
                 )
             }
@@ -447,6 +451,7 @@ internal class SearchPlacementMotion(
         anchorKey = key,
         offset = Offset(0f, (next.bottom - old.bottom).toFloat()),
         velocity = Offset(0f, beforeVelocity[key]?.y ?: 0f),
+        reflowFrequency = reflowFrequency,
     )
 
     suspend fun run(
@@ -463,7 +468,7 @@ internal class SearchPlacementMotion(
             blockedSections = sectionsFollowingBlockedHeadings(layout)
         }
         running = true
-        val spec = AppMotion.reflow(visibilityThreshold = Offset(DISPLACEMENT_WEIGHT_THRESHOLD, VELOCITY_WEIGHT_THRESHOLD))
+        val spec = AppMotion.reflow(visibilityThreshold = Offset(DISPLACEMENT_WEIGHT_THRESHOLD, VELOCITY_WEIGHT_THRESHOLD), stiffness = stiffness)
         coroutineScope {
             if (departures.isNotEmpty()) {
                 launch {
@@ -488,6 +493,7 @@ internal class SearchPlacementMotion(
         measuredLayout = null
         visibleLayout = null
         slots = emptyMap()
+        collisionSlots = null
         lastPlaced.clear()
         pinnedRects.clear()
         blockedHeadings = emptySet()
@@ -517,23 +523,39 @@ internal class SearchPlacementMotion(
     )
 }
 
+internal class SearchRevealSpace(
+    private val groups: Lazy<SearchRevealGroups>? = null,
+    private val check: (Any) -> Boolean,
+) {
+    private val ready = mutableMapOf<Any, Boolean>()
+
+    fun canReveal(
+        key: Any,
+        cohort: Set<Any>,
+    ): Boolean = isClear(key) && groups?.value?.isClear(key, cohort, ::isClear) != false
+
+    private fun isClear(key: Any): Boolean = ready.getOrPut(key) { check(key) }
+}
+
 private class SearchReflowDisplacement(
     val anchorKey: Any,
     private val offset: Offset,
     velocity: Offset,
+    private val reflowFrequency: Float,
 ) {
-    private val velocity = Offset(velocity.x.withoutOvershoot(offset.x), velocity.y.withoutOvershoot(offset.y))
+    private val velocity = Offset(velocity.x.withoutOvershoot(offset.x, reflowFrequency), velocity.y.withoutOvershoot(offset.y, reflowFrequency))
 
     val startsAboveTarget: Boolean get() = offset.y < 0f
 
-    fun vertical(): SearchReflowDisplacement = SearchReflowDisplacement(anchorKey, Offset(0f, offset.y), Offset(0f, velocity.y))
+    fun vertical(): SearchReflowDisplacement = SearchReflowDisplacement(anchorKey, Offset(0f, offset.y), Offset(0f, velocity.y), reflowFrequency)
 
     fun at(phase: Offset): Offset = offset * phase.x + velocity * phase.y
 }
 
-private val reflowFrequency = sqrt(AppMotion.REFLOW_STIFFNESS)
-
-private fun Float.withoutOvershoot(displacement: Float): Float = when {
+private fun Float.withoutOvershoot(
+    displacement: Float,
+    reflowFrequency: Float,
+): Float = when {
     displacement > 0f -> coerceAtLeast(-reflowFrequency * displacement)
     displacement < 0f -> coerceAtMost(-reflowFrequency * displacement)
     else -> 0f
@@ -544,6 +566,7 @@ internal fun LazyGridState.captureSearchPlacement(
     newPlacement: SearchPlacementLayout,
     previousMotion: SearchPlacementMotion? = null,
     collapsingSource: SearchSource? = null,
+    appQueryChanged: Boolean = false,
     stillPainted: (Any) -> Boolean = { true },
 ): SearchPlacementMotion {
     val oldLayout = layoutInfo
@@ -559,6 +582,7 @@ internal fun LazyGridState.captureSearchPlacement(
         oldPlacement = oldPlacement,
         newPlacement = newPlacement,
         collapsingSource = collapsingSource,
+        stiffness = if (appQueryChanged) AppMotion.SEARCH_QUERY_REFLOW_STIFFNESS else AppMotion.REFLOW_STIFFNESS,
     )
 }
 

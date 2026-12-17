@@ -63,7 +63,6 @@ internal fun SearchResultsGrid(
     active: Boolean,
     keyboardDismissal: SearchImeDismissal,
     fieldOverlap: Int,
-    measurementIdentity: String,
     @StringRes status: Int?,
     @StringRes emptyMessage: Int?,
     onOpenSettings: () -> Unit,
@@ -101,7 +100,7 @@ internal fun SearchResultsGrid(
             val overlapPadding = with(density) { overlap.toDp() }
             val tileWidth = (maxWidth - AppDimensions.SearchSideInset * 2 - AppDimensions.IconTileGap * (AppGrid.COLUMNS - 1)) / AppGrid.COLUMNS
             val tileHeight = density.iconTileHeight(iconSize = iconTileSize(width = tileWidth, preferredSize = LocalIconSize.current.dp))
-            val measurements = remember(measurementIdentity, constraints.maxWidth, density) { SearchItemMeasurements() }
+            val measurements = remember(constraints.maxWidth, density) { SearchItemMeasurements() }
             SideEffect { measurements.retain(entries) }
             val collapseViewport = SearchCollapseViewport(
                 height = constraints.maxHeight,

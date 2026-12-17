@@ -51,6 +51,7 @@ internal fun Modifier.letterMorph(
     to: () -> TextLayoutResult?,
     progress: () -> Float,
     interruption: LetterMorphFrame? = null,
+    crossfade: Boolean = false,
     onFrame: ((LetterMorphFrame?) -> Unit)? = null,
 ): Modifier {
     val fontResolver = LocalFontFamilyResolver.current
@@ -60,7 +61,7 @@ internal fun Modifier.letterMorph(
     val currentInterruption = rememberUpdatedState(interruption)
     val currentOnFrame = rememberUpdatedState(onFrame)
     return this.then(
-        remember(fontResolver) {
+        remember(fontResolver, crossfade) {
             Modifier.drawWithCache {
                 val oldLayout = currentFrom.value()
                 val newLayout = currentTo.value()
@@ -77,10 +78,10 @@ internal fun Modifier.letterMorph(
                         currentOnFrame.value?.invoke(null)
                     }
                 }
-                val drawTransition = if (previous == null) {
-                    prepareLetterTransition(oldLayout, newLayout, fontResolver)
-                } else {
-                    prepareInterruptedTransition(previous, newLayout)
+                val drawTransition = when {
+                    previous != null -> prepareInterruptedTransition(previous, newLayout)
+                    crossfade -> prepareNativeTransition(oldLayout, newLayout)
+                    else -> prepareLetterTransition(oldLayout, newLayout, fontResolver)
                 }
                 onDrawWithContent {
                     val fraction = currentProgress.value().coerceIn(0f, 1f)

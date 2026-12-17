@@ -23,6 +23,7 @@ internal data class SearchConfiguration(
 internal data class SearchSession(
     val input: SearchInput,
     val configuration: SearchConfiguration,
+    val inputRevision: Long = 0,
 ) {
     val source: SearchSource?
         get() = input.parsed.source?.takeIf { it in configuration.enabled || it.requiresSearchAccess }

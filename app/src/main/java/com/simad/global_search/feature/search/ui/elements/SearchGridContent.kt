@@ -30,6 +30,7 @@ internal fun SearchGridContent(
     draftContent: @Composable (SearchGridItem.Draft, Modifier) -> Unit,
     modifier: Modifier = Modifier,
     calculationResultEnabled: Boolean = true,
+    resultQuery: String? = null,
 ) {
     val result = entry as? SearchGridItem.Result
     val calculation = result?.item?.card as? SearchResultCard.Calculation
@@ -55,6 +56,7 @@ internal fun SearchGridContent(
             when (val card = item.card) {
                 is SearchResultCard.Calendar -> CalendarSearchElement(
                     title = entry.value.title,
+                    resultQuery = resultQuery,
                     date = card.details.startDate(),
                     timeLabel = calendarTimeLabel(card.details, card.calendarName),
                     shape = entry.shape,
@@ -70,6 +72,7 @@ internal fun SearchGridContent(
                 is SearchRowCard -> SearchRowResult(
                     resultId = entry.value.id,
                     card = card,
+                    resultQuery = resultQuery,
                     variant = SearchElementVariant.Row,
                     shape = entry.shape,
                     selected = selected,
@@ -85,12 +88,13 @@ internal fun SearchGridContent(
             val item = entry.item
             val onAction: (ResultChoice) -> Unit = { actions.execute(entry.value.selection(it)) }
             when (val card = item.card) {
-                is SearchResultCard.App -> SearchAppTile(entry.value, card, selected, actions)
+                is SearchResultCard.App -> SearchAppTile(entry.value, card, selected, actions, resultQuery)
 
-                is SearchResultCard.Web -> SearchWebTile(entry.value, card, selected, actions)
+                is SearchResultCard.Web -> SearchWebTile(entry.value, card, selected, actions, resultQuery)
 
                 SearchResultCard.GenericTile -> TileSearchElement(
                     title = entry.value.title,
+                    titleCrossfadeKey = resultQuery,
                     selected = selected,
                     icon = { size -> SearchServiceIcon(artwork = ServiceArtwork(), size = size) },
                     onClick = { actions.execute(item.action) },
@@ -99,6 +103,7 @@ internal fun SearchGridContent(
                 is SearchRowCard -> SearchRowResult(
                     resultId = entry.value.id,
                     card = card,
+                    resultQuery = resultQuery,
                     variant = if (entry.columns == 1) SearchElementVariant.Row else SearchElementVariant.Grid,
                     shape = entry.shape,
                     selected = selected,

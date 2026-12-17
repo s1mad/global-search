@@ -11,4 +11,6 @@ data class DeviceData(
     val status: SourceStatus = SourceStatus(),
     val calendarTime: Long = 0,
     val accessDecisions: Map<SearchSource, SearchAccessDecision> = emptyMap(),
-)
+) {
+    internal val appsByComponent by lazy { apps.associateBy { it.component } }
+}

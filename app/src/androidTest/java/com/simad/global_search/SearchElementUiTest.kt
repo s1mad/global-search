@@ -160,6 +160,42 @@ class SearchElementUiTest {
     }
 
     @Test
+    fun aGridMessageUsesTheFullLineForItsSender() {
+        val number = "+15550101001"
+        val longName = "Alexandra Montgomery Alexander"
+        val date = "12.12.2026, 06:10"
+        val direction = mutableStateOf(LayoutDirection.Ltr)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
+                MaterialTheme {
+                    Column(Modifier.width(184.dp)) {
+                        for (sender in listOf(number, longName)) {
+                            SearchElement(
+                                variant = SearchElementVariant.Grid,
+                                shape = SearchElementShape.Single,
+                                title = sender,
+                                subtitle = "Picnic at noon",
+                                caption = date,
+                                onClick = {},
+                                leading = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        for (layoutDirection in LayoutDirection.entries) {
+            compose.runOnIdle { direction.value = layoutDirection }
+            val phoneLayout = textLayout(number)
+            val nameLayout = textLayout(longName)
+            assertTrue(phoneLayout.getLineEnd(0, visibleEnd = true) >= 8)
+            assertTrue(nameLayout.getLineEnd(0, visibleEnd = true) >= "Alexandra".length)
+            assertTrue(nameLayout.isLineEllipsized(0))
+        }
+    }
+
+    @Test
     fun ellipsisSharesTheMatchBackgroundOnlyWhenTheMatchIsCut() {
         val continuingMatch = "Matched words that must get cut before the end"
         val completedMatch = "Found text with a long continuation after the match"

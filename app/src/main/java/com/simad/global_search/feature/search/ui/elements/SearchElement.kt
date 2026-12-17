@@ -65,6 +65,7 @@ internal fun SearchElement(
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val grid = variant == SearchElementVariant.Grid
+    val inlineCaption = caption?.takeUnless { grid }
     val container by motionColorAsState(
         AnimationType.SEARCH_RESULTS,
         targetValue = if (selected && preserveGroupShape) colors.primaryContainer else colors.searchResultColor(selected = selected),
@@ -121,17 +122,9 @@ internal fun SearchElement(
                         style = if (grid) typography.bodyMedium else typography.bodyLarge,
                         maxLines = if (subtitle == null && caption == null) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = caption != null),
+                        modifier = Modifier.weight(1f, fill = inlineCaption != null),
                     )
-                    if (caption != null) {
-                        AnimatedText(
-                            text = caption,
-                            style = typography.labelSmall,
-                            color = subtitleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    if (inlineCaption != null) SearchElementCaption(inlineCaption, subtitleColor)
                 }
                 if (subtitle != null) {
                     SearchElementSubtitle(
@@ -142,9 +135,24 @@ internal fun SearchElement(
                         color = subtitleColor,
                     )
                 }
+                if (grid && caption != null) SearchElementCaption(caption, subtitleColor)
             }
         }
     }
+}
+
+@Composable
+private fun SearchElementCaption(
+    text: String,
+    color: Color,
+) {
+    AnimatedText(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 private val MinimumSubtitleSize = 10.sp

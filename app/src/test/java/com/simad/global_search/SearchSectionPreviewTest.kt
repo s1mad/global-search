@@ -262,7 +262,7 @@ class SearchSectionPreviewTest {
     ) = SearchUiState(
         input = SearchInput(text = "query"),
         preferences = SearchPreferences(appRows = 2, resultColumns = columns, prioritizeCalculations = prioritizeCalculations, order = order, folders = listOf("folder")),
-        device = DeviceData(permissions = DevicePermissions(calendar = granted, contacts = granted, readableFolders = setOf("folder").takeIf { granted }.orEmpty())),
+        device = DeviceData(permissions = DevicePermissions(calendar = granted, contacts = granted, readableFolders = setOf("folder").takeIf { granted }.orEmpty(), sms = granted)),
         results = SearchState(
             query = "query",
             sourceFilter = filter,

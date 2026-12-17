@@ -1,5 +1,6 @@
 package com.simad.global_search.feature.search.ui.elements
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -12,8 +13,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.simad.global_search.R
 import com.simad.global_search.feature.search.model.ResultChoice
 import com.simad.global_search.feature.search.presentation.SearchCardText
 import com.simad.global_search.feature.search.presentation.SearchRowBadge
@@ -28,6 +31,7 @@ import com.simad.global_search.ui.components.ContextMenuOption
 import com.simad.global_search.ui.components.ContextMenuTitleIcon
 import com.simad.global_search.ui.components.GlobalSearchMark
 import com.simad.global_search.ui.theme.AppDimensions
+import java.util.Date
 
 @Composable
 internal fun SearchRowResult(
@@ -47,6 +51,7 @@ internal fun SearchRowResult(
         shape = shape,
         title = title,
         subtitle = card.subtitle?.localized(),
+        caption = card.caption?.localized(),
         selected = selected,
         preserveGroupShape = card.preserveGridShape && variant == SearchElementVariant.Grid,
         shrinkSubtitleToFit = card.shrinkSubtitleToFit,
@@ -80,6 +85,16 @@ private fun SearchCardText.localized(): String = when (this) {
 
     is SearchCardText.Localized -> {
         stringResource(id)
+    }
+
+    is SearchCardText.Timestamp -> {
+        val locale = LocalConfiguration.current.locales[0]
+        val date = Date(epochMillis)
+        val day = java.text.DateFormat
+            .getDateInstance(java.text.DateFormat.SHORT, locale)
+            .format(date)
+        val time = DateFormat.getTimeFormat(LocalContext.current).format(date)
+        stringResource(R.string.sms_timestamp, day, time)
     }
 
     is SearchCardText.Phone -> {

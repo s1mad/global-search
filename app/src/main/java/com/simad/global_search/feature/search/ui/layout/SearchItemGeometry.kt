@@ -37,9 +37,17 @@ internal fun SearchGridItem.geometry(): SearchItemGeometry {
         is SearchGridItem.CalendarEvent -> SearchItemHeight.Fixed(SearchElementHeight)
 
         is SearchGridItem.Result -> when (value.source) {
-            SearchSource.APPS, SearchSource.WEB -> SearchItemHeight.Tile
-            SearchSource.FILES, SearchSource.CONTACTS, SearchSource.SETTINGS, SearchSource.ACTIONS -> SearchItemHeight.Fixed(SearchElementHeight)
-            else -> SearchItemHeight.Measured
+            SearchSource.APPS, SearchSource.WEB -> {
+                SearchItemHeight.Tile
+            }
+
+            SearchSource.FILES, SearchSource.CONTACTS, SearchSource.SETTINGS, SearchSource.ACTIONS, SearchSource.SMS -> {
+                SearchItemHeight.Fixed(SearchElementHeight)
+            }
+
+            else -> {
+                SearchItemHeight.Measured
+            }
         }
 
         else -> SearchItemHeight.Measured

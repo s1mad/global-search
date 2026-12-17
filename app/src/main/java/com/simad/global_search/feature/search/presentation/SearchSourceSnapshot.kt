@@ -63,6 +63,8 @@ internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnap
 
                     SearchSource.CALENDAR -> canSearch
 
+                    SearchSource.SMS -> canSearch && (result.sms?.contactName == null || device.permissions.contacts)
+
                     SearchSource.FILES -> canSearch && when (val action = result.action) {
                         is ResultAction.OpenSharedFile -> fileMode == FileAccessMode.SHARED_STORAGE
                         is ResultAction.OpenDocument -> action.root == null || (action.root in preferences.folders && action.root in device.permissions.readableFolders)
@@ -80,6 +82,7 @@ internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnap
             SearchSource.CALENDAR -> if (provider?.indexGeneration != null) provider.indexIssue.takeIf { matchesIndex } else device.status.calendarError
             SearchSource.CONTACTS -> device.status.contactsError
             SearchSource.FILES -> device.status.filesError
+            SearchSource.SMS -> provider?.indexIssue
             else -> null
         }
         val issue = when {

@@ -21,6 +21,7 @@ internal data class SearchRowCard(
     val preserveGridShape: Boolean = false,
     val subtitleMatches: List<IntRange> = emptyList(),
     val menu: SearchRowMenu? = null,
+    val caption: SearchCardText? = null,
 ) : SearchResultCard
 
 internal sealed interface SearchCardText {
@@ -29,6 +30,8 @@ internal sealed interface SearchCardText {
     data class Localized(
         @StringRes val id: Int,
     ) : SearchCardText
+
+    data class Timestamp(val epochMillis: Long) : SearchCardText
 
     data class Phone(
         val number: ContactNumber,
@@ -150,6 +153,14 @@ internal fun SearchResult.contactNumbers(): List<ContactNumber> = when (val acti
     is ResultAction.Dial -> action.numbers.mapNotNull { ContactNumber.from(display = it) }
     else -> emptyList()
 }.distinctBy { it.copyText }
+
+internal fun SearchResult.smsCard() = SearchRowCard(
+    title = title.takeIf(String::isNotBlank)?.let(SearchCardText::Plain) ?: SearchCardText.Localized(R.string.sms_unknown_sender),
+    subtitle = subtitle.takeIf(String::isNotBlank)?.let(SearchCardText::Plain),
+    badge = SearchRowBadge.Icon(R.drawable.symbol_sms),
+    subtitleMatches = sms?.subtitleMatches.orEmpty(),
+    caption = sms?.let { SearchCardText.Timestamp(it.timestamp) },
+)
 
 internal fun SearchResult.commandCard(): SearchRowCard {
     val setting = action as? OpenAppSetting

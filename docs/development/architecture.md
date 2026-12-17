@@ -14,6 +14,12 @@
 
 Для нового источника реализуй [SearchProvider](../../app/src/main/java/com/simad/global_search/feature/search/model/SearchProvider.kt) и зарегистрируй его в [SearchProviderModule](../../app/src/main/java/com/simad/global_search/feature/search/di/SearchProviderModule.kt). Правила нормализации и ранжирования лежат в `core/search`, вычисления и конверсии — в `core/math`. [Реализация внешних сервисов](search-services.md).
 
+## Поиск по СМС
+
+[SmsRepository](../../app/src/main/java/com/simad/global_search/data/sms/SmsRepository.kt) читает входящие и отправленные СМС из системного провайдера во время поиска. Результаты содержат фрагменты сообщений и остаются в памяти. При открытии СМС приложение не записывает запрос и результат в историю, а экспорт содержит только настройки источника. [SmsContactDirectory](../../app/src/main/java/com/simad/global_search/data/sms/SmsContactDirectory.kt) переиспользует справочник номеров между запросами. Он обновляется при изменении адресной книги и доступен только при разрешениях на СМС и контакты, независимо от включения источника «Контакты». Отмена поиска передаётся системному провайдеру.
+
+Android ограничивает выдачу разрешения READ_SMS. На Android 10 и выше установщик должен разрешить выдачу этого разрешения. Проверка разрешения во время поиска и перед открытием результата не зависит от способа установки. [Документация Android](https://developer.android.com/reference/android/Manifest.permission#READ_SMS)
+
 ## Данные и настройки
 
 | Задача | Где менять |

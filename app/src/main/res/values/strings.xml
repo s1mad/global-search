@@ -241,7 +241,7 @@
     <string name="open_file">Open file</string>
     <string name="file_actions">File actions</string>
     <string name="commands_help_title">Search commands</string>
-    <string name="commands_help">Type a command in the search field and tap the result. The options depend on the apps installed on your device.\n\n10 min or timer 10 — set a timer\nAlarm — open alarms\nMap Central Park — find a place\nCall Alex or call +1 415 555 0112 — open the dialer\nMessage Alex — choose a messaging app\nEnter a phone number to see its contact actions.</string>
+    <string name="commands_help">Type a command in the search field and tap the result. The options depend on the apps installed on your device.\n\n10 min or timer 10 — set a timer\nAlarm — open alarms\nMap Central Park — find a place\nCall Alex or call +1 415 555 0112 — open the dialer\nMessage Alex — choose a messaging app\nEnter a phone number to see its contact actions.\n\nUse sms: followed by text, a phone number, or a contact name to search only SMS. Contact names require Contacts access.</string>
     <string name="contact_phone_number">Phone number</string>
     <string name="fewer_results">Less</string>
     <string name="fewer_results_in_source">Collapse results in %1$s</string>
@@ -309,6 +309,9 @@
     <string name="search_result_limit_help">Sets how many results are added when a section is expanded. The number can be adjusted to fill complete rows.</string>
     <string name="search_app_rows_help">Sets the number of application rows shown before expanding the section.</string>
     <string name="search_calculation_rank_help">Places calculation results ahead of other sections when a query can be calculated.</string>
+    <string name="sms_source">SMS</string>
+    <string name="sms_unknown_sender">Unknown sender</string>
+    <string name="sms_timestamp">%1$s, %2$s</string>
     <string name="default_search_title">Default global search</string>
     <string name="default_search_help">Some launchers let you choose a search provider. Look for “Search provider” or “Home screen search bar” in your phone or home screen settings and choose Global Search if it appears in the list.\n\nOn Xiaomi with HyperOS, open Home screen settings → Home screen search bar. Turn on the bar, tap Search provider and choose Global Search if it is listed.\n\nSome launchers do not let you change the provider. You can still open Global Search from its app icon.</string>
 </resources>

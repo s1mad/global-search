@@ -93,6 +93,7 @@ internal fun SearchUiState.searchSections(
         buildMap {
             put(SearchSource.APPS, AppGrid.resultLimit(rows = preferences.appRows))
             put(SearchSource.WEB, AppGrid.COLUMNS)
+            put(SearchSource.SMS, ResultExpansion.LIST_PREVIEW)
             ResultColumns.editableSources.forEach { source ->
                 put(source, ResultExpansion.LIST_PREVIEW)
             }

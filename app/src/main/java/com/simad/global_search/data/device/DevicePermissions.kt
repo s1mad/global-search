@@ -10,10 +10,14 @@ data class DevicePermissions(
     val calendar: Boolean = false,
     val sharedStorage: Boolean = false,
     val readableFolders: Set<String> = emptySet(),
+    val sms: Boolean = false,
 )
 
 internal val SearchSource.requiresSearchAccess: Boolean
-    get() = this == SearchSource.CALENDAR || this == SearchSource.CONTACTS || this == SearchSource.FILES
+    get() = when (this) {
+        SearchSource.CALENDAR, SearchSource.CONTACTS, SearchSource.FILES, SearchSource.SMS -> true
+        else -> false
+    }
 
 internal fun DevicePermissions.canSearch(
     source: SearchSource,
@@ -21,6 +25,7 @@ internal fun DevicePermissions.canSearch(
 ): Boolean = when (source) {
     SearchSource.CALENDAR -> calendar
     SearchSource.CONTACTS -> contacts
+    SearchSource.SMS -> sms
     SearchSource.FILES -> fileSearchMode(preferences) != null
     else -> true
 }

@@ -57,6 +57,7 @@ internal fun SearchElement(
     preserveGroupShape: Boolean = false,
     shrinkSubtitleToFit: Boolean = false,
     subtitleMatches: List<IntRange> = emptyList(),
+    caption: String? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     leading: @Composable () -> Unit,
@@ -111,12 +112,27 @@ internal fun SearchElement(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
             ) {
-                AnimatedText(
-                    text = title,
-                    style = if (grid) typography.bodyMedium else typography.bodyLarge,
-                    maxLines = if (subtitle == null) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AnimatedText(
+                        text = title,
+                        style = if (grid) typography.bodyMedium else typography.bodyLarge,
+                        maxLines = if (subtitle == null && caption == null) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = caption != null),
+                    )
+                    if (caption != null) {
+                        AnimatedText(
+                            text = caption,
+                            style = typography.labelSmall,
+                            color = subtitleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 if (subtitle != null) {
                     SearchElementSubtitle(
                         text = subtitle,
@@ -143,13 +159,14 @@ private fun SearchElementSubtitle(
     color: Color,
 ) {
     val colors = MaterialTheme.colorScheme
-    val highlight = SpanStyle(color = colors.onPrimary, background = colors.primary)
+    val highlight = SpanStyle(color = colors.onPrimary)
     val display = remember(text, matches, highlight) {
         highlightedSubtitle(text = text, matches = matches, highlight = highlight)
     }
     BoxWithConstraints {
         AnimatedText(
             text = display,
+            roundedHighlight = (highlight to colors.primary).takeIf { matches.isNotEmpty() },
             style = if (shrinkToFit) fittedSubtitleStyle(display, style, constraints.maxWidth) else style,
             color = color,
             maxLines = 1,

@@ -204,6 +204,35 @@ class SearchElementUiTest {
     }
 
     @Test
+    fun separateAndOverlappingMatchesKeepEveryVisibleBackground() {
+        val subtitle = "alpha middle alpha"
+        val highlight = Color.Magenta
+        compose.setContent {
+            MaterialTheme(colorScheme = lightColorScheme(primary = highlight, onPrimary = Color.Black)) {
+                SearchElement(
+                    modifier = Modifier.width(320.dp),
+                    variant = SearchElementVariant.Row,
+                    shape = SearchElementShape.Single,
+                    title = "Result",
+                    subtitle = subtitle,
+                    onClick = {},
+                    subtitleMatches = listOf(0..3, 2..4, 13..17),
+                    leading = {},
+                )
+            }
+        }
+        val pixels = compose.onNodeWithText(subtitle, useUnmergedTree = true).captureToImage().toPixelMap()
+
+        fun highlighted(x: Int): Boolean = (0 until pixels.height).any { y -> pixels[x, y] == highlight }
+        val groups = (0 until pixels.width).filter(::highlighted).fold(mutableListOf<IntRange>()) { ranges, x ->
+            val last = ranges.lastOrNull()
+            if (last == null || x > last.last + 1) ranges.add(x..x) else ranges[ranges.lastIndex] = last.first..x
+            ranges
+        }
+        assertEquals(2, groups.size)
+    }
+
+    @Test
     fun pickerFillsRowsFromTheChosenPhysicalEdgeInBothDirections() {
         val leftHanded = mutableStateOf(true)
         val direction = mutableStateOf(LayoutDirection.Ltr)

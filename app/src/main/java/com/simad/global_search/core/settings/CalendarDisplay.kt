@@ -19,7 +19,6 @@ data class CalendarDisplay(
     val countdown: Boolean = true,
     val soonMinutes: Int = 60,
     val highlightOngoing: Boolean = true,
-    val showProgress: Boolean = true,
     val showCalendarName: Boolean = true,
     val colorSource: CalendarColorSource = CalendarColorSource.ANDROID_CALENDAR,
     val countdownHours: Int = 1,

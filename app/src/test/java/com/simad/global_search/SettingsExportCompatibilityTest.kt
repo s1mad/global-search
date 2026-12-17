@@ -85,9 +85,14 @@ class SettingsExportCompatibilityTest {
             expandedResultLimit = 30,
             resultColumns = ResultColumns(contacts = 1, files = 1, settings = 2, actions = 2),
             contactMessengers = setOf(ContactMessenger.TELEGRAM, ContactMessenger.MAX),
-            calendarDisplay = CalendarDisplay(allToday = true, pastMinutes = 4320, showProgress = false, showCalendarName = true, countdownHours = 12),
+            calendarDisplay = CalendarDisplay(allToday = true, pastMinutes = 4320, showCalendarName = true, countdownHours = 12),
         )
         assertEquals(configured, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(configured)))
+        val exported = PreferencesCodec.encodeSettings(configured)
+        assertEquals(false, exported.contains("showProgress"))
+        val legacy = exported.replace("\"calendarDisplay\":{", "\"calendarDisplay\":{\"showProgress\":false,")
+        assertEquals(true, legacy.contains("showProgress"))
+        assertEquals(configured, PreferencesCodec.decodeImportedSettings(legacy))
         val empty = configured.copy(suggestedCurrencies = emptySet())
         assertEquals(empty, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(empty)))
     }

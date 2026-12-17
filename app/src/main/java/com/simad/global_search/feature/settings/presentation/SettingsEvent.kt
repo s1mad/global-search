@@ -170,4 +170,4 @@ sealed interface SettingsEvent {
     data class FolderRemoved(val uri: String) : SettingsEvent
 }
 
-enum class CalendarDisplayFlag { AllToday, Countdown, Ongoing, Progress, Name }
+enum class CalendarDisplayFlag { AllToday, Countdown, Ongoing, Name }

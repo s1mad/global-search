@@ -52,7 +52,6 @@ object SettingsChanges {
                     CalendarDisplayFlag.AllToday -> display.copy(allToday = enabled)
                     CalendarDisplayFlag.Countdown -> display.copy(countdown = enabled)
                     CalendarDisplayFlag.Ongoing -> display.copy(highlightOngoing = enabled)
-                    CalendarDisplayFlag.Progress -> display.copy(showProgress = enabled)
                     CalendarDisplayFlag.Name -> display.copy(showCalendarName = enabled)
                 },
             )

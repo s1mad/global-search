@@ -10,7 +10,6 @@ import com.simad.global_search.feature.search.presentation.CalendarEventStatus
 import com.simad.global_search.feature.search.presentation.CalendarTimeline
 import com.simad.global_search.feature.search.presentation.EventAccent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -75,6 +74,7 @@ class CalendarTimelineTest {
         assertEquals(CalendarEventStatus.Finished(Duration.ofMinutes(2)), indicators.getValue(recent.id).status)
         assertEquals(CalendarEventStatus.Finished(Duration.ZERO), indicators.getValue(justEnded.id).status)
         assertNull(indicators.getValue(inProgress.id).status)
+        assertEquals(EventAccent.FINISHED, indicators.getValue(justEnded.id).accent)
         assertNull(indicators.getValue(justEnded.id).progress)
     }
 
@@ -133,12 +133,13 @@ class CalendarTimelineTest {
         assertEquals(CalendarEventStatus.Countdown(Duration.ofMinutes(15)), indicators.getValue(next.id).status)
         assertNull(indicators.getValue(later.id).status)
         assertNull(indicators[allDay.id])
-        assertFalse(
-            timeline(
-                results,
-                CalendarDisplay(countdown = false, soonMinutes = 0, highlightOngoing = false, showProgress = false),
-            ).indicators(results).isNotEmpty(),
-        )
+        val unhighlighted = timeline(
+            results,
+            CalendarDisplay(countdown = false, soonMinutes = 0, highlightOngoing = false),
+        ).indicators(results)
+        assertEquals(setOf(active.id), unhighlighted.keys)
+        assertEquals(0.5f, unhighlighted.getValue(active.id).progress)
+        assertEquals(EventAccent.DEFAULT, unhighlighted.getValue(active.id).accent)
     }
 
     @Test

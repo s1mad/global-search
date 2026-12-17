@@ -126,7 +126,6 @@ internal object SettingsCatalog {
                 add(SettingsItem(SettingId.CALENDAR_COUNTDOWN_WINDOW.id, settingsText(R.string.calendar_countdown_window), destination = SettingsSection.CALENDAR_COUNTDOWN))
                 add(SettingsItem(SettingId.CALENDAR_SOON.id, settingsText(R.string.calendar_soon), destination = SettingsSection.CALENDAR_SOON))
                 add(SettingsItem(SettingId.CALENDAR_ONGOING.id, settingsText(R.string.calendar_highlight_ongoing)))
-                add(SettingsItem(SettingId.CALENDAR_PROGRESS.id, settingsText(R.string.calendar_progress)))
                 add(SettingsItem(SettingId.CALENDAR_COLORS.id, settingsText(R.string.calendar_event_colors), destination = SettingsSection.CALENDAR_COLORS))
                 add(SettingsItem(SettingId.CALENDAR_NAME.id, settingsText(R.string.calendar_show_name)))
             },

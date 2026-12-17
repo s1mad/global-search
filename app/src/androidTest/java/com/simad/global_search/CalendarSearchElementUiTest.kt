@@ -62,6 +62,7 @@ import com.simad.global_search.feature.search.presentation.presentResult
 import com.simad.global_search.feature.search.ui.elements.CalendarSearchElement
 import com.simad.global_search.feature.search.ui.elements.SearchGridContent
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
+import com.simad.global_search.feature.search.ui.elements.calendarCardColor
 import com.simad.global_search.feature.search.ui.layout.SearchElementShape
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.settings.presentation.CalendarDisplayFlag
@@ -69,7 +70,8 @@ import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.ui.theme.AnimationPolicyProvider
 import com.simad.global_search.ui.theme.AppDimensions
-import com.simad.global_search.ui.theme.searchResultColor
+import com.simad.global_search.ui.theme.calendarBadgeColors
+import com.simad.global_search.ui.theme.toneAgainst
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -258,7 +260,7 @@ class CalendarSearchElementUiTest {
                 compose.onNodeWithText(calendarName).assertIsDisplayed()
                 assertEquals(scheme.surfaceContainerLow.toArgb(), cardBefore)
                 assertEquals(cardBefore, backgroundOf("On call"))
-                assertEquals(scheme.primaryContainer.toArgb(), backgroundOf("On call", badge = true))
+                assertEquals(scheme.calendarBadgeColors(null, scheme.surfaceContainerLow).background.toArgb(), backgroundOf("On call", badge = true))
                 assertNotEquals(badgeBefore, backgroundOf("On call", badge = true))
             }
         }
@@ -321,10 +323,16 @@ class CalendarSearchElementUiTest {
                     val badgeBackground = original.badgeBackground()
                     val redDayInk = dateInk(dayText, badgeBackground)
                     val redMonthInk = dateInk(monthText, badgeBackground)
-                    assertEquals(colors.searchResultColor(selected = selection).toArgb(), original[original.width * 3 / 4, original.height / 2].toArgb())
+                    val accent = when (offset) {
+                        -90L -> EventAccent.DEFAULT
+                        -30L -> EventAccent.UPCOMING
+                        else -> EventAccent.ONGOING
+                    }
+                    val rowColor = colors.calendarCardColor(accent, selection)
+                    assertEquals(rowColor.toArgb(), original[original.width * 3 / 4, original.height / 2].toArgb())
                     if (selection) card.assertIsSelected()
                     if (!selection) {
-                        val timeColor = if (offset == -90L) colors.onSurfaceVariant else colors.primary
+                        val timeColor = if (offset == -90L) colors.onSurfaceVariant else toneAgainst(colors.primary, rowColor, colors.onSurface)
                         assertTrue(time.captureToImage().toPixelMap().containsColor(timeColor))
                     }
                     if (offset > 0) {
@@ -343,7 +351,7 @@ class CalendarSearchElementUiTest {
                         preferences.value = SettingsChanges.apply(preferences.value, SettingsEvent.CalendarColors(CalendarColorSource.APP_THEME))
                     }
                     val themed = card.captureToImage().toPixelMap()
-                    assertEquals(colors.primaryContainer.toArgb(), themed.badgeBackground().toArgb())
+                    assertEquals(colors.calendarBadgeColors(null, rowColor).background.toArgb(), themed.badgeBackground().toArgb())
                     assertArrayEquals(original.pixelsOutsideBadge(), themed.pixelsOutsideBadge())
                 }
             }

@@ -102,15 +102,6 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
                 }
             },
         )
-        this += SettingsRow(
-            item = SettingsCatalog.item(SettingId.CALENDAR_PROGRESS.id),
-            help = R.string.calendar_progress_help,
-            action = {
-                SettingsElementAction.Switch(preferences.calendarDisplay.showProgress) {
-                    onEvent(SettingsEvent.CalendarFlag(flag = CalendarDisplayFlag.Progress, enabled = it))
-                }
-            },
-        )
     }
     settingsGroup(separated = true) {
         this += SettingsRow(

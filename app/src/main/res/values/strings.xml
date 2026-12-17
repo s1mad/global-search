@@ -252,7 +252,6 @@
     <string name="calendar_countdown_window">Countdown window</string>
     <string name="calendar_soon">Highlight before start</string>
     <string name="calendar_highlight_ongoing">Highlight ongoing events</string>
-    <string name="calendar_progress">Progress for timed events</string>
     <string name="calendar_event_colors">Event colors</string>
     <string name="calendar_colors_android">Android calendar color</string>
     <string name="calendar_colors_theme">App color scheme</string>
@@ -313,7 +312,6 @@
     <string name="calendar_countdown_window_help">Show the countdown when the next timed event starts within this period.</string>
     <string name="calendar_soon_help">Highlight upcoming timed events when they start within this period.</string>
     <string name="calendar_ongoing_help">Highlight timed events between their start and end times.</string>
-    <string name="calendar_progress_help">The ring shows how much scheduled time has elapsed for an ongoing timed event.</string>
     <string name="calendar_colors_help">The Android calendar color is applied to the date icon. The rest of the card uses the app color scheme.</string>
     <string name="default_search_title">Default global search</string>
     <string name="default_search_help">Some launchers let you choose a search provider. Look for “Search provider” or “Home screen search bar” in your phone or home screen settings and choose Global Search if it appears in the list.\n\nOn Xiaomi with HyperOS, open Home screen settings → Home screen search bar. Turn on the bar, tap Search provider and choose Global Search if it is listed.\n\nSome launchers do not let you change the provider. You can still open Global Search from its app icon.</string>

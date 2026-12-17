@@ -6,7 +6,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-internal enum class EventAccent { DEFAULT, UPCOMING, ONGOING }
+internal enum class EventAccent { DEFAULT, UPCOMING, ONGOING, FINISHED }
 
 private enum class EventOrder { FINISHED, ALL_DAY, TIMED }
 
@@ -98,11 +98,12 @@ internal class CalendarTimeline(
                 val untilStart = start - now
                 val timedOngoing = showAgenda && ongoing && !event.allDay
                 val accent = when {
+                    showAgenda && !event.allDay && recentlyFinished(result) -> EventAccent.FINISHED
                     timedOngoing && display.highlightOngoing -> EventAccent.ONGOING
                     showAgenda && !event.allDay && untilStart in 1..soonWindow -> EventAccent.UPCOMING
                     else -> EventAccent.DEFAULT
                 }
-                val progress = if (timedOngoing && display.showProgress) (now - start).toFloat() / (end - start) else null
+                val progress = if (timedOngoing) (now - start).toFloat() / (end - start) else null
                 val elapsed = now - end
                 val status = when {
                     result == nearest -> CalendarEventStatus.Countdown(Duration.ofMillis(untilStart))

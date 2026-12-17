@@ -36,10 +36,14 @@ internal data class CalendarBadgeColors(
     val foreground: Color,
 )
 
-internal fun ColorScheme.calendarBadgeColors(calendarColor: Color?): CalendarBadgeColors {
-    if (calendarColor == null) return CalendarBadgeColors(primaryContainer, onPrimaryContainer)
-    val background = lerp(surfaceContainerHigh, calendarColor, 0.28f)
-    val fallback = if (background.luminance() >= 0.175f) Color.Black else Color.White
-    val foreground = toneAgainst(tint = calendarColor, background = background, fallback = fallback)
+private fun contrastingTone(background: Color) = if (background.luminance() >= 0.179f) Color.Black else Color.White
+
+internal fun ColorScheme.calendarBadgeColors(
+    calendarColor: Color?,
+    card: Color,
+): CalendarBadgeColors {
+    val tint = calendarColor?.let { lerp(surfaceContainerHigh, it, 0.32f) } ?: primaryContainer
+    val background = toneAgainst(tint, card, contrastingTone(card), minimumContrast = 1.5f)
+    val foreground = toneAgainst(calendarColor ?: onPrimaryContainer, background, contrastingTone(background))
     return CalendarBadgeColors(background, foreground)
 }

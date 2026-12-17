@@ -250,7 +250,6 @@
     <string name="calendar_countdown_window">Период обратного отсчёта</string>
     <string name="calendar_soon">Подсвечивать до начала</string>
     <string name="calendar_highlight_ongoing">Подсвечивать текущие события</string>
-    <string name="calendar_progress">Прогресс событий по времени</string>
     <string name="calendar_event_colors">Цвет событий</string>
     <string name="calendar_colors_android">Цвет календаря Android</string>
     <string name="calendar_colors_theme">Цветовая схема приложения</string>
@@ -318,7 +317,6 @@
     <string name="calendar_countdown_window_help">Обратный отсчёт появляется, когда ближайшее событие начнётся в пределах этого периода.</string>
     <string name="calendar_soon_help">Подсвечивать предстоящие события, которые начнутся в пределах этого периода.</string>
     <string name="calendar_ongoing_help">Подсвечивать события с указанным временем, пока они идут.</string>
-    <string name="calendar_progress_help">Кольцо показывает, какая часть запланированного времени текущего события уже прошла.</string>
     <string name="calendar_colors_help">Цвет календаря Android применяется к значку даты. Остальная карточка использует цветовую схему приложения.</string>
     <string name="default_search_title">Глобальный поиск по умолчанию</string>
     <string name="default_search_help">Некоторые лаунчеры позволяют выбрать поставщика поиска. Найдите «Поставщик поиска» или «Панель поиска на рабочем столе» в настройках телефона или рабочего стола и выберите Global Search, если он есть в списке.\n\nНа Xiaomi с HyperOS откройте «Настройки рабочего стола» → «Панель поиска на рабочем столе». Включите панель, нажмите «Поставщик поиска» и выберите Global Search, если он есть в списке.\n\nНекоторые лаунчеры не позволяют менять поставщика. В этом случае Global Search можно открыть с ярлыка приложения.</string>

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -62,6 +64,19 @@ private val CalendarTitleHeight = AppDimensions.BadgeSize - CalendarProgressSize
 private val CalendarDayHeight = 24.dp
 private val CalendarMonthHeight = AppDimensions.BadgeSize - CalendarDayHeight - CalendarDatePadding * 2
 
+internal fun ColorScheme.calendarCardColor(
+    accent: EventAccent,
+    selected: Boolean,
+): Color {
+    if (selected) return searchResultColor(selected = true)
+    return when (accent) {
+        EventAccent.DEFAULT -> surfaceContainerLow
+        EventAccent.FINISHED -> lerp(surfaceContainerLow, secondaryContainer, 0.6f)
+        EventAccent.ONGOING -> primaryContainer
+        EventAccent.UPCOMING -> lerp(surfaceContainerLow, tertiaryContainer, 0.85f)
+    }
+}
+
 @Composable
 internal fun CalendarSearchElement(
     title: String,
@@ -77,14 +92,14 @@ internal fun CalendarSearchElement(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val badge = colors.calendarBadgeColors(calendarColor)
     val background by motionColorAsState(
         AnimationType.SEARCH_RESULTS,
-        targetValue = colors.searchResultColor(selected = selected),
+        targetValue = colors.calendarCardColor(eventAccent, selected),
         animationSpec = AppMotion.spatial(),
         label = "calendarEventBackground",
     )
-    val foreground = if (selected) colors.onPrimaryContainer else colors.onSurface
+    val badge = remember(colors, calendarColor, background) { colors.calendarBadgeColors(calendarColor, background) }
+    val foreground = if (selected || eventAccent == EventAccent.ONGOING) colors.onPrimaryContainer else colors.onSurface
     val secondary = if (selected) foreground else colors.onSurfaceVariant
     val timeColor = if (eventAccent == EventAccent.DEFAULT) {
         secondary

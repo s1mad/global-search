@@ -3,6 +3,7 @@ package com.simad.global_search.feature.settings.ui.services
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import com.simad.global_search.feature.settings.ui.components.editorFooterModifi
 import com.simad.global_search.ui.components.InfoDialog
 import com.simad.global_search.ui.components.SearchServiceBadge
 import com.simad.global_search.ui.components.SettingsActions
+import com.simad.global_search.ui.components.screenBottomPadding
 
 @Composable
 internal fun ServiceDetails(
@@ -69,7 +71,7 @@ internal fun ServiceDetails(
                     }
                 },
                 onSecondary = { confirmation = true },
-                modifier = editorFooterModifier,
+                modifier = editorFooterModifier.padding(bottom = screenBottomPadding()),
             )
         }
     }

@@ -5,6 +5,7 @@ import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.data.device.DeviceData
 import com.simad.global_search.data.device.DevicePermissions
+import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.platform.access.AccessPurpose
@@ -49,7 +50,7 @@ class SettingsAccessRoutingTest {
     }
 
     @Test
-    fun fileContentsToggleUsesSourceEnabledAndPermission() {
+    fun fileContentsToggleShowsSavedChoiceAndRequestsAccessWhenEnabled() {
         val granted = SettingsUiState(
             preferences = SearchPreferences(fileAccessMode = FileAccessMode.SHARED_STORAGE, fileContents = true),
             device = DeviceData(permissions = DevicePermissions(sharedStorage = true)),
@@ -58,7 +59,7 @@ class SettingsAccessRoutingTest {
         assertTrue(granted.fileContentsChecked)
         assertNull(granted.accessRequestFor(SettingsEvent.FileContents(true)))
         val disabled = granted.copy(preferences = granted.preferences.copy(enabled = granted.preferences.enabled - SearchSource.FILES))
-        assertFalse(disabled.fileContentsChecked)
+        assertTrue(disabled.fileContentsChecked)
         assertEquals(
             SearchAccessRequest(SearchSource.FILES, AccessPurpose.FileContents),
             disabled.accessRequestFor(SettingsEvent.FileContents(true)),
@@ -68,5 +69,10 @@ class SettingsAccessRoutingTest {
             SettingsUiState().accessRequestFor(SettingsEvent.FileContents(true)),
         )
         assertNull(disabled.accessRequestFor(SettingsEvent.FileContents(false)))
+        val withoutAccess = SettingsUiState()
+        assertTrue(withoutAccess.fileContentsChecked)
+        assertNull(withoutAccess.accessRequestFor(SettingsEvent.FileContents(false)))
+        val changed = SettingsChanges.apply(withoutAccess.preferences, SettingsEvent.FileContents(false))
+        assertFalse(withoutAccess.copy(preferences = changed).fileContentsChecked)
     }
 }

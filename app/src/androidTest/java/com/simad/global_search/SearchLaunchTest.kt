@@ -90,9 +90,14 @@ class SearchLaunchTest {
     @Test
     fun newGlobalSearchIntentResetsScrolledResultsNearInput() {
         compose.onNode(hasSetTextAction()).performTextReplacement("a")
+        val grid = SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex)
+        val more = hasContentDescription("More results in Settings")
+        compose.waitUntil(5000) { compose.onAllNodes(more).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(grid).performScrollToNode(more)
+        compose.onNode(more).performClick()
         compose.waitUntil(5000) {
             compose
-                .onAllNodes(hasScrollAction())
+                .onAllNodes(grid)
                 .fetchSemanticsNodes()
                 .singleOrNull()
                 ?.config
@@ -101,9 +106,9 @@ class SearchLaunchTest {
                 )?.maxValue()
                 ?.let { it > 0 } == true
         }
-        compose.onNode(hasScrollAction()).performTouchInput { swipeDown() }
+        compose.onNode(grid).performTouchInput { swipeDown() }
         val scroll = compose
-            .onNode(hasScrollAction())
+            .onNode(grid)
             .fetchSemanticsNode()
             .config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange]
         org.junit.Assert.assertTrue(

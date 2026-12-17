@@ -32,7 +32,7 @@ data class SearchPreferences(
     val upcomingCount: Int = 2,
     val calendarDisplay: CalendarDisplay = CalendarDisplay(),
     val calendarWidgetEnabled: Boolean = true,
-    val fileContents: Boolean = false,
+    val fileContents: Boolean = true,
     val fileAccessMode: FileAccessMode = FileAccessMode.FOLDERS,
     val aliases: Map<String, List<String>> = emptyMap(),
     val folders: List<String> = emptyList(),

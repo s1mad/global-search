@@ -309,4 +309,9 @@
     <string name="search_services_disabled">Выключенные сервисы</string>
     <string name="copy_phone">Копировать номер</string>
     <string name="copy_phone_choice">Копировать %1$s</string>
+    <string name="search_file_contents_help">Поиск внутри текстовых файлов UTF-8, JSON и XML размером до 128 КиБ. PDF и офисные документы не поддерживаются. Для индексации действует общий лимит объёма.</string>
+    <string name="search_fuzzy_help">Находит результаты при опечатках. Строгий режим допускает меньше ошибок. Поиск также поддерживает транслитерацию между кириллицей и латиницей.</string>
+    <string name="search_result_limit_help">Задаёт количество результатов при раскрытии раздела. Число может уменьшаться для заполнения полных строк.</string>
+    <string name="search_app_rows_help">Задаёт число строк приложений до раскрытия раздела.</string>
+    <string name="search_calculation_rank_help">Помещает результаты вычислений выше других разделов, если запрос можно вычислить.</string>
 </resources>

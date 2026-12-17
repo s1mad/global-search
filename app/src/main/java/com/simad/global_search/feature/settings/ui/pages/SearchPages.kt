@@ -51,6 +51,7 @@ internal fun sourcesPage(): SettingsPage = listPage(SettingsSection.SOURCES) {
         )
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.PRIORITIZE_CALCULATIONS.id),
+            help = R.string.search_calculation_rank_help,
             subtitle = { stringResource(R.string.prioritize_calculations_help) },
             action = { SettingsElementAction.Switch(preferences.prioritizeCalculations) { enabled -> onEvent(SettingsEvent.PrioritizeCalculations(enabled = enabled)) } },
         )
@@ -61,6 +62,7 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
     settingsGroup {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.APP_ROWS.id),
+            help = R.string.search_app_rows_help,
             subtitle = { preferences.appRows.toString() },
             action = {
                 SettingsElementAction.Slider(
@@ -76,6 +78,7 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
     settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.EXPANDED_RESULTS.id),
+            help = R.string.search_result_limit_help,
             subtitle = { preferences.expandedResultLimit.toString() },
         )
         this += SettingsRow(
@@ -107,6 +110,7 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
         this += SettingsRow(SettingsCatalog.item(SettingId.LANGUAGES.id))
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.FUZZY.id),
+            help = R.string.search_fuzzy_help,
             subtitle = { stringResource(preferences.fuzzy.title) },
         )
         this += SettingsRow(

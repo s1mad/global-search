@@ -304,4 +304,9 @@
     <string name="search_services_disabled">Disabled services</string>
     <string name="copy_phone">Copy number</string>
     <string name="copy_phone_choice">Copy %1$s</string>
+    <string name="search_file_contents_help">Search text inside UTF-8 text files, JSON and XML up to 128 KiB. PDF and office documents are not supported. Indexing has a shared size limit.</string>
+    <string name="search_fuzzy_help">Finds results despite typing mistakes. Stricter matching allows fewer mistakes. Search also supports transliteration between Cyrillic and Latin.</string>
+    <string name="search_result_limit_help">Sets how many results are added when a section is expanded. The number can be adjusted to fill complete rows.</string>
+    <string name="search_app_rows_help">Sets the number of application rows shown before expanding the section.</string>
+    <string name="search_calculation_rank_help">Places calculation results ahead of other sections when a query can be calculated.</string>
 </resources>

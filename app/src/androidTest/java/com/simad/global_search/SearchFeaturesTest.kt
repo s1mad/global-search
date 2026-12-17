@@ -19,6 +19,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simad.global_search.platform.AppIcons
+import com.simad.global_search.ui.theme.AppDimensions
 import org.junit.After
 import org.junit.Assert.assertSame
 import org.junit.Before
@@ -879,7 +880,7 @@ class SearchFeaturesTest {
             .fetchSemanticsNode()
             .boundsInRoot
         org.junit.Assert.assertEquals(
-            input.left,
+            input.center.x + AppDimensions.ItemGap.value * activity.resources.displayMetrics.density / 2,
             settings.left,
             1f,
         )
@@ -960,14 +961,14 @@ class SearchFeaturesTest {
     }
 
     @Test
-    fun commandColumnsCanBeEnabledAndAreRemembered() {
+    fun commandColumnsDefaultToTwoAndRememberOne() {
         openAppSettings()
         compose.onNodeWithText("Search & history").performClick()
         val commandColumns = compose.onNodeWithText("Two columns for commands")
-        commandColumns.assertIsOff().performClick().assertIsOn()
+        commandColumns.assertIsOn().performClick().assertIsOff()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Search & history").performClick()
-        commandColumns.assertIsOn().performClick().assertIsOff()
+        commandColumns.assertIsOff().performClick().assertIsOn()
     }
 
     @Test

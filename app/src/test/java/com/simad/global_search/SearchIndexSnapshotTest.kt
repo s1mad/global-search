@@ -11,6 +11,26 @@ import org.junit.Test
 
 class SearchIndexSnapshotTest {
     @Test
+    fun contentsAreReadOnlyWithAnAccessibleEnabledSource() {
+        fun resolve(
+            enabled: Boolean,
+            granted: Boolean,
+            readContents: Boolean,
+        ) = FileIndexScope.resolve(
+            enabled = enabled,
+            preferredMode = FileAccessMode.SHARED_STORAGE,
+            sharedGranted = granted,
+            roots = emptySet(),
+            readContents = readContents,
+        )
+
+        assertFalse(resolve(enabled = true, granted = false, readContents = true).readContents)
+        assertFalse(resolve(enabled = false, granted = true, readContents = true).readContents)
+        assertFalse(resolve(enabled = true, granted = true, readContents = false).readContents)
+        assertTrue(resolve(enabled = true, granted = true, readContents = true).readContents)
+    }
+
+    @Test
     fun revokingSharedAccessSwitchesToAllowedFoldersAndRejectsLatePublications() {
         val root = "content://test/documents"
 

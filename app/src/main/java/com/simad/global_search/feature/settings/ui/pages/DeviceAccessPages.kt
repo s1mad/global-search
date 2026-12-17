@@ -55,6 +55,7 @@ internal fun filesPage(): SettingsPage = listPage(SettingsSection.FILES) {
         this += SettingsRow(SettingsCatalog.item(SettingId.FILE_FOLDERS.id))
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.FILE_CONTENTS.id),
+            help = R.string.search_file_contents_help,
             action = {
                 SettingsElementAction.Switch(state.fileContentsChecked) { enabled ->
                     onEvent(SettingsEvent.FileContents(enabled))

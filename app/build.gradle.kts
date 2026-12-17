@@ -43,12 +43,36 @@ val releaseVersionCode = providers
     .asText
     .get()
     .trim()
-val androidVersionCode = releaseVersionCode.toIntOrNull()
+val androidVersionCode = requireNotNull(releaseVersionCode.toIntOrNull()) {
+    "version-code.txt must contain an integer from 1 to 2100000000."
+}
 require(
-    androidVersionCode != null && androidVersionCode in 1..2_100_000_000 &&
+    androidVersionCode in 1..2_100_000_000 &&
         androidVersionCode.toString() == releaseVersionCode,
 ) {
     "version-code.txt must contain an integer from 1 to 2100000000."
+}
+
+val nightlyVersion = providers.gradleProperty("nightlyVersion").orNull
+val nightlyVersionCode = providers.gradleProperty("nightlyVersionCode").orNull
+require((nightlyVersion == null) == (nightlyVersionCode == null)) {
+    "Set both nightlyVersion and nightlyVersionCode for a Nightly build."
+}
+val nightlyCode = nightlyVersionCode?.toIntOrNull()
+if (nightlyVersion != null) {
+    require(
+        nightlyVersion.matches(
+            Regex(Regex.escape(releaseVersion) + "-nightly\\.[0-9]{8}\\+[a-f0-9]{7}"),
+        ),
+    ) {
+        "nightlyVersion must use the format <stable version>-nightly.YYYYMMDD+shortSHA."
+    }
+    require(
+        nightlyCode != null && nightlyCode > androidVersionCode && nightlyCode <= 2_100_000_000 &&
+            nightlyCode.toString() == nightlyVersionCode,
+    ) {
+        "nightlyVersionCode must be greater than version-code.txt and at most 2100000000."
+    }
 }
 
 val licenseAssetsDir = layout.buildDirectory
@@ -92,8 +116,8 @@ android {
         if (reviewAppName != null) manifestPlaceholders["launcherLabel"] = reviewAppName
         minSdk = 26
         targetSdk = 37
-        versionCode = androidVersionCode
-        versionName = releaseVersion
+        versionCode = nightlyCode ?: androidVersionCode
+        versionName = nightlyVersion ?: releaseVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

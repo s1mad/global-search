@@ -1,0 +1,93 @@
+name: Nightly Android
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    if: >-
+      github.repository == 's1mad/global-search' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'schedule' ||
+      (github.actor == 's1mad' && github.triggering_actor == 's1mad'))
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select a Nightly build
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/release/nightly.py plan
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        if: steps.plan.outputs.sha != ''
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        if: steps.plan.outputs.sha != ''
+        with:
+          packages: "platform-tools build-tools;36.1.0"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        if: steps.plan.outputs.sha != ''
+      - name: Build the release APK with Nightly version metadata
+        if: steps.plan.outputs.sha != ''
+        env:
+          RELEASE_VERSION: ${{ steps.plan.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ steps.plan.outputs.code }}
+        run: |
+          ./gradlew :app:assembleRelease --console=plain \
+            -PnightlyVersion="$RELEASE_VERSION" -PnightlyVersionCode="$RELEASE_VERSION_CODE"
+      - id: app
+        if: steps.plan.outputs.sha != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Verify the publication target
+        id: verify
+        if: steps.plan.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          RELEASE_SHA: ${{ steps.plan.outputs.sha }}
+          RELEASE_VERSION: ${{ steps.plan.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ steps.plan.outputs.code }}
+        run: python3 tools/release/nightly.py verify
+      - name: Sign and verify the release APK
+        id: apk
+        if: steps.verify.outputs.ready == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.plan.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ steps.plan.outputs.code }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash tools/release/sign-apk.sh
+      - name: Verify the uploaded APK and update Nightly
+        if: steps.apk.outputs.path != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          RELEASE_SHA: ${{ steps.plan.outputs.sha }}
+          RELEASE_VERSION: ${{ steps.plan.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ steps.plan.outputs.code }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+        run: python3 tools/release/nightly.py publish

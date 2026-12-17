@@ -98,7 +98,6 @@ internal enum class SettingId(
     CALENDAR_COUNTDOWN("calendarCountdown"),
     CALENDAR_COUNTDOWN_WINDOW("calendarCountdownWindow"),
     CALENDAR_SOON("calendarSoon"),
-    CALENDAR_PROGRESS("calendarProgress"),
     CONTACT_MESSENGERS("contactMessengers"),
     EXPANDED_RESULTS("expandedResultLimit"),
     CONTACT_ACTIONS("contactActions"),

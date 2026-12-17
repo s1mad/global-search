@@ -63,7 +63,7 @@ sealed interface SettingsEvent {
 
     data class CalendarColors(val source: CalendarColorSource) : PreferenceChange
 
-    data class CalendarPastHours(val hours: Int) : PreferenceChange
+    data class CalendarPastMinutes(val minutes: Int) : PreferenceChange
 
     data class CalendarCountdownHours(val hours: Int) : PreferenceChange
 
@@ -170,4 +170,4 @@ sealed interface SettingsEvent {
     data class FolderRemoved(val uri: String) : SettingsEvent
 }
 
-enum class CalendarDisplayFlag { AllToday, Countdown, Ongoing, Progress, Name }
+enum class CalendarDisplayFlag { AllToday, Countdown, Ongoing, Name }

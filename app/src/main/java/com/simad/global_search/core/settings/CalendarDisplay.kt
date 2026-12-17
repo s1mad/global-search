@@ -14,13 +14,12 @@ enum class CalendarColorSource(
 
 @Serializable
 data class CalendarDisplay(
-    val allToday: Boolean = false,
-    val pastHours: Int = 0,
+    val allToday: Boolean = true,
+    val pastMinutes: Int = 60,
     val countdown: Boolean = true,
     val soonMinutes: Int = 60,
     val highlightOngoing: Boolean = true,
-    val showProgress: Boolean = true,
-    val showCalendarName: Boolean = false,
+    val showCalendarName: Boolean = true,
     val colorSource: CalendarColorSource = CalendarColorSource.ANDROID_CALENDAR,
     val countdownHours: Int = 1,
 ) {
@@ -28,8 +27,8 @@ data class CalendarDisplay(
         internal val horizonOptions = listOf(7, 30, 90)
         internal val horizonRange = 1..90
         internal val upcomingCountRange = 1..5
-        internal val pastHourPresets = listOf(0, 1, 3, 6, 12, 24, 48)
-        internal val pastHourRange = 0..720
+        internal val pastMinutePresets = listOf(0, 15, 30, 60, 120, 180, 360, 720, 1440)
+        internal val pastMinuteRange = 0..43_200
         internal val soonOptions = listOf(0, 15, 30, 60, 120)
         internal val soonRange = soonOptions.first()..soonOptions.last()
         internal val countdownHourOptions = listOf(1, 3, 6, 12, 24, 48)

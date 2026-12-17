@@ -171,7 +171,7 @@ class CalendarRepository
                                 start = start,
                                 end = end,
                                 zone = zone,
-                                includeEndAtStart = prefs.pastHours > 0,
+                                includeEndAtStart = prefs.pastMinutes > 0,
                             )
                         }
                     }

@@ -16,13 +16,11 @@ import com.simad.global_search.feature.settings.catalog.SettingsSlot
 import com.simad.global_search.feature.settings.catalog.SettingsText
 import com.simad.global_search.feature.settings.presentation.CalendarDisplayFlag
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
-import com.simad.global_search.feature.settings.ui.components.CalendarPastPeriod
 import com.simad.global_search.feature.settings.ui.components.SettingsBindings
 import com.simad.global_search.feature.settings.ui.components.SettingsElementAction
 import com.simad.global_search.feature.settings.ui.components.SettingsListScope
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.bind
-import com.simad.global_search.feature.settings.ui.components.calendarPastPeriodLabel
 import com.simad.global_search.feature.settings.ui.components.requestAccess
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
 import com.simad.global_search.platform.access.AccessPurpose
@@ -52,14 +50,17 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
     settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingsSlot.UpcomingEvents.name),
+            help = R.string.calendar_preview_help,
             subtitle = { preferences.upcomingCount.toString() },
         )
         this += SettingsRow(
             item = SettingsCatalog.item(SettingsSlot.CalendarLookAhead.name),
+            help = R.string.calendar_horizon_help,
             subtitle = { pluralStringResource(R.plurals.calendar_days, preferences.calendarDays, preferences.calendarDays) },
         )
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_TODAY.id),
+            help = R.string.calendar_today_help,
             action = {
                 SettingsElementAction.Switch(preferences.calendarDisplay.allToday) {
                     onEvent(SettingsEvent.CalendarFlag(flag = CalendarDisplayFlag.AllToday, enabled = it))
@@ -68,12 +69,14 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
         )
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_PAST.id),
-            subtitle = { calendarPastPeriodLabel(hours = preferences.calendarDisplay.pastHours) },
+            help = R.string.calendar_past_help,
+            subtitle = { SettingsCatalog.calendarPastText(preferences.calendarDisplay.pastMinutes).resolve(LocalContext.current) },
         )
     }
     settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_COUNTDOWN.id),
+            help = R.string.calendar_countdown_help,
             action = {
                 SettingsElementAction.Switch(preferences.calendarDisplay.countdown) {
                     onEvent(SettingsEvent.CalendarFlag(flag = CalendarDisplayFlag.Countdown, enabled = it))
@@ -82,25 +85,20 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
         )
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_COUNTDOWN_WINDOW.id),
+            help = R.string.calendar_countdown_window_help,
             subtitle = { pluralStringResource(R.plurals.calendar_hours, preferences.calendarDisplay.countdownHours, preferences.calendarDisplay.countdownHours) },
         )
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_SOON.id),
+            help = R.string.calendar_soon_help,
             subtitle = { calendarSoonLabel(minutes = preferences.calendarDisplay.soonMinutes) },
         )
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_ONGOING.id),
+            help = R.string.calendar_ongoing_help,
             action = {
                 SettingsElementAction.Switch(preferences.calendarDisplay.highlightOngoing) {
                     onEvent(SettingsEvent.CalendarFlag(flag = CalendarDisplayFlag.Ongoing, enabled = it))
-                }
-            },
-        )
-        this += SettingsRow(
-            item = SettingsCatalog.item(SettingId.CALENDAR_PROGRESS.id),
-            action = {
-                SettingsElementAction.Switch(preferences.calendarDisplay.showProgress) {
-                    onEvent(SettingsEvent.CalendarFlag(flag = CalendarDisplayFlag.Progress, enabled = it))
                 }
             },
         )
@@ -108,6 +106,7 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
     settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_COLORS.id),
+            help = R.string.calendar_colors_help,
             subtitle = { stringResource(preferences.calendarDisplay.colorSource.title) },
         )
         this += SettingsRow(
@@ -122,18 +121,13 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
 }
 
 internal fun calendarPastPage(): SettingsPage = listPage(SettingsSection.CALENDAR_PAST) {
-    val period = SettingsCatalog.item("calendarPastSlider")
-    val hours = SettingsCatalog.item("calendarPastHours")
-    val apply = SettingsCatalog.item("calendarPastApply")
-    settingsBlock(key = period.id, targets = listOf(period, hours, apply)) {
-        CalendarPastPeriod(
-            preferences.calendarDisplay.pastHours,
-            { onEvent(SettingsEvent.CalendarPastHours(hours = it)) },
-            period,
-            hours,
-            apply,
-        )
-    }
+    numericChoices(
+        key = "calendarPastMinutes",
+        presets = CalendarDisplay.pastMinutePresets,
+        title = SettingsCatalog::calendarPastText,
+        current = { preferences.calendarDisplay.pastMinutes },
+        onSelect = { onEvent(SettingsEvent.CalendarPastMinutes(it)) },
+    )
 }
 
 internal fun calendarPreviewPage(): SettingsPage = listPage(SettingsSection.CALENDAR_PREVIEW) {

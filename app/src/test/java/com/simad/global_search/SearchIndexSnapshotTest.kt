@@ -69,7 +69,7 @@ class SearchIndexSnapshotTest {
 
     @Test
     fun changingCalendarsInvalidatesAnInFlightRangeUntilTheNewSelectionIsReady() {
-        val options = CalendarIndexOptions(enabled = true, calendarIds = setOf(1L), calendarDays = 30, pastHours = 0)
+        val options = CalendarIndexOptions(enabled = true, calendarIds = setOf(1L), calendarDays = 30, pastMinutes = 0)
         val old = CalendarIndexSnapshot().withScope(options, granted = true).copy(ready = true)
         val changed = old.withScope(options.copy(calendarIds = setOf(2L)), granted = true)
         assertFalse(changed.acceptsRangeFrom(old))

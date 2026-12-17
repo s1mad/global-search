@@ -18,12 +18,12 @@ class CalendarTimesTest {
 
     @Test
     fun agendaIncludesEventsEndingAtTheConfiguredLookBackBoundary() {
-        val now = time("2026-11-27T12:00:00Z")
-        val options = SearchPreferences(calendarDisplay = CalendarDisplay(pastHours = 2)).calendarIndex
+        val now = time("2026-11-27T00:10:00Z")
+        val options = SearchPreferences(calendarDisplay = CalendarDisplay(pastMinutes = 15)).calendarIndex
         val start = options.agendaStart(now)
         val event = CalendarResultDetails(
-            start = time("2026-11-27T09:00:00Z"),
-            end = time("2026-11-27T10:00:00Z"),
+            start = time("2026-11-26T23:00:00Z"),
+            end = time("2026-11-26T23:55:00Z"),
             allDay = false,
             calendarName = "",
             account = "",

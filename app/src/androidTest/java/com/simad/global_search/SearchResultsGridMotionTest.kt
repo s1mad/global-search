@@ -1813,6 +1813,7 @@ class SearchResultsGridMotionTest {
         val input = mutableStateOf("")
         val displayedQuery = mutableStateOf("")
         val calendarPending = mutableStateOf(false)
+        val imeSettled = AtomicBoolean(false)
         showSearch(
             results = results,
             query = "",
@@ -1824,9 +1825,12 @@ class SearchResultsGridMotionTest {
             pendingSources = { if (calendarPending.value) setOf(SearchSource.CALENDAR) else emptySet() },
             sourceOrder = { listOf(SearchSource.APPS, SearchSource.CALENDAR) },
             upcomingCount = 2,
+            active = true,
+            onImeSettled = { imeSettled.set(it) },
             onEvent = { event -> if (event is SearchEvent.QueryChanged) input.value = event.query },
         )
-        compose.onNodeWithContentDescription("More results in Calendar").performClick()
+        compose.waitUntil(5_000) { imeSettled.get() }
+        compose.onNodeWithContentDescription("More results in Calendar").performSemanticsAction(SemanticsActions.OnClick)
 
         fun agendaGeometry() = events.map(::bounds).let { rows ->
             rows.map { row -> row.height to (row.top - rows.first().top) }
@@ -1834,6 +1838,7 @@ class SearchResultsGridMotionTest {
         val before = agendaGeometry()
 
         compose.onNode(hasSetTextAction()).performTextReplacement(match.title)
+        compose.runOnIdle { assertEquals(match.title, input.value) }
         assertEquals(before, agendaGeometry())
         compose.runOnIdle {
             displayedQuery.value = match.title
@@ -2587,7 +2592,11 @@ class SearchResultsGridMotionTest {
         lateinit var viewport: SearchViewportState
         val events = List(20) { index ->
             val result = event(index + 1)
-            result.copy(details = SearchResultDetails.Calendar(requireNotNull(result.calendar).copy(color = 0xff0000)))
+            if (index < 2) {
+                result.copy(details = SearchResultDetails.Calendar(requireNotNull(result.calendar).copy(color = 0xff0000)))
+            } else {
+                result
+            }
         }
         showSearch(
             results = mutableStateOf(apps + events + settings),
@@ -2597,13 +2606,16 @@ class SearchResultsGridMotionTest {
             viewportHeight = 430.dp,
             resultContainer = Color(0.45f, 0.45f, 0.45f),
             sourceOrder = { listOf(SearchSource.APPS, SearchSource.CALENDAR, SearchSource.SETTINGS) },
+            resultColumns = { ResultColumns(settings = 1) },
             onViewport = { viewport = it },
         )
         val retained = events.take(2)
+        val retainedCards = retained.map { compose.onNode(hasText(it.title) and hasClickAction()) }
         val preview = retained.map { redStrength(bounds(it)) }
-        assertTrue(preview.all { it > 0.03f })
+        assertTrue("Both calendar preview badges must be painted: $preview", preview.all { it > 0.4f })
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val more = hasContentDescription("More results in Calendar")
+        val expandedMore = more and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         val calendarHeading = compose.onNode(hasText(context.getString(SearchSource.CALENDAR.title)) and heading)
@@ -2611,7 +2623,7 @@ class SearchResultsGridMotionTest {
         val settingsMatch = hasText(settings.title) and hasClickAction()
         val settingsRow = compose.onNode(settingsMatch)
         grid.performScrollToNode(more)
-        compose.onNode(more).performClick()
+        compose.onNode(more).performSemanticsAction(SemanticsActions.OnClick)
         grid.performScrollToNode(settingsMatch)
         val visibleHeight = with(compose.density) { settingsVisibleHeight.roundToPx() }
         compose.runOnIdle {
@@ -2621,14 +2633,17 @@ class SearchResultsGridMotionTest {
             val distanceToTop = layout.viewportEndOffset - row.offset.y - visibleHeight + 1
             state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset - distanceToTop)
         }
-        retained.forEach { assertTrue(!compose.onNodeWithText(it.title).isDisplayed()) }
+        compose.waitForIdle()
+        retainedCards.forEachIndexed { index, card ->
+            assertTrue("${retained[index].title} must begin outside the viewport", !card.isDisplayed())
+        }
         assertTrue("The settings heading should begin outside the viewport", !settingsHeading.isDisplayed())
         assertEquals("The settings row should have deliberate viewport clipping", visibleHeight > 0, settingsRow.isDisplayed())
         val settingsAtStart = if (visibleHeight > 0) bounds(settings) else null
 
         compose.mainClock.autoAdvance = false
         try {
-            compose.onNode(more).performSemanticsAction(SemanticsActions.OnLongClick)
+            compose.onNode(expandedMore).assertIsDisplayed().performSemanticsAction(SemanticsActions.OnLongClick)
             var revealed = false
             val previewGaps = mutableListOf<Pair<Int, Float>>()
             repeat(28) { frame ->
@@ -2636,6 +2651,7 @@ class SearchResultsGridMotionTest {
                 if (frame == 0 && settingsAtStart != null) {
                     assertEquals("The previously visible settings row must keep its position", settingsAtStart.bottom, bounds(settings).bottom, 1f)
                 }
+                val visibleCards = retainedCards.map { it.isDisplayed() }
                 if (calendarHeading.isDisplayed()) {
                     val calendarTitle = calendarHeading.fetchSemanticsNode().boundsInRoot
                     val top = calendarTitle.top
@@ -2645,17 +2661,17 @@ class SearchResultsGridMotionTest {
                     if (settingsRow.isDisplayed()) {
                         assertTrue("Frame $frame: Calendar crossed the Settings row", bounds(settings).bottom <= top)
                     }
-                    if (retained.all { compose.onNodeWithText(it.title).isDisplayed() }) {
+                    if (visibleCards.all { it }) {
                         val firstPreviewTop = retained.minOf { bounds(it).top }
                         previewGaps.add(frame to (firstPreviewTop - calendarTitle.bottom))
                     }
                 }
-                if (retained.all { compose.onNodeWithText(it.title).isDisplayed() }) {
-                    retained.forEachIndexed { index, card ->
+                retained.forEachIndexed { index, card ->
+                    if (visibleCards[index]) {
                         assertEquals("Frame $frame: ${card.title} was empty after the viewport returned", preview[index], redStrength(bounds(card)), 0.015f)
                     }
-                    revealed = true
                 }
+                revealed = revealed || visibleCards.all { it }
             }
             assertTrue("The calendar preview should return after collapsing", revealed)
             assertTrue("The heading and the calendar preview should be visible together", previewGaps.isNotEmpty())
@@ -2672,17 +2688,14 @@ class SearchResultsGridMotionTest {
     @Test
     fun anOffscreenCalendarCardAppearsWholeAtItsNewPosition() {
         val apps = List(8) { app(it + 1) }
-        val arriving = event(4).let { result ->
-            result.copy(details = SearchResultDetails.Calendar(requireNotNull(result.calendar).copy(color = 0xff0000)))
-        }
-        val events = List(3) { event(it + 1) } + arriving
-        val results = mutableStateOf(apps + events)
+        val arriving = event(1)
+        val results = mutableStateOf(apps + arriving)
         showSearch(
             results = results,
             query = "events",
             withCalendar = true,
-            viewportHeight = 380.dp,
-            resultContainer = Color(0.45f, 0.45f, 0.45f),
+            viewportHeight = 260.dp,
+            resultContainer = Color(0f, 0.65f, 0f),
             sourceOrder = { listOf(SearchSource.APPS, SearchSource.CALENDAR) },
         )
         val card = compose.onNode(hasText(arriving.title) and hasClickAction())
@@ -2697,16 +2710,16 @@ class SearchResultsGridMotionTest {
             repeat(28) { frame ->
                 compose.mainClock.advanceTimeByFrame()
                 val pixels = card.captureToImage().toPixelMap()
-                val x = (pixels.width * 0.86f).toInt()
-                val first = pixels[x, inset.coerceAtMost(pixels.height - 1)]
-                val last = pixels[x, (pixels.height - 1 - inset).coerceAtLeast(0)]
-                val topRed = first.red - maxOf(first.green, first.blue)
-                val bottomRed = last.red - maxOf(last.green, last.blue)
-                if (topRed > 0.019f || bottomRed > 0.019f) {
+                val betweenAppColumns = pixels.width / 2
+                val first = pixels[betweenAppColumns, inset.coerceAtMost(pixels.height - 1)]
+                val last = pixels[betweenAppColumns, (pixels.height - 1 - inset).coerceAtLeast(0)]
+                val topPaint = first.green - maxOf(first.red, first.blue)
+                val bottomPaint = last.green - maxOf(last.red, last.blue)
+                if (topPaint > 0.019f || bottomPaint > 0.019f) {
                     paintedCard = true
                     val rect = bounds(arriving)
                     assertEquals("Frame $frame, $rect", height, rect.height, 2f)
-                    assertEquals("Frame $frame, $rect, top $first, bottom $last", topRed, bottomRed, 0.018f)
+                    assertEquals("Frame $frame, $rect, top $first, bottom $last", topPaint, bottomPaint, 0.018f)
                 }
             }
             assertTrue("The retained event never painted its card at the destination", paintedCard)
@@ -2772,7 +2785,7 @@ class SearchResultsGridMotionTest {
         for (y in area.top.toInt().coerceAtLeast(0) until area.bottom.toInt().coerceAtMost(pixels.height)) {
             for (x in area.left.toInt().coerceAtLeast(0) until area.right.toInt().coerceAtMost(pixels.width)) {
                 val color = pixels[x, y]
-                strength = maxOf(strength, color.red - color.green)
+                strength = maxOf(strength, color.red - maxOf(color.green, color.blue))
             }
         }
         return strength
@@ -3032,7 +3045,8 @@ class SearchResultsGridMotionTest {
             result.copy(details = SearchResultDetails.Calendar(requireNotNull(result.calendar).copy(color = 0xff0000)))
         }
         val query = mutableStateOf("event")
-        val results = mutableStateOf(listOf(app, event(1)))
+        val initial = listOf(app, event(1))
+        val results = mutableStateOf(initial)
         showSearch(
             results = results,
             query = query.value,
@@ -3041,16 +3055,17 @@ class SearchResultsGridMotionTest {
             resultContainer = Color(0.45f, 0.45f, 0.45f),
             sourceOrder = { listOf(SearchSource.APPS, SearchSource.CALENDAR) },
         )
-        val area = bounds(results.value.last())
+        val card = compose.onNode(hasText(replacement.title) and hasClickAction())
+        card.assertDoesNotExist()
         compose.mainClock.autoAdvance = false
         try {
             compose.runOnUiThread {
                 query.value = ""
-                results.value = listOf(app, replacement)
+                results.value = initial + replacement
             }
             val accent = List(24) {
                 compose.mainClock.advanceTimeByFrame()
-                redStrength(area)
+                if (card.isDisplayed()) redStrength(bounds(replacement)) else 0f
             }
             val full = accent.last()
             assertTrue("The new calendar result should settle fully painted: $accent", full > 0.4f)

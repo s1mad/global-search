@@ -1,6 +1,7 @@
 package com.simad.global_search.feature.search.ui.elements
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -21,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -48,8 +49,8 @@ import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.animationsEnabled
+import com.simad.global_search.ui.theme.calendarBadgeColors
 import com.simad.global_search.ui.theme.motionColorAsState
-import com.simad.global_search.ui.theme.searchResultColor
 import com.simad.global_search.ui.theme.toneAgainst
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -61,6 +62,15 @@ private val CalendarTitleWeight = FontWeight(450)
 private val CalendarTitleHeight = AppDimensions.BadgeSize - CalendarProgressSize - AppDimensions.ItemGap
 private val CalendarDayHeight = 24.dp
 private val CalendarMonthHeight = AppDimensions.BadgeSize - CalendarDayHeight - CalendarDatePadding * 2
+
+internal fun ColorScheme.calendarCardColor(
+    accent: EventAccent,
+): Color = when (accent) {
+    EventAccent.DEFAULT -> surfaceContainerLow
+    EventAccent.FINISHED -> surfaceContainer
+    EventAccent.UPCOMING -> surfaceContainerHigh
+    EventAccent.ONGOING -> surfaceContainerHighest
+}
 
 @Composable
 internal fun CalendarSearchElement(
@@ -77,35 +87,26 @@ internal fun CalendarSearchElement(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val accent = calendarColor ?: colors.primary
-    val surface = if (eventAccent == EventAccent.ONGOING) colors.surfaceContainerHigh else colors.searchResultColor()
-    val accentOpacity = when {
-        eventAccent == EventAccent.ONGOING -> 0f
-        eventAccent == EventAccent.UPCOMING -> 0.08f
-        calendarColor != null -> 0.04f
-        else -> 0f
-    }
     val background by motionColorAsState(
         AnimationType.SEARCH_RESULTS,
-        targetValue = accent.copy(alpha = accentOpacity).compositeOver(surface),
+        targetValue = colors.calendarCardColor(eventAccent),
         animationSpec = AppMotion.spatial(),
         label = "calendarEventBackground",
     )
-    val dateText by motionColorAsState(
-        AnimationType.SEARCH_RESULTS,
-        targetValue = if (calendarColor != null) {
-            toneAgainst(tint = calendarColor, background = colors.primaryContainer, fallback = colors.onPrimaryContainer)
-        } else {
-            colors.onPrimaryContainer
-        },
-        animationSpec = AppMotion.spatial(),
-        label = "calendarDateColor",
-    )
+    val badge = remember(colors, calendarColor, background) { colors.calendarBadgeColors(calendarColor, background) }
+    val foreground = if (eventAccent == EventAccent.ONGOING) colors.onPrimaryContainer else colors.onSurface
+    val secondary = colors.onSurfaceVariant
+    val timeColor = if (eventAccent == EventAccent.DEFAULT) {
+        secondary
+    } else {
+        toneAgainst(tint = colors.primary, background = background, fallback = foreground)
+    }
     Surface(
         onClick = onClick,
         shape = animatedGroupedRowShape(shape = shape.toComposeShape()),
         color = background,
-        contentColor = colors.onSurface,
+        border = if (selected) BorderStroke(1.dp, colors.primary) else null,
+        contentColor = foreground,
         modifier = modifier
             .fillMaxWidth()
             .height(SearchElementHeight)
@@ -116,7 +117,10 @@ internal fun CalendarSearchElement(
             date = date,
             timeLabel = timeLabel,
             statusLabel = statusLabel,
-            dateText = dateText,
+            dateBackground = badge.background,
+            dateText = badge.foreground,
+            timeColor = timeColor,
+            statusColor = secondary,
             progress = progress,
         )
     }
@@ -128,7 +132,10 @@ private fun CalendarCardBody(
     date: LocalDate,
     timeLabel: String,
     statusLabel: String?,
+    dateBackground: Color,
     dateText: Color,
+    timeColor: Color,
+    statusColor: Color,
     progress: Float?,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -147,6 +154,7 @@ private fun CalendarCardBody(
     ) {
         SearchBadge(
             modifier = Modifier.size(AppDimensions.BadgeSize),
+            containerColor = dateBackground,
             contentColor = dateText,
         ) {
             Column(
@@ -192,7 +200,7 @@ private fun CalendarCardBody(
                     style = with(density) { fitCalendarLineStyle(style = typography.bodyMedium, height = CalendarProgressSize) },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = colors.onSurfaceVariant,
+                    color = timeColor,
                 )
                 if (statusLabel != null) {
                     AnimatedText(
@@ -201,7 +209,7 @@ private fun CalendarCardBody(
                         style = with(density) { fitCalendarLineStyle(style = typography.labelMedium, height = CalendarProgressSize) },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = colors.onSurfaceVariant,
+                        color = statusColor,
                     )
                 }
                 if (progress != null) {

@@ -11,9 +11,9 @@ internal data class CalendarIndexOptions(
     val enabled: Boolean,
     val calendarIds: Set<Long>?,
     val calendarDays: Int,
-    val pastHours: Int,
+    val pastMinutes: Int,
 ) {
-    fun agendaStart(now: Long): Long = now - Duration.ofHours(pastHours.toLong()).toMillis()
+    fun agendaStart(now: Long): Long = now - Duration.ofMinutes(pastMinutes.toLong()).toMillis()
 }
 
 internal val SearchPreferences.calendarIndex: CalendarIndexOptions
@@ -21,7 +21,7 @@ internal val SearchPreferences.calendarIndex: CalendarIndexOptions
         enabled = SearchSource.CALENDAR in enabled,
         calendarIds = calendarIds,
         calendarDays = calendarDays,
-        pastHours = calendarDisplay.pastHours,
+        pastMinutes = calendarDisplay.pastMinutes,
     )
 
 internal data class FileIndexOptions(

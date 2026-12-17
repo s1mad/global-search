@@ -1,13 +1,12 @@
 package com.simad.global_search.feature.search.presentation
 
 import com.simad.global_search.core.settings.CalendarDisplay
-import com.simad.global_search.data.calendar.CalendarTimes
 import com.simad.global_search.feature.search.model.SearchResult
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-internal enum class EventAccent { DEFAULT, UPCOMING, ONGOING }
+internal enum class EventAccent { DEFAULT, UPCOMING, ONGOING, FINISHED }
 
 private enum class EventOrder { FINISHED, ALL_DAY, TIMED }
 
@@ -32,14 +31,15 @@ internal class CalendarTimeline(
     private val display: CalendarDisplay,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) {
-    private val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    private val startsToday = today.atStartOfDay(zone).toInstant().toEpochMilli()
-    private val startsTomorrow = today
+    private val startsTomorrow = Instant
+        .ofEpochMilli(now)
+        .atZone(zone)
+        .toLocalDate()
         .plusDays(1)
         .atStartOfDay(zone)
         .toInstant()
         .toEpochMilli()
-    private val pastWindow = Duration.ofHours(display.pastHours.toLong()).toMillis()
+    private val pastWindow = Duration.ofMinutes(display.pastMinutes.toLong()).toMillis()
 
     private val byDate = compareBy<SearchResult> { it.calendar?.startDate(zone) }
         .thenBy { result ->
@@ -50,43 +50,32 @@ internal class CalendarTimeline(
             }
         }.thenBy { if (finished(it)) it.calendar?.endTime(zone) else it.calendar?.start }
 
-    val ordered = results.sortedWith(byDate)
+    val ordered = if (showAgenda && now > 0) {
+        results.distinctBy { it.id }.filter { !finished(it) || recentlyFinished(it) }
+    } else {
+        results
+    }.sortedWith(byDate)
 
     private fun finished(result: SearchResult) = now > 0 && (result.calendar?.endTime(zone) ?: Long.MAX_VALUE) <= now
 
+    private fun recentlyFinished(result: SearchResult): Boolean = pastWindow > 0 &&
+        result.calendar?.endTime(zone)?.let { now - it in 0..pastWindow } == true
+
     fun preview(limit: Int): List<SearchResult> {
         if (!showAgenda) return results.take(limit).sortedWith(byDate)
-        val selected = mutableSetOf<String>()
-        if (display.allToday && now > 0) {
-            ordered.filterToToday(selected)
-        }
-        val remaining = (limit - selected.size).coerceAtLeast(0)
+        if (now <= 0) return ordered.take(limit)
+        val selected = ordered
+            .filter { result ->
+                val event = result.calendar ?: return@filter false
+                val start = event.startTime(zone)
+                recentlyFinished(result) || now in start..<event.endTime(zone) || (display.allToday && start < startsTomorrow)
+            }.mapTo(mutableSetOf()) { it.id }
         ordered
             .asSequence()
-            .filterNot { it.id in selected || finished(it) }
-            .take(remaining)
+            .filterNot { it.id in selected }
+            .take((limit - selected.size).coerceAtLeast(0))
             .forEach { selected.add(it.id) }
-        if (display.pastHours > 0) {
-            val finished = ordered
-                .filter { result ->
-                    result.calendar?.endTime(zone)?.let { now - it in 0..pastWindow } == true
-                }.sortedByDescending { it.calendar?.endTime(zone) }
-            finished.firstOrNull()?.let { selected.add(it.id) }
-            finished
-                .asSequence()
-                .filterNot { it.id in selected }
-                .take((limit - selected.size).coerceAtLeast(0))
-                .forEach { selected.add(it.id) }
-        }
         return ordered.filter { it.id in selected }
-    }
-
-    private fun List<SearchResult>.filterToToday(selected: MutableSet<String>) {
-        forEach { result ->
-            if (result.calendar?.let { CalendarTimes.overlaps(event = it, start = startsToday, end = startsTomorrow, zone = zone) } == true) {
-                selected.add(result.id)
-            }
-        }
     }
 
     fun indicators(visible: List<SearchResult>): Map<String, CalendarIndicator> {
@@ -109,11 +98,12 @@ internal class CalendarTimeline(
                 val untilStart = start - now
                 val timedOngoing = showAgenda && ongoing && !event.allDay
                 val accent = when {
+                    showAgenda && !event.allDay && recentlyFinished(result) -> EventAccent.FINISHED
                     timedOngoing && display.highlightOngoing -> EventAccent.ONGOING
                     showAgenda && !event.allDay && untilStart in 1..soonWindow -> EventAccent.UPCOMING
                     else -> EventAccent.DEFAULT
                 }
-                val progress = if (timedOngoing && display.showProgress) (now - start).toFloat() / (end - start) else null
+                val progress = if (timedOngoing) (now - start).toFloat() / (end - start) else null
                 val elapsed = now - end
                 val status = when {
                     result == nearest -> CalendarEventStatus.Countdown(Duration.ofMillis(untilStart))

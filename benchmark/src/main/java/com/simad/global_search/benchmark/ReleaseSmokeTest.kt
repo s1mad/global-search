@@ -22,7 +22,7 @@ class ReleaseSmokeTest {
             Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
                 .setClassName(
                     SEARCH_PACKAGE,
-                    "$SEARCH_PACKAGE.SearchActivity",
+                    SEARCH_ACTIVITY,
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
         device.searchInput()

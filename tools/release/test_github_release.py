@@ -66,7 +66,7 @@ def mock_gh(args):
         state["counter_updates"] = state.get("counter_updates", 0) + 1
         new_head = state["updated_head"]
         pr["head"]["sha"] = new_head
-        state["files"][new_head] = state["files"][head] + [addition["path"]]
+        state["files"][new_head] = sorted({*state["files"][head], addition["path"]})
         state["contents"][new_head] = {
             **state["contents"][head],
             addition["path"]: base64.b64decode(addition["contents"]).decode(),
@@ -154,7 +154,7 @@ class ReleaseTest(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.name", "Release Test")
         self.git("config", "user.email", "test@example.invalid")
-        self.set_version("0.1.0", "1")
+        self.set_version("0.0.1", "1")
         self.bootstrap = self.commit("Initialize version metadata")
         self.target = self.commit("Advance master before the first release")
         self.state = self.root / ".state.json"
@@ -207,35 +207,52 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(result.returncode == 0, status == 0, result.stderr)
         return self.output.read_text()
 
-    def test_bootstrap_pins_dispatch_commit_and_ignores_nightly(self):
+    def nightly(self, code, **changes):
+        return {
+            "tag_name": "nightly", "draft": False, "prerelease": True,
+            "author": {"login": "release[bot]"},
+            "body": f"Nightly build\n\n<!-- global-search-nightly:{self.target}:{code} -->",
+            **changes,
+        }
+
+    def test_source_version_only_allows_preparing_a_release_pr(self):
         self.state.write_text(json.dumps({
-            "releases": [{"tag_name": "v99.0.0-nightly.1", "draft": False, "prerelease": True}],
-            "tags": {"v99.0.0": self.bootstrap, "v99.0.0-nightly.1": self.target},
+            "releases": [self.nightly(2)],
+            "tags": {"v99.0.0": self.bootstrap, "nightly": self.target},
         }))
-        self.assertEqual(self.run_release("pending"), f"sha={self.target}\nbootstrap=true\n")
-        self.assertEqual(self.run_release("version"), "value=0.1.0\ncode=1\n")
-        release = {"RELEASE_VERSION": "0.1.0", "RELEASE_SHA": self.target}
-        self.run_release("draft", **release)
-        later = self.commit("Advance master after reservation")
-        self.assertEqual(
-            self.run_release("pending", GITHUB_SHA=later, GITHUB_RUN_ID="124"),
-            f"sha={self.target}\nbootstrap=true\n",
-        )
-        self.git("checkout", "--detach", self.target)
-        self.run_release("draft", GITHUB_RUN_ID="124", **release)
-        self.assertEqual(len(json.loads(self.state.read_text())["releases"]), 2)
-        apk = self.root / "global-search-0.1.0.apk"
-        apk.write_bytes(b"mock artifact")
-        self.run_release("publish", APK_PATH=str(apk), **release)
-
-        self.git("reset", "--hard", later)
-        self.assertEqual(self.run_release("pending", GITHUB_RUN_ID="124"), "complete=true\n")
-        self.assertEqual(self.run_release("pending", GITHUB_RUN_ID="125"), "")
-        self.assertEqual(json.loads(self.state.read_text())["publishes"], 1)
-
-    def test_bootstrap_rejects_an_occupied_stable_tag(self):
-        self.state.write_text(json.dumps({"tags": {"v0.1.0": self.bootstrap}}))
+        self.assertEqual(self.run_release("pending"), "")
+        self.assertEqual(self.run_release("version"), "value=0.0.1\ncode=1\n")
+        release = {"RELEASE_VERSION": "0.0.1", "RELEASE_SHA": self.target}
+        self.run_release("draft", status=1, **release)
+        self.run_release("publish", status=1, **release)
+        self.state.write_text(json.dumps({"tags": {"v0.0.1": self.target}}))
         self.run_release("pending", status=1)
+
+    def test_reads_only_a_trusted_published_nightly_code(self):
+        self.state.write_text(json.dumps({"releases": [self.nightly(99, tag_name="nightly-old")]}))
+        result = self.run_release_output("nightly-code")
+        self.assertEqual(result, "0\n")
+        self.state.write_text(json.dumps({"releases": [self.nightly(2)]}))
+        self.assertEqual(self.run_release_output("nightly-code"), "2\n")
+        marker = self.nightly(2)["body"]
+        invalid = (
+            self.nightly(2, draft=True),
+            self.nightly(2, prerelease=False),
+            self.nightly(2, author={"login": "github-actions[bot]"}),
+            self.nightly(2, body="Missing marker"),
+            self.nightly(2, body=f"{marker}\n{marker}"),
+            self.nightly(2, body="<!-- global-search-nightly:invalid:2 -->"),
+            self.nightly("02"), self.nightly("2100000001"),
+        )
+        for release in invalid:
+            with self.subTest(release=release):
+                self.state.write_text(json.dumps({"releases": [release]}))
+                self.run_release("nightly-code", status=1)
+
+    def run_release_output(self, command):
+        return subprocess.check_output(
+            ["bash", str(SCRIPT), command], cwd=self.root, env=self.env, text=True,
+        )
 
     def test_metadata_checks_manifest_and_android_limit(self):
         for code in ("0", "01", "2100000001", "99999999999"):
@@ -263,7 +280,7 @@ class ReleaseTest(unittest.TestCase):
             },
             "files": {head: METADATA_FILES[:]},
             "contents": {
-                self.target: {"version.txt": "0.1.0\n", "version-code.txt": base_code + "\n"},
+                self.target: {"version.txt": "0.0.1\n", "version-code.txt": base_code + "\n"},
                 head: {"version.txt": version + "\n", ".release-please-manifest.json": json.dumps({".": version})},
             },
             "updated_head": "c" * 40,
@@ -288,6 +305,26 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(state["merges"], 1)
         self.assertEqual(state["merge_message"], "<!-- release-run:123 -->")
 
+    def test_nightly_advancing_refreshes_the_open_release_pr_once(self):
+        state = self.prepare_pr("0.1.0")
+        state["check_state"] = "FAILURE"
+        self.state.write_text(json.dumps(state))
+        self.run_release("merge", status=1)
+        state = json.loads(self.state.read_text())
+        self.assertEqual(state["contents"][state["updated_head"]]["version-code.txt"], "2\n")
+
+        state.update(releases=[self.nightly(2)], updated_head="e" * 40)
+        self.state.write_text(json.dumps(state))
+        self.run_release("merge", status=1)
+        state = json.loads(self.state.read_text())
+        self.assertEqual(state["contents"][state["updated_head"]]["version-code.txt"], "3\n")
+        self.assertEqual(state["counter_updates"], 2)
+
+        state["check_state"] = "SUCCESS"
+        self.state.write_text(json.dumps(state))
+        self.assertEqual(self.run_release("merge"), f"sha={state['merge_sha']}\n")
+        self.assertEqual(json.loads(self.state.read_text())["counter_updates"], 2)
+
     def test_retry_rejects_a_release_pr_based_on_newer_master(self):
         self.state.write_text(json.dumps(self.prepare_pr()))
         self.run_release("merge", status=1, GITHUB_RUN_ATTEMPT="2", GITHUB_SHA=self.bootstrap)
@@ -310,21 +347,30 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(state["check_responses"], [])
 
     def test_merged_release_retries_use_the_same_commit_and_clear_the_label(self):
-        self.set_version("3.0.0", "2")
-        merged = self.commit("chore(master): release 3.0.0")
+        self.set_version("0.1.0", "3")
+        merged = self.commit("chore(master): release 0.1.0")
         latest = self.commit("Advance master after release PR")
-        state = self.prepare_pr("3.0.0")
+        state = self.prepare_pr("0.1.0")
+        state["releases"] = [self.nightly(2)]
         state["pr"].update(state="closed", merge_commit_sha=merged, merged_at="2026-01-01")
         self.state.write_text(json.dumps(state))
         self.assertEqual(self.run_release("pending", GITHUB_SHA=latest), f"sha={merged}\n")
         self.git("checkout", "--detach", merged)
-        self.assertEqual(self.run_release("version"), "value=3.0.0\ncode=2\n")
-        release = {"RELEASE_VERSION": "3.0.0", "RELEASE_SHA": merged}
+        self.assertEqual(self.run_release("version"), "value=0.1.0\ncode=3\n")
+        release = {"RELEASE_VERSION": "0.1.0", "RELEASE_SHA": merged}
         self.run_release("draft", **release)
         self.git("reset", "--hard", latest)
         self.assertEqual(self.run_release("pending", GITHUB_SHA=latest), f"sha={merged}\n")
-        apk = self.root / "global-search-3.0.0.apk"
+        apk = self.root / "global-search-0.1.0.apk"
         apk.write_bytes(b"mock artifact")
+        state = json.loads(self.state.read_text())
+        state["releases"][0] = self.nightly(3)
+        self.state.write_text(json.dumps(state))
+        self.run_release("pending", status=1, GITHUB_SHA=latest)
+        self.run_release("publish", status=1, APK_PATH=str(apk), **release)
+        self.assertNotIn("publishes", json.loads(self.state.read_text()))
+        state["releases"][0] = self.nightly(2)
+        self.state.write_text(json.dumps(state))
         self.run_release("publish", APK_PATH=str(apk), **release)
 
         state = json.loads(self.state.read_text())
@@ -369,27 +415,33 @@ class ReleaseTest(unittest.TestCase):
         self.run_release("pending", status=1, **retry)
         self.assertEqual(json.loads(self.state.read_text())["publishes"], 1)
 
-    def test_bootstrap_refuses_foreign_draft_and_unexpected_assets(self):
+    def test_first_stable_refuses_foreign_draft_and_unexpected_assets(self):
+        self.set_version("0.1.0", "2")
+        merged = self.commit("chore(master): release 0.1.0")
+        later = self.commit("Subsequent change on master")
+        state = self.prepare_pr("0.1.0")
+        state["pr"].update(state="closed", merge_commit_sha=merged, merged_at="2026-01-01")
         foreign = {
-            "id": 10, "tag_name": "v0.1.0", "target_commitish": self.bootstrap, "draft": True,
+            "id": 10, "tag_name": "v0.1.0", "target_commitish": later, "draft": True,
             "prerelease": False, "author": {"login": "github-actions[bot]"}, "assets": [],
             "body": "Foreign draft",
         }
         for author, body in (
-            ("github-actions[bot]", f"<!-- global-search-stable:v0.1.0:{self.bootstrap} -->"),
+            ("github-actions[bot]", f"<!-- global-search-stable:v0.1.0:{later} -->"),
             ("release[bot]", "Draft without the stable release marker"),
         ):
             with self.subTest(author=author):
-                state = {"releases": [{**foreign, "author": {"login": author}, "body": body}]}
+                state["releases"] = [{**foreign, "author": {"login": author}, "body": body}]
                 self.state.write_text(json.dumps(state))
                 self.run_release("pending", status=1)
-                self.git("checkout", "--detach", self.bootstrap)
-                self.run_release("draft", status=1, RELEASE_VERSION="0.1.0", RELEASE_SHA=self.bootstrap)
-                self.git("reset", "--hard", self.target)
+                self.git("checkout", "--detach", later)
+                self.run_release("draft", status=1, RELEASE_VERSION="0.1.0", RELEASE_SHA=later)
+                self.git("reset", "--hard", merged)
                 self.assertEqual(json.loads(self.state.read_text())["releases"], state["releases"])
 
-        self.state.write_text("{}")
-        release = {"RELEASE_VERSION": "0.1.0", "RELEASE_SHA": self.target}
+        state["releases"] = []
+        self.state.write_text(json.dumps(state))
+        release = {"RELEASE_VERSION": "0.1.0", "RELEASE_SHA": merged}
         self.run_release("draft", **release)
         clean = json.loads(self.state.read_text())
         state = json.loads(self.state.read_text())

@@ -5,6 +5,7 @@ release_branch=release-please--branches--master
 stable_version='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 commit_sha='^[a-f0-9]{40}$'
 max_code=2100000000
+source_version=0.0.1
 
 fail() {
   echo "$*" >&2
@@ -43,6 +44,28 @@ find_release() {
       flatten | map(select(.tag_name == $tag)) |
       if length > 1 then error("Multiple releases use " + $tag) else .[0] end
     '
+}
+
+nightly_version_code() {
+  local release code
+  release=$(find_release nightly) || return
+  if [[ "$release" == null ]]; then
+    printf '0\n'
+    return
+  fi
+  code=$(jq -er --arg actor "${APP_SLUG:?}[bot]" '
+    select(.draft == false and .prerelease == true and .author.login == $actor) |
+    (.body // "") | split("\n") | map(select(contains("<!-- global-search-nightly:"))) |
+    select(length == 1) | .[0] |
+    capture("^<!-- global-search-nightly:[0-9a-f]{40}:(?<code>[1-9][0-9]{0,9}) -->$").code
+  ' <<< "$release") || fail "The Nightly release has invalid version metadata."
+  version_code "$code"
+}
+
+next_version_code() {
+  local stable=$1 nightly
+  nightly=$(nightly_version_code) || return
+  version_code "$(( (stable > nightly ? stable : nightly) + 1 ))"
 }
 
 tag_sha() {
@@ -113,6 +136,17 @@ pending_release() {
       return
     fi
   fi
+  if [[ "$version" == "$source_version" ]]; then
+    local source_tag
+    source_tag=$(tag_sha "v$version")
+    [[ "$code" == 1 && "$current_release" == null && -z "$source_tag" ]] ||
+      fail "The source version must have code 1 and no release or tag."
+    if [[ "$retry" == true && "${GITHUB_SHA:?}" != "$(git rev-parse HEAD)" ]]; then
+      fail "Master has advanced since this run started. Start a new Release Android run."
+    fi
+    return
+  fi
+
   if [[ "$current_release" != null ]]; then
     release_commit=$(jq -er '.target_commitish | select(test("^[a-f0-9]{40}$"))' <<< "$current_release")
     RELEASE_VERSION="$version" RELEASE_SHA="$release_commit" stable_release_id <<< "$current_release" >/dev/null
@@ -120,11 +154,6 @@ pending_release() {
       fail "The release commit must be in master history."
     [[ "$(version_metadata "$release_commit")" == "$metadata" ]] ||
       fail "The release commit has different Android version metadata."
-  elif [[ "$version" == 0.1.0 && "$code" == 1 ]]; then
-    release_commit="${GITHUB_SHA:?}"
-    [[ "$release_commit" =~ $commit_sha ]]
-    git merge-base --is-ancestor "$release_commit" HEAD
-    [[ "$(version_metadata "$release_commit")" == "$metadata" ]]
   else
     release_commit=$(git log --first-parent -1 --format=%H -- version.txt version-code.txt)
   fi
@@ -137,19 +166,17 @@ pending_release() {
     fail "This run started from an older master and has no current release. Start a new Release Android run."
   fi
 
-  if [[ "$version" != 0.1.0 || "$code" != 1 ]]; then
-    [[ "$release_commit" == "$(git log --first-parent -1 --format=%H -- version.txt version-code.txt)" ]]
-    pr=$(find_merged_pr "$release_commit" "$version")
-    local previous_version previous_code changes
-    changes=$(git diff --name-status --no-renames "$release_commit^" "$release_commit")
-    [[ "$changes" == $'M\t.release-please-manifest.json\nM\tCHANGELOG.md\nM\tversion-code.txt\nM\tversion.txt' ]] ||
-      fail "The merged release PR changed an invalid set of files."
-    [[ "$(version_metadata "$release_commit")" == "$metadata" ]]
-    metadata=$(version_metadata "$release_commit^")
-    read -r previous_version previous_code <<< "$metadata"
-    verify_version_advance "$previous_version" "$version"
-    ((code == previous_code + 1)) || fail "The merged release must increment version-code.txt by one."
-  fi
+  [[ "$release_commit" == "$(git log --first-parent -1 --format=%H -- version.txt version-code.txt)" ]]
+  pr=$(find_merged_pr "$release_commit" "$version")
+  local previous_version previous_code changes
+  changes=$(git diff --name-status --no-renames "$release_commit^" "$release_commit")
+  [[ "$changes" == $'M\t.release-please-manifest.json\nM\tCHANGELOG.md\nM\tversion-code.txt\nM\tversion.txt' ]] ||
+    fail "The merged release PR changed an invalid set of files."
+  [[ "$(version_metadata "$release_commit")" == "$metadata" ]]
+  metadata=$(version_metadata "$release_commit^")
+  read -r previous_version previous_code <<< "$metadata"
+  verify_version_advance "$previous_version" "$version"
+  ((code > previous_code)) || fail "The merged release must advance version-code.txt."
 
   if jq -e 'type == "object" and .draft == false' <<< "$current_release" >/dev/null; then
     [[ "$(tag_sha "v$version")" == "$release_commit" ]]
@@ -162,18 +189,17 @@ pending_release() {
     return
   fi
 
+  [[ "$code" == "$(next_version_code "$previous_code")" ]] ||
+    fail "The merged stable release code does not follow the latest published Android code."
   verify_tag "v$version" "$release_commit"
   echo "sha=$release_commit" >> "$GITHUB_OUTPUT"
-  if [[ "$version" == 0.1.0 && "$code" == 1 ]]; then
-    echo "bootstrap=true" >> "$GITHUB_OUTPUT"
-  fi
 }
 
 read_remote_file() {
   gh api "$api/contents/$2?ref=$1" --jq '.content' | base64 --decode
 }
 
-add_version_code() {
+write_release_code() {
   local head=$1 code=$2 payload
   payload=$(jq -n --arg repo "$GITHUB_REPOSITORY" --arg branch "$release_branch" \
     --arg head "$head" --arg contents "$(printf '%s\n' "$code" | base64)" '
@@ -239,9 +265,16 @@ merge_release_pr() {
 
   code=$(read_remote_file "$base" version-code.txt)
   old_code=$(version_code "$code")
-  next_code=$(version_code "$((old_code + 1))")
-  if [[ "$(jq length <<< "$files")" == 3 ]]; then
-    head=$(add_version_code "$head" "$next_code")
+  next_code=$(next_version_code "$old_code")
+  code=$old_code
+  if [[ "$(jq length <<< "$files")" == 4 ]]; then
+    code=$(read_remote_file "$head" version-code.txt)
+    code=$(version_code "$code")
+    ((code > old_code && code <= next_code)) ||
+      fail "The release PR has an invalid Android version code."
+  fi
+  if ((code < next_code)); then
+    head=$(write_release_code "$head" "$next_code")
     [[ "$head" =~ $commit_sha ]]
     files=$(release_pr_files "$base" "$head")
   fi
@@ -254,7 +287,7 @@ merge_release_pr() {
     ' >/dev/null
   code=$(read_remote_file "$head" version-code.txt)
   [[ "$(version_code "$code")" == "$next_code" ]] ||
-    fail "The release PR must increment version-code.txt by one."
+    fail "The release PR must use the next Android version code."
 
   for ((attempt = 0; attempt < 120; attempt++)); do
     pr=$(gh api "$api/pulls/$number")
@@ -311,6 +344,7 @@ stable_release_id() {
 reserve_draft() {
   local tag release id notes body marker identity
   tag="v${RELEASE_VERSION:?}"
+  [[ "$RELEASE_VERSION" != "$source_version" ]] || fail "The source version cannot be published."
   [[ "$(git rev-parse HEAD)" == "${RELEASE_SHA:?}" ]]
   verify_tag "$tag" "$RELEASE_SHA"
   release=$(find_release "$tag")
@@ -341,8 +375,15 @@ reserve_draft() {
 }
 
 publish_release() {
-  local tag apk release id digest asset_digest pr
+  local tag apk release id digest asset_digest pr metadata version code nightly
   tag="v${RELEASE_VERSION:?}"
+  [[ "$RELEASE_VERSION" != "$source_version" ]] || fail "The source version cannot be published."
+  metadata=$(version_metadata "${RELEASE_SHA:?}")
+  read -r version code <<< "$metadata"
+  [[ "$version" == "$RELEASE_VERSION" ]] || fail "The release version differs from the commit metadata."
+  pr=$(find_merged_pr "$RELEASE_SHA" "$RELEASE_VERSION")
+  nightly=$(nightly_version_code)
+  ((code > nightly)) || fail "The stable release code must exceed the published Nightly code."
   apk="${APK_PATH:?}"
   [[ "${apk##*/}" == "global-search-$RELEASE_VERSION.apk" ]] ||
     fail "The signed APK has an unexpected file name."
@@ -365,14 +406,12 @@ publish_release() {
   [[ "$(stable_release_id false <<< "$release")" == "$id" ]]
   jq -er .html_url <<< "$release"
   [[ "$(tag_sha "$tag")" == "$RELEASE_SHA" ]]
-  if [[ "$RELEASE_VERSION" != 0.1.0 ]]; then
-    pr=$(find_merged_pr "$RELEASE_SHA" "$RELEASE_VERSION")
-    mark_tagged "$pr"
-  fi
+  mark_tagged "$pr"
 }
 
 case "${1:?}" in
   pending) pending_release ;;
+  nightly-code) nightly_version_code ;;
   merge) merge_release_pr ;;
   version)
     metadata=$(version_metadata HEAD)

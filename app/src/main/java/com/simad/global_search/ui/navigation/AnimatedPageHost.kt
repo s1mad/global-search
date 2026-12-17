@@ -29,7 +29,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -88,11 +92,15 @@ internal fun <Route : NavKey> AnimatedPageHost(
     sessionId: Int? = null,
     onRootBack: (() -> Unit)? = null,
     entryDecorators: List<NavEntryDecorator<Route>> = emptyList(),
+    keepKeyboardBetween: (Route, Route) -> Boolean = { _, _ -> false },
     content: @Composable (Route, () -> Unit) -> Unit,
 ) {
     val parentActive = LocalScreenActive.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val latestRootBack by rememberUpdatedState(onRootBack)
+    val latestKeepKeyboardBetween by rememberUpdatedState(keepKeyboardBetween)
+    val keyboard = LocalSoftwareKeyboardController.current
+    val view = LocalView.current
     val current = backStack.last()
     val scope = key(sessionId) { rememberCoroutineScope() }
     val corners = rememberScreenCorners()
@@ -124,11 +132,18 @@ internal fun <Route : NavKey> AnimatedPageHost(
         }
         transitions.backInProgress = true
         val preview = BackPreview(stack)
+        var openedKeyboardForPreview = false
         try {
             if (previewGesture && backAnimation) {
                 transitions.visiblePage = preview.departing
                 transitions.forwardPage = null
                 transitions.backPreview = preview
+                if (latestKeepKeyboardBetween(preview.departing, preview.destination) &&
+                    ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == false
+                ) {
+                    openedKeyboardForPreview = true
+                    keyboard?.show()
+                }
             }
             collectEvents { if (backAnimation) preview.update(it) }
             withContext(NonCancellable) {
@@ -155,6 +170,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
             }
         } catch (cancelled: CancellationException) {
             if (transitions.backPreview === preview && backAnimation && backStack.toList() == stack) {
+                if (openedKeyboardForPreview) keyboard?.hide()
                 withContext(NonCancellable) {
                     withAnimationEnabled({ backAnimation }) {
                         animate(
@@ -182,7 +198,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
     }
 
     val latestContent by rememberUpdatedState(content)
-    val latestBack by rememberUpdatedState(::requestBack)
+    val latestBack by key(sessionId) { rememberUpdatedState(::requestBack) }
     val pagesInStack = backStack.toList()
     val entries = rememberDecoratedNavEntries(
         entries = remember(pagesInStack, sessionId) {
@@ -255,6 +271,11 @@ internal fun <Route : NavKey> AnimatedPageHost(
             key(entry.contentKey) {
                 val active = parentActive && lifecycle == Lifecycle.State.RESUMED &&
                     preview == null && forward == null && page == current
+                val receivingInput = parentActive && lifecycle == Lifecycle.State.RESUMED && when {
+                    preview?.committed == true -> page == preview.destination && keepKeyboardBetween(preview.departing, page)
+                    forward != null -> page == forward.destination && keepKeyboardBetween(transitions.visiblePage, page)
+                    else -> false
+                }
                 val motion = when {
                     preview?.departing == page -> {
                         Modifier.graphicsLayer {
@@ -302,7 +323,10 @@ internal fun <Route : NavKey> AnimatedPageHost(
                             motion,
                         ).background(MaterialTheme.colorScheme.background),
                 ) {
-                    CompositionLocalProvider(LocalScreenActive provides active) {
+                    CompositionLocalProvider(
+                        LocalScreenActive provides active,
+                        LocalScreenReceivingInput provides receivingInput,
+                    ) {
                         entry.Content()
                     }
                     if (!active) {

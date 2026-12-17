@@ -20,7 +20,7 @@ class AliasDraftTest {
         assertEquals(listOf("Alpha", "", " Beta "), cleared.fields.map { it.text })
         assertTrue(cleared.fields.none { it.id == trailing })
 
-        val removed = cleared.removeEmpty(earlier)
+        val removed = cleared.remove(earlier)
         assertEquals(listOf("Alpha", " Beta "), removed.fields.map { it.text })
         val refilled = removed.edit(id = removed.fields.last().id, text = "Gamma", focusedId = null)
         assertEquals(listOf("Alpha", "Gamma", ""), refilled.fields.map { it.text })
@@ -28,9 +28,17 @@ class AliasDraftTest {
     }
 
     @Test
+    fun deletingTheFirstNamePreservesTheOtherFields() {
+        val opened = AliasDraft.open(listOf("Zulu", "Alpha", "Beta"))
+        val removed = opened.remove(opened.fields.first().id)
+        assertEquals(opened.fields.drop(1), removed.fields)
+        assertEquals(opened.nextId, removed.nextId)
+    }
+
+    @Test
     fun deletingTheOnlyEmptyFieldAllowsAddingItAgain() {
         val opened = AliasDraft.open(emptyList())
-        val removed = opened.removeEmpty(opened.fields.single().id)
+        val removed = opened.remove(opened.fields.single().id)
         assertTrue(removed.fields.isEmpty())
         assertTrue(removed.canAddEmpty)
         val added = removed.addEmpty()

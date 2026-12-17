@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -24,7 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import com.simad.global_search.R
@@ -39,6 +43,7 @@ import com.simad.global_search.feature.settings.ui.components.SettingsTextField
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.AppTileIcon
 import com.simad.global_search.ui.navigation.LocalScreenActive
+import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.animationsEnabled
@@ -49,7 +54,6 @@ internal fun AppAliasesPage(
     state: SettingsUiState,
     onEvent: (SettingsEvent) -> Unit,
     onBack: () -> Unit,
-    focusEmptyName: Boolean,
 ) {
     val app = state.device.apps.find { it.component.flattenToString() == destination.componentId }
         ?: ComponentName.unflattenFromString(destination.componentId)?.let {
@@ -64,7 +68,6 @@ internal fun AppAliasesPage(
         values = state.preferences.aliases[app.component.packageName].orEmpty(),
         onBack = onBack,
         onNamesChanged = { onEvent(SettingsEvent.Aliases(packageName = app.component.packageName, names = it)) },
-        focusEmptyName = focusEmptyName,
     )
 }
 
@@ -74,17 +77,28 @@ private fun AliasEditor(
     values: List<String>,
     onBack: () -> Unit,
     onNamesChanged: (List<String>) -> Unit,
-    focusEmptyName: Boolean,
 ) {
     var draft by rememberSaveable(app.component, stateSaver = AliasDraft.Saver) {
         mutableStateOf(AliasDraft.open(values))
     }
     var focusedId by rememberSaveable(app.component) {
-        mutableStateOf(if (focusEmptyName && values.isEmpty()) draft.fields.firstOrNull()?.id else null)
+        mutableStateOf(draft.fields.lastOrNull()?.id)
     }
     var requestedFocus by remember(app.component) { mutableStateOf(focusedId) }
-    val active = LocalScreenActive.current
+    val receivingInput = LocalScreenReceivingInput.current
+    val active = LocalScreenActive.current || receivingInput
+    val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
+
+    fun focusField(id: Int?) {
+        focusedId = id
+        requestedFocus = id
+        if (id != null) {
+            val index = draft.fields.indexOfFirst { it.id == id }
+            val listIndex = draft.fields.lastIndex - index + if (draft.canAddEmpty) 1 else 0
+            if (listState.layoutInfo.visibleItemsInfo.none { it.key == id }) listState.requestScrollToItem(listIndex)
+        }
+    }
     SettingsPageLayout(
         title = stringResource(R.string.alternative_names),
         onBack = onBack,
@@ -123,9 +137,7 @@ private fun AliasEditor(
                     FilledTonalButton(
                         onClick = {
                             draft = draft.addEmpty()
-                            focusedId = draft.fields.last().id
-                            requestedFocus = focusedId
-                            listState.requestScrollToItem(index = 0)
+                            focusField(draft.fields.last().id)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -142,7 +154,6 @@ private fun AliasEditor(
                 key = { it.id },
             ) { field ->
                 val focus = remember { FocusRequester() }
-                val empty = field.text.isEmpty()
                 var input by rememberSaveable(stateSaver = TextFieldValue.Saver) {
                     mutableStateOf(TextFieldValue(field.text))
                 }
@@ -163,6 +174,11 @@ private fun AliasEditor(
                     value = input,
                     onValueChange = ::update,
                     focusRequester = focus,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = {
+                        val index = draft.fields.indexOfFirst { it.id == field.id }
+                        draft.fields.getOrNull(index + 1)?.let { focusField(it.id) }
+                    }),
                     onFocused = { focusedId = field.id },
                     modifier = if (animationsEnabled(AnimationType.APPEARANCE)) {
                         Modifier.animateItem(fadeInSpec = tween(110), fadeOutSpec = tween(85), placementSpec = AppMotion.spatial())
@@ -170,26 +186,22 @@ private fun AliasEditor(
                         Modifier
                     },
                     placeholder = stringResource(R.string.alias_placeholder),
-                    clearDescription = stringResource(
-                        if (empty) R.string.alias_remove_field else R.string.alias_clear_name,
-                    ),
+                    clearDescription = stringResource(R.string.alias_remove_field),
                     onClear = {
-                        if (empty) {
-                            val index = draft.fields.indexOfFirst { it.id == field.id }
-                            draft = draft.removeEmpty(field.id)
-                            if (focusedId == field.id) {
-                                focusedId = draft.fields.getOrNull(index.coerceAtMost(draft.fields.lastIndex))?.id
-                                requestedFocus = focusedId
-                            }
-                        } else {
-                            update(TextFieldValue())
+                        val index = draft.fields.indexOfFirst { it.id == field.id }
+                        if (index >= 0) {
+                            draft = draft.remove(field.id)
+                            onNamesChanged(draft.fields.map(AliasInput::text))
+                            focusField((draft.fields.getOrNull(index) ?: draft.fields.lastOrNull())?.id)
                         }
                     },
                 )
                 LaunchedEffect(active, requestedFocus) {
                     if (active && requestedFocus == field.id) {
-                        focus.requestFocus()
-                        requestedFocus = null
+                        if (focus.requestFocus()) {
+                            keyboard?.show()
+                            requestedFocus = null
+                        }
                     }
                 }
             }

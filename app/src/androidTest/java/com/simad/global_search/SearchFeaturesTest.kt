@@ -1,5 +1,6 @@
 package com.simad.global_search
 
+import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.SystemClock
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -744,7 +746,7 @@ class SearchFeaturesTest {
     }
 
     @Test
-    fun theAliasEditorOpenedFromSearchClosesOnTheFirstSystemBack() {
+    fun theAliasEditorOpenedFromSearchReturnsOnSystemBack() {
         val query = "apps: settings"
         val field = compose.onNode(hasSetTextAction())
         field.performTextReplacement(query)
@@ -752,14 +754,67 @@ class SearchFeaturesTest {
         compose.waitUntil(timeoutMillis = 5000) { compose.onNode(app).isDisplayed() }
         compose.onNode(app).performTouchInput { longClick() }
         compose.onNodeWithText("Alternative names").performClick()
-        compose.onNodeWithText("Done").assertIsDisplayed()
-        compose.waitUntil(timeoutMillis = 5000) { !imeVisible() }
+        val done = compose.onNodeWithText("Done")
+        compose.waitUntil(timeoutMillis = 5000) { done.isDisplayed() && imeVisible() }
+        field.assertIsFocused()
 
+        hideIme()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
 
         compose.waitUntil(timeoutMillis = 5000) { field.isDisplayed() && imeVisible() }
         field.assertTextEquals(query).assertIsFocused()
         compose.onNodeWithText("Alternative names").assertDoesNotExist()
+    }
+
+    @Test
+    fun predictiveBackFromAliasesShowsTheSearchKeyboardAndRestoresItOnCancel() = withAliases("com.android.settings", emptyList()) {
+        val query = "apps: settings"
+        compose.onNode(hasSetTextAction()).performTextReplacement(query)
+        val app = hasText("Settings") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.waitUntil(5000) { compose.onNode(app).isDisplayed() }
+        compose.onNode(app).performTouchInput { longClick() }
+        compose.onNodeWithText("Alternative names").performClick()
+        compose.onNode(hasSetTextAction()).assertIsFocused().performTextReplacement("  preserved  ")
+        val alias = compose.onNode(hasSetTextAction() and hasText("  preserved  "))
+        val search = compose.onNode(hasSetTextAction() and hasText(query))
+        val done = compose.onNodeWithText("Done")
+
+        fun preview() {
+            compose.runOnUiThread {
+                activity.onBackPressedDispatcher.dispatchOnBackStarted(
+                    androidx.activity.BackEventCompat(0f, 1000f, 0f, androidx.activity.BackEventCompat.EDGE_LEFT),
+                )
+                activity.onBackPressedDispatcher.dispatchOnBackProgressed(
+                    androidx.activity.BackEventCompat(360f, 1000f, 0.6f, androidx.activity.BackEventCompat.EDGE_LEFT),
+                )
+            }
+            compose.waitUntil(5000) { search.isDisplayed() && imeVisible() }
+            alias.assertIsFocused()
+        }
+
+        compose.waitUntil(5000) { imeVisible() }
+        preview()
+        compose.runOnUiThread { activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        search.assertDoesNotExist()
+        alias.assertIsFocused()
+        org.junit.Assert.assertTrue(imeVisible())
+
+        hideIme()
+        done.assertIsDisplayed()
+        preview()
+        compose.runOnUiThread { activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        compose.waitUntil(5000) { !imeVisible() }
+        search.assertDoesNotExist()
+        alias.assertIsFocused()
+
+        preview()
+        compose.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        search.assertIsFocused().assertTextEquals(query)
+        org.junit.Assert.assertTrue(imeVisible())
+        done.assertDoesNotExist()
+        waitForSavedAliases("com.android.settings", listOf("preserved"))
     }
 
     @Test
@@ -796,8 +851,9 @@ class SearchFeaturesTest {
         compose.onNodeWithText("Find an app").assertIsDisplayed()
         compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("Alternative names").assertIsDisplayed()
-        compose.waitUntil(timeoutMillis = 5000) { !imeVisible() }
-
+        compose.waitUntil(timeoutMillis = 5000) { imeVisible() }
+        field.assertIsFocused()
+        hideIme()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
 
         compose.onNodeWithText("Find an app").assertIsDisplayed()
@@ -809,6 +865,105 @@ class SearchFeaturesTest {
 
         compose.waitUntil(timeoutMillis = 5000) { field.isDisplayed() && imeVisible() }
         field.assertTextEquals(query).assertIsFocused()
+    }
+
+    @Test
+    fun aliasDoneReturnsHomeWithTheKeyboardOpen() = withAliases("com.android.chrome", emptyList()) {
+        val app = hasText("Chrome") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        compose.waitUntil(5000) { compose.onNode(app).isDisplayed() }
+        compose.onNode(app).performTouchInput { longClick() }
+        compose.onNodeWithText("Alternative names").performClick()
+        compose.waitUntil(5000) { imeVisible() }
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithText("Done").performTouchInput { click() }
+        compose.waitUntil(5000) { compose.onNode(app).isDisplayed() && imeVisible() }
+    }
+
+    @Test
+    fun aliasBackClosesEditorAfterKeyboardIsDismissed() = withAliases("com.android.chrome", emptyList()) {
+        val app = hasText("Chrome") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        compose.waitUntil(5000) { compose.onNode(app).isDisplayed() }
+        compose.onNode(app).performTouchInput { longClick() }
+        compose.onNodeWithText("Alternative names").performClick()
+        compose.onNode(hasSetTextAction()).performClick().performTextReplacement("map")
+        compose.waitUntil(5000) { imeVisible() }
+        hideIme()
+        compose.onNodeWithContentDescription("Back").performTouchInput { click() }
+        compose.waitUntil(5000) { compose.onNode(app).isDisplayed() }
+    }
+
+    @Test
+    fun aliasBackReturnsToPickerAfterKeyboardIsDismissed() = withAliases("com.android.chrome", emptyList()) {
+        openAppSettings()
+        compose.onNodeWithText("User aliases").performClick()
+        compose.onNodeWithText("Chrome").performClick()
+        compose.onNode(hasSetTextAction()).performClick().performTextReplacement("map")
+        compose.waitUntil(5000) { imeVisible() }
+        hideIme()
+        compose.onNodeWithContentDescription("Back").performTouchInput { click() }
+        val picker = compose.onNodeWithText("Find an app")
+        val editor = compose.onAllNodesWithText("Alternative names")
+        compose.waitUntil(5000) { picker.isDisplayed() && editor.fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun aliasButtonsKeepTheKeyboardVisibleAfterWarmLaunch() = withAliases("com.android.settings", emptyList()) {
+        val query = "apps: settings"
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.startActivity(
+            Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
+                .setClass(context, SearchActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(SearchManager.QUERY, query),
+        )
+        val search = compose.onNode(hasSetTextAction())
+        val app = hasText("Settings") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        compose.waitUntil(5000) { compose.onNode(app).isDisplayed() && imeVisible() }
+        search.assertTextEquals(query)
+        compose.runOnIdle { org.junit.Assert.assertEquals(query, activity.intent.getStringExtra(SearchManager.QUERY)) }
+
+        val done = compose.onNodeWithText("Done")
+        val back = compose.onNodeWithContentDescription("Back")
+        val view = activity.window.decorView
+        val keyboardFrames = mutableListOf<Int>()
+        val observer = ViewTreeObserver.OnPreDrawListener {
+            keyboardFrames.add(view.rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0)
+            true
+        }
+        compose.runOnUiThread { view.viewTreeObserver.addOnPreDrawListener(observer) }
+        try {
+            for (close in listOf(done, back)) {
+                compose.onNode(app).performTouchInput { longClick() }
+                compose.onNodeWithText("Alternative names").performClick()
+                compose.waitUntil(5000) { done.isDisplayed() && imeVisible() }
+                compose.onNode(hasSetTextAction()).assertIsFocused()
+                close.performTouchInput { click() }
+                compose.waitUntil(5000) { compose.onAllNodesWithText("Alternative names").fetchSemanticsNodes().isEmpty() && imeVisible() }
+                search.assertTextEquals(query).assertIsFocused()
+            }
+        } finally {
+            compose.runOnUiThread { view.viewTreeObserver.removeOnPreDrawListener(observer) }
+        }
+        org.junit.Assert.assertTrue("Keyboard heights were $keyboardFrames", keyboardFrames.isNotEmpty() && keyboardFrames.all { it > 0 })
+    }
+
+    @Test
+    fun aliasImeNextKeepsKeyboardOpenAndDoneReturnsToSearch() = withAliases("com.android.settings", emptyList()) {
+        val query = "apps: settings"
+        compose.onNode(hasSetTextAction()).performTextReplacement(query)
+        val app = hasText("Settings") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        compose.waitUntil(5000) { compose.onNode(app).isDisplayed() }
+        compose.onNode(app).performTouchInput { longClick() }
+        compose.onNodeWithText("Alternative names").performClick()
+        val field = compose.onNode(hasSetTextAction())
+        field.assertIsFocused().performTextReplacement("  map  ")
+        compose.onNode(hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("  map  "))).performImeAction()
+        val empty = compose.onNode(hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        empty.assertIsFocused()
+        org.junit.Assert.assertTrue(imeVisible())
+        compose.onNodeWithText("Done").performClick()
+        compose.onNode(hasSetTextAction()).assertTextEquals(query)
+        waitForSavedAliases("com.android.settings", listOf("map"))
     }
 
     @Test
@@ -842,7 +997,7 @@ class SearchFeaturesTest {
 
         val zeta = "zzglobalzeta"
         val alpha = "zzglobalalpha"
-        field("").performClick().performTextReplacement("  $zeta  ")
+        field("").assertIsFocused().performTextReplacement("  $zeta  ")
         activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
         compose.waitForIdle()
         field("  $zeta  ").assertIsDisplayed()
@@ -867,7 +1022,7 @@ class SearchFeaturesTest {
                 field(zeta).fetchSemanticsNode().boundsInRoot.top,
         )
 
-        fun clearName(value: String) {
+        fun removeName(value: String) {
             field(value).performTouchInput {
                 click(
                     androidx.compose.ui.geometry
@@ -875,15 +1030,23 @@ class SearchFeaturesTest {
                 )
             }
         }
-        clearName(zeta)
-        field(zeta).assertDoesNotExist()
+        val selection = androidx.compose.ui.text
+            .TextRange(2)
+        field(alpha).performTouchInput { click() }.performTextInputSelection(selection)
+        removeName("Existing name")
+        field("Existing name").assertDoesNotExist()
+        field(alpha).assertIsFocused().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, selection),
+        )
+        field(zeta).assertIsDisplayed()
         field("").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Remove field").performClick()
+        org.junit.Assert.assertTrue(imeVisible())
+        removeName("")
         field("").assertDoesNotExist()
-        clearName(alpha)
-        field(alpha).assertDoesNotExist()
+        field(zeta).assertIsFocused()
         compose.onNodeWithText("Done").performClick()
         compose.onNode(hasSetTextAction()).assertIsFocused()
+        waitForSavedAliases("com.android.settings", listOf(alpha, zeta))
     }
 
     @Test
@@ -1996,6 +2159,13 @@ class SearchFeaturesTest {
             val saved = array?.let { values -> (0 until values.length()).map(values::getString) }.orEmpty()
             saved == expected
         }
+    }
+
+    private fun hideIme() {
+        compose.runOnUiThread {
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView).hide(WindowInsetsCompat.Type.ime())
+        }
+        compose.waitUntil(5000) { !imeVisible() }
     }
 
     private fun imeVisible(): Boolean {

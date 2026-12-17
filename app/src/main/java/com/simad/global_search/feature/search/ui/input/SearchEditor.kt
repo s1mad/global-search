@@ -34,6 +34,7 @@ import com.simad.global_search.core.search.MAX_SEARCH_QUERY_LENGTH
 import com.simad.global_search.feature.search.presentation.SearchCalculation
 import com.simad.global_search.feature.search.presentation.SearchDraft
 import com.simad.global_search.feature.search.presentation.SearchTextEdit
+import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
 
 internal class SearchEditorState(
     selectionState: MutableState<TextRange>,
@@ -132,14 +133,16 @@ internal fun SearchEditor(
     if (active && calculation.focusedDraftId == null && initialKeyboard != null) {
         SideEffect { initialKeyboard.requestFocusBeforeDraw { state.focus.requestFocus() } }
     }
-    LaunchedEffect(active, initialKeyboard, keyboardDismissal) {
-        if (active && calculation.focusedDraftId == null) {
+    val receivingInput = LocalScreenReceivingInput.current
+    val canRequestFocus = active || receivingInput
+    LaunchedEffect(canRequestFocus, initialKeyboard, keyboardDismissal) {
+        if (canRequestFocus && calculation.focusedDraftId == null) {
             keyboardDismissal.openAutomatically {
                 val focused = (
                     initialKeyboard?.pending == true &&
                         (initialKeyboard.focusedBeforeDraw || state.focus.requestFocus())
                 ) || run {
-                    withFrameNanos {}
+                    if (!receivingInput) withFrameNanos {}
                     state.focus.requestFocus()
                 }
                 keyboard?.show()

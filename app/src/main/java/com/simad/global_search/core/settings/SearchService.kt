@@ -15,7 +15,7 @@ sealed interface SearchServiceDestination {
 
     data class App(val componentId: String?) : SearchServiceDestination {
         internal val packageName: String?
-            get() = componentId?.substringBefore('/', missingDelimiterValue = "")?.takeIf(String::isNotEmpty)
+            get() = componentId?.takeIf { valid }?.substringBefore('/')
     }
 
     enum class Assistant(
@@ -77,9 +77,9 @@ data class SearchService(
         )
     }
 
-    internal fun withoutAppCustomTitle(): SearchService = when (destination) {
-        is SearchServiceDestination.App -> copy(title = destination.packageName.orEmpty(), localizedTitles = emptyMap())
-        else -> this
+    internal fun withoutAppCustomTitle(): SearchService {
+        val packageName = (destination as? SearchServiceDestination.App)?.packageName ?: return this
+        return copy(title = packageName, localizedTitles = emptyMap())
     }
 
     val valid: Boolean

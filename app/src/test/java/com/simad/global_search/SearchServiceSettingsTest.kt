@@ -32,8 +32,10 @@ class SearchServiceSettingsTest {
                 """{"searchServices":[{"id":"app","title":"Old shortcut","localizedTitles":{"ru":"Старое имя"},"handoff":"COPY_AND_OPEN_APP","appComponent":"app.test/.Main","enabled":true}]}""",
             ).preferences
         val app = old.searchServices.single()
-        assertEquals("app.test", app.titleFor("ru"))
         assertTrue(app.valid)
+        val missing = SettingsUiState(preferences = old).activeServices.single().presentation
+        assertEquals("app.test", missing.titleFor("ru"))
+        assertEquals("A", missing.icon.artwork.label("ru"))
 
         val edited = app.edit(displayedTitle = "Old shortcut", name = "Ignored", template = "", component = "app.next/.Next")
         val changed = SettingsChanges.apply(old, SettingsEvent.SaveService(edited))
@@ -48,6 +50,27 @@ class SearchServiceSettingsTest {
         val legacyExport = JsonObject(exported + ("searchServices" to JsonArray(listOf(JsonObject(exportedApp + ("title" to JsonPrimitive("Legacy name")))))))
         val reopened = PreferencesCodec.decodeImportedSettings(legacyExport.toString())
         assertEquals(changed.searchServices, reopened?.searchServices)
+    }
+
+    @Test
+    fun importedAppServicesWithoutValidComponentsKeepAnArchiveLabel() {
+        val defaults = PreferencesCodec.decodeSettings(null)
+        val exported = Json.parseToJsonElement(PreferencesCodec.encodeSettings(defaults)).jsonObject
+        val damaged = Json.parseToJsonElement(
+            """
+            [
+                {"id":"missing","title":"Old shortcut","localizedTitles":{"ru":"Imported label"},"handoff":"COPY_AND_OPEN_APP","enabled":true},
+                {"id":"malformed","title":"","handoff":"COPY_AND_OPEN_APP","appComponent":"example.missing","enabled":true},
+                {"id":"incomplete","title":"Incomplete shortcut","handoff":"COPY_AND_OPEN_APP","appComponent":"example.missing/","enabled":true}
+            ]
+            """.trimIndent(),
+        )
+        val imported = requireNotNull(PreferencesCodec.decodeImportedSettings(JsonObject(exported + ("searchServices" to damaged)).toString()))
+        assertTrue(imported.searchServices.isEmpty())
+        val previous = SettingsUiState(preferences = imported).previousServices
+        assertEquals(listOf("Old shortcut", "malformed", "Incomplete shortcut"), previous.map { it.presentation.titleFor("en") })
+        assertEquals("Imported label", previous.first().presentation.titleFor("ru"))
+        assertTrue(previous.all { !it.canRestore && it.canForget })
     }
 
     @Test

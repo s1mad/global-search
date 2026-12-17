@@ -17,6 +17,7 @@ import com.simad.global_search.core.settings.ResultExpansion
 import com.simad.global_search.core.settings.SearchLanguage
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
+import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.core.settings.ThemePalette
@@ -309,11 +310,12 @@ internal object SettingsCatalog {
         titleFor: (String) -> String = service::titleFor,
     ) = SettingsItem(
         id = "preset:${service.id}",
-        title = SettingsText {
-            titleFor(
-                it.resources.configuration.locales[0]
+        title = SettingsText { context ->
+            val title = titleFor(
+                context.resources.configuration.locales[0]
                     .language,
             )
+            if (title.isBlank() && service.destination is SearchServiceDestination.App) context.getString(R.string.copy_and_open_app) else title
         },
     )
 }

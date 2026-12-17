@@ -11,9 +11,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.simad.global_search.R
+import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
@@ -34,8 +35,12 @@ internal fun ServiceDetails(
     val previous = state.previousServices.find { it.service.id == id }
     val preset = if (active == null && previous == null) state.serviceCatalog.find { it.service.id == id } else null
     val presentation = active?.presentation ?: previous?.presentation ?: preset?.presentation
-    val title = presentation?.titleFor(LocalConfiguration.current.locales[0].language)
-        ?: stringResource(R.string.search_service_editor)
+    val service = active?.service ?: previous?.service ?: preset?.service
+    val title = if (service != null && presentation != null) {
+        SettingsCatalog.serviceItem(service, presentation::titleFor).title.resolve(LocalContext.current)
+    } else {
+        stringResource(R.string.search_service_editor)
+    }
     val icon = presentation?.icon
     val primary = when {
         active != null -> R.string.remove_search_service

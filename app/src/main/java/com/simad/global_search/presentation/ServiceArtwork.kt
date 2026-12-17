@@ -34,7 +34,8 @@ internal data class ServicePresentation(
 }
 
 internal fun SearchServiceDestination.App.installedApp(apps: List<AppEntry>): AppEntry? {
-    val component = componentId?.let(ComponentName::unflattenFromString) ?: return null
+    if (apps.isEmpty()) return null
+    val component = componentId?.takeIf { valid }?.let(ComponentName::unflattenFromString) ?: return null
     return apps.firstOrNull { it.component == component }
 }
 
@@ -45,9 +46,15 @@ internal fun presentService(
 ): ServicePresentation {
     val destination = service.destination
     val brand = SearchServiceCatalog.brandId(destination)?.let(SearchBrandArtwork::valueOf)
-    val app = (destination as? SearchServiceDestination.App)?.installedApp(installedApps)
-    val title = if (destination is SearchServiceDestination.App) app?.label ?: destination.packageName.orEmpty() else service.title
-    val localizedTitles = if (destination is SearchServiceDestination.App) emptyMap() else service.localizedTitles
+    val appDestination = destination as? SearchServiceDestination.App
+    val packageName = appDestination?.packageName
+    val app = appDestination?.installedApp(installedApps)
+    val title = app?.label ?: packageName ?: if (appDestination != null) service.title.ifBlank { service.id } else service.title
+    val localizedTitles = when {
+        packageName != null -> emptyMap()
+        appDestination != null -> service.localizedTitles.filterValues(String::isNotBlank)
+        else -> service.localizedTitles
+    }
     val component = app?.component ?: brand?.appPackages?.firstNotNullOfOrNull { packageName ->
         installedApps.firstOrNull { it.component.packageName == packageName }?.component
     }

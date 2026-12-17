@@ -54,6 +54,7 @@ import com.simad.global_search.feature.search.ui.state.SearchScreenState
 import com.simad.global_search.feature.search.ui.state.rememberSearchGridGeneration
 import com.simad.global_search.ui.components.inputBottomInsets
 import com.simad.global_search.ui.components.rankStartsAtLayoutStart
+import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
 import com.simad.global_search.ui.theme.MotionBox
 import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.delay
@@ -82,7 +83,7 @@ internal fun SearchScreen(
     }
     val viewport = screenState.viewport
     val editor = rememberSearchEditor(screenState.selection)
-    val keyboardDismissal = rememberSearchImeDismissal(active)
+    val keyboardDismissal = rememberSearchImeDismissal(active || LocalScreenReceivingInput.current)
     val query = editor.value(uiState.input.text)
     val calculation = uiState.calculation
     val focusedDraft = calculation.drafts.drafts

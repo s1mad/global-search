@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.rememberNavBackStack
 import com.simad.global_search.R
-import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.navigation.ServiceEditorDestination
@@ -39,6 +38,7 @@ internal fun SettingsNavigation(
     AnimatedPageHost(
         backStack = backStack,
         onRootBack = onDismiss,
+        transferInputDuringTransition = { _, to -> to is SettingsDestination.EditAliases },
     ) { route, animatedBack ->
         fun navigate(destination: SettingsDestination) {
             if (route == backStack.lastOrNull() && destination != route) backStack.add(destination)
@@ -51,8 +51,6 @@ internal fun SettingsNavigation(
                     state = state,
                     onEvent = onEvent,
                     onBack = animatedBack,
-                    focusEmptyName = targetSetting != SettingId.ALIASES.id &&
-                        initialDestination != SettingsDestination.Page(SettingsSection.ALIASES),
                 )
             }
 

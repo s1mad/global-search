@@ -190,7 +190,7 @@ internal fun SearchUiState.searchSections(
         )
     }
     return SearchSections(
-        sections = displaySections,
+        sections = displaySections.sortedBy { it.action is SearchSectionAction.Access },
         showLoading = (pending && !hasVisibleResults) || !resultsCurrent,
         emptyMessage = emptyMessage,
         hasStatus = message != null,

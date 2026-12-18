@@ -22,6 +22,7 @@ import com.simad.global_search.feature.search.execution.ContactMenuChoices
 import com.simad.global_search.feature.search.execution.ExecutionResult
 import com.simad.global_search.feature.search.execution.SearchResultExecutor
 import com.simad.global_search.feature.search.model.SearchLaunchRequest
+import com.simad.global_search.feature.search.model.SearchReset
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.model.SearchResultSelection
 import com.simad.global_search.feature.search.model.selection
@@ -54,7 +55,7 @@ internal fun SearchRoute(
     launch: SearchLaunchRequest,
     active: Boolean,
     onAccessRequest: (SearchAccessRequest) -> Unit,
-    onSearchResetAvailable: ((() -> Unit)?) -> Unit,
+    onSearchResetAvailable: (SearchReset?) -> Unit,
     onNavigateToSettings: (String?) -> Unit,
     onEditAliases: (AppEntry) -> Unit,
 ) {
@@ -151,7 +152,10 @@ internal fun SearchRoute(
         uiState = state,
         editorInput = viewModel.editorInput,
         editorModifier = editorModifier,
-        onClearAvailable = { clear -> onSearchResetAvailable(clear.takeIf { canReset }) },
+        onClearAvailable = { clear ->
+            val pristine = state.inputRevision == 0L && screenState.queryField.text.isEmpty()
+            onSearchResetAvailable(if (canReset) SearchReset(pristine, clear) else null)
+        },
         inputActions = SearchInputActions(
             editQuery = { text ->
                 val previous = viewModel.editorInput.value.text

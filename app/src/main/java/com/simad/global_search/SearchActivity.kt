@@ -41,6 +41,7 @@ import com.simad.global_search.data.device.SearchAccessHistory
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.feature.search.model.SearchLaunchRequest
+import com.simad.global_search.feature.search.model.SearchReset
 import com.simad.global_search.feature.search.ui.input.InitialSearchKeyboard
 import com.simad.global_search.feature.search.ui.input.LocalInitialSearchKeyboard
 import com.simad.global_search.navigation.AppNavigation
@@ -69,7 +70,7 @@ class SearchActivity : ComponentActivity() {
 
     private lateinit var access: SearchAccessCoordinator
     private lateinit var launch: MutableState<SystemLaunch>
-    private var resetSearch: (() -> Unit)? = null
+    private var resetSearch: SearchReset? = null
     private var previousKeyboardHeight = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -140,16 +141,17 @@ class SearchActivity : ComponentActivity() {
         setIntent(intent)
         setKeyboardState(LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         val previous = launch.value
-        val reset = resetSearch
-        val reuse = previousKeyboardHeight > 0 && reset != null &&
-            intent.action != SearchManager.INTENT_ACTION_SEARCH_SETTINGS &&
-            intent.getStringExtra(SearchManager.QUERY).isNullOrEmpty()
-        if (reuse) reset?.invoke()
+        val fromLauncher = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        val reuse = resetSearch?.tryReuse(
+            fromLauncher = fromLauncher,
+            keyboardHeight = previousKeyboardHeight,
+            opensSettings = intent.action == SearchManager.INTENT_ACTION_SEARCH_SETTINGS,
+            query = intent.getStringExtra(SearchManager.QUERY),
+        ) == true
         launch.value = systemLaunch(
             intent = intent,
             id = if (reuse) previous.search.id else previous.search.id + 1,
-            keyboardHeight = previousKeyboardHeight,
-            revealContent = !reuse,
+            keyboardHeight = if (reuse) previousKeyboardHeight else 0,
         )
     }
 
@@ -167,7 +169,6 @@ class SearchActivity : ComponentActivity() {
         savedState: Bundle? = null,
         id: Int = 1,
         keyboardHeight: Int = 0,
-        revealContent: Boolean = true,
     ): SystemLaunch {
         val query = savedState?.getString(KEY_QUERY) ?: intent.getStringExtra(SearchManager.QUERY).orEmpty()
         val selectQuery = intent.getBooleanExtra(SearchManager.EXTRA_SELECT_QUERY, false)
@@ -186,7 +187,7 @@ class SearchActivity : ComponentActivity() {
             ),
             opensSettings = opensSettings,
             initialKeyboard = keyboard,
-            reveal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && revealContent && keyboard != null) SearchReveal(keyboard) else null,
+            reveal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && keyboardHeight == 0 && keyboard != null) SearchReveal(keyboard) else null,
         )
     }
 

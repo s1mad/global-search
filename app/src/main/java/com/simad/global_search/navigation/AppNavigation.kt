@@ -12,6 +12,7 @@ import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.data.files.SharedStorageAccess
 import com.simad.global_search.feature.search.model.SearchLaunchRequest
+import com.simad.global_search.feature.search.model.SearchReset
 import com.simad.global_search.feature.search.ui.SearchRoute
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
@@ -25,7 +26,7 @@ internal fun AppNavigation(
     launch: SearchLaunchRequest,
     opensSettings: Boolean,
     onAccessRequest: (SearchAccessRequest) -> Unit,
-    onSearchResetAvailable: ((() -> Unit)?) -> Unit,
+    onSearchResetAvailable: (SearchReset?) -> Unit,
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current

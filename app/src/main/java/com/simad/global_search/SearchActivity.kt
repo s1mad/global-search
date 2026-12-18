@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.WindowManager.LayoutParams
 import android.window.SplashScreenView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -68,7 +69,8 @@ class SearchActivity : ComponentActivity() {
 
     private lateinit var access: SearchAccessCoordinator
     private lateinit var launch: MutableState<SystemLaunch>
-    private var searchVisibleAtPause = false
+    private var resetSearch: (() -> Unit)? = null
+    private var previousKeyboardHeight = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,6 +100,7 @@ class SearchActivity : ComponentActivity() {
                             launch = request.search,
                             opensSettings = request.opensSettings,
                             onAccessRequest = access::request,
+                            onSearchResetAvailable = { resetSearch = it },
                         )
                         SearchAccessDialogHost(access)
                     }
@@ -107,17 +110,47 @@ class SearchActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        searchVisibleAtPause = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            launch.value.reveal?.finished != false &&
-            !launch.value.opensSettings &&
-            window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val current = launch.value
+            val insets = window.decorView.rootWindowInsets
+            val ime = WindowInsets.Type.ime()
+            val visible = insets?.isVisible(ime) == true
+            val reserved = current.initialKeyboard?.reservedHeight ?: 0
+            val opening = current.reveal?.finished == false || reserved > 0
+            val height = maxOf(insets?.getInsets(ime)?.bottom ?: 0, reserved, if (opening) previousKeyboardHeight else 0)
+            previousKeyboardHeight = if (visible || opening) height else 0
+            val keepHidden = !visible && !opening && !current.opensSettings
+            if (keepHidden) setKeyboardState(LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+            current.initialKeyboard?.pause(keepHidden, if (visible || opening) height else 0)
+            current.reveal?.interrupt()
+        }
         super.onPause()
+    }
+
+    private fun setKeyboardState(state: Int) {
+        val mode = window.attributes.softInputMode
+        if (mode and LayoutParams.SOFT_INPUT_MASK_STATE != state) {
+            window.setSoftInputMode((mode and LayoutParams.SOFT_INPUT_MASK_STATE.inv()) or state)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         setIntent(intent)
-        launch.value = systemLaunch(intent, id = launch.value.search.id + 1, continueSearch = searchVisibleAtPause)
+        setKeyboardState(LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        val previous = launch.value
+        val reset = resetSearch
+        val reuse = previousKeyboardHeight > 0 && reset != null &&
+            intent.action != SearchManager.INTENT_ACTION_SEARCH_SETTINGS &&
+            intent.getStringExtra(SearchManager.QUERY).isNullOrEmpty()
+        if (reuse) reset?.invoke()
+        launch.value = systemLaunch(
+            intent = intent,
+            id = if (reuse) previous.search.id else previous.search.id + 1,
+            keyboardHeight = previousKeyboardHeight,
+            revealContent = !reuse,
+        )
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -133,12 +166,18 @@ class SearchActivity : ComponentActivity() {
         intent: Intent,
         savedState: Bundle? = null,
         id: Int = 1,
-        continueSearch: Boolean = false,
+        keyboardHeight: Int = 0,
+        revealContent: Boolean = true,
     ): SystemLaunch {
         val query = savedState?.getString(KEY_QUERY) ?: intent.getStringExtra(SearchManager.QUERY).orEmpty()
         val selectQuery = intent.getBooleanExtra(SearchManager.EXTRA_SELECT_QUERY, false)
         val intentOpensSettings = intent.action == SearchManager.INTENT_ACTION_SEARCH_SETTINGS
         val opensSettings = savedState?.getBoolean(KEY_OPENS_SETTINGS, intentOpensSettings) ?: intentOpensSettings
+        val keyboard = if (!opensSettings && savedState == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            InitialSearchKeyboard(keyboardHeight)
+        } else {
+            null
+        }
         return SystemLaunch(
             search = SearchLaunchRequest(
                 id = savedState?.getInt(KEY_LAUNCH_ID, id) ?: id,
@@ -146,11 +185,8 @@ class SearchActivity : ComponentActivity() {
                 selectQuery = savedState?.getBoolean(KEY_SELECT_QUERY, selectQuery) ?: selectQuery,
             ),
             opensSettings = opensSettings,
-            initialKeyboard = if (!opensSettings && savedState == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                InitialSearchKeyboard(continueSearch)
-            } else {
-                null
-            },
+            initialKeyboard = keyboard,
+            reveal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && revealContent && keyboard != null) SearchReveal(keyboard) else null,
         )
     }
 
@@ -158,13 +194,8 @@ class SearchActivity : ComponentActivity() {
         val search: SearchLaunchRequest,
         val opensSettings: Boolean,
         val initialKeyboard: InitialSearchKeyboard?,
-    ) {
-        val reveal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && initialKeyboard != null && !initialKeyboard.continueSearch) {
-            SearchReveal(initialKeyboard)
-        } else {
-            null
-        }
-    }
+        val reveal: SearchReveal?,
+    )
 
     private companion object {
         const val KEY_LAUNCH_ID = "launchCount"
@@ -196,6 +227,13 @@ private class SearchReveal(private val keyboard: InitialSearchKeyboard) {
     private var progress by mutableFloatStateOf(0f)
     var finished by mutableStateOf(false)
         private set
+
+    fun interrupt() {
+        if (finished) return
+        finished = true
+        splash?.remove()
+        splash = null
+    }
 
     fun attach(view: SplashScreenView) {
         if (finished) {

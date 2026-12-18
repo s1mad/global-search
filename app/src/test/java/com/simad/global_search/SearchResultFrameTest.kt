@@ -13,6 +13,18 @@ class SearchResultFrameTest {
     private val next = initial.copy(input = SearchInput.start("cats"), inputRevision = 1)
 
     @Test
+    fun reopeningKeepsThePreviousLayoutOnlyUntilTheKeyboardIsReady() {
+        val frame = SearchResultFrame(initial)
+        val cleared = next.copy(input = SearchInput())
+
+        assertSame(initial, frame.stateForDisplay(cleared, restoringKeyboard = true))
+        assertSame(cleared, frame.stateForDisplay(cleared, restoringKeyboard = false))
+        assertSame(next, frame.stateForDisplay(next, restoringKeyboard = true))
+        val changed = cleared.copy(device = DeviceData(permissions = DevicePermissions(contacts = true)))
+        assertSame(changed, frame.stateForDisplay(changed, restoringKeyboard = true))
+    }
+
+    @Test
     fun readyResultsWaitForTheEditedTextToDraw() {
         val frame = SearchResultFrame(initial)
         frame.edited(next.input.text, next.inputRevision)

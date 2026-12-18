@@ -25,6 +25,7 @@ internal fun AppNavigation(
     launch: SearchLaunchRequest,
     opensSettings: Boolean,
     onAccessRequest: (SearchAccessRequest) -> Unit,
+    onSearchResetAvailable: ((() -> Unit)?) -> Unit,
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -69,6 +70,7 @@ internal fun AppNavigation(
                 SearchRoute(
                     launch = launch,
                     active = !settingsOpen,
+                    onSearchResetAvailable = onSearchResetAvailable,
                     onAccessRequest = onAccessRequest,
                     onNavigateToSettings = { openSettings(target = it) },
                     onEditAliases = { openSettings(alias = it) },

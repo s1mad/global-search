@@ -54,6 +54,7 @@ internal fun SearchRoute(
     launch: SearchLaunchRequest,
     active: Boolean,
     onAccessRequest: (SearchAccessRequest) -> Unit,
+    onSearchResetAvailable: ((() -> Unit)?) -> Unit,
     onNavigateToSettings: (String?) -> Unit,
     onEditAliases: (AppEntry) -> Unit,
 ) {
@@ -62,14 +63,16 @@ internal fun SearchRoute(
     )
     val latest = viewModel.uiState.collectAsStateWithLifecycle()
     val screenActive = active && LocalScreenActive.current
-    val resultFrame = remember(viewModel, screenActive) { SearchResultFrame(viewModel.uiState.value) }
-    val state = remember(resultFrame, latest) {
-        derivedStateOf(structuralEqualityPolicy()) { resultFrame.stateForDisplay(latest.value) }
+    val keyboard = LocalInitialSearchKeyboard.current
+    val resultFrame = remember(viewModel, active) { SearchResultFrame(viewModel.uiState.value) }
+    val state = remember(resultFrame, latest, keyboard) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            resultFrame.stateForDisplay(latest.value, restoringKeyboard = (keyboard?.reservedHeight ?: 0) > 0)
+        }
     }.value
     SideEffect { resultFrame.displayed(state) }
     if (active) {
         ReportDrawnWhen { state.appsReadyForInitialDisplay }
-        val keyboard = LocalInitialSearchKeyboard.current
         if (keyboard != null && state.appsReadyForInitialDisplay) {
             SideEffect { keyboard.onResultsReady() }
         }
@@ -84,6 +87,9 @@ internal fun SearchRoute(
         source = state.sourceFilter,
         editorQuery = { viewModel.editorInput.value.text },
     )
+    val atStart by remember(screenState) {
+        derivedStateOf { !screenState.viewport.grid.canScrollBackward && screenState.viewport.selectedId == null }
+    }
     val editorModifier = remember(resultFrame, screenState.queryField) {
         Modifier.drawWithContent {
             drawContent()
@@ -139,10 +145,13 @@ internal fun SearchRoute(
         }
     }
 
+    val canReset = active && atStart && !contactMenuExpanded && state.sourceFilter == null &&
+        state.expansion == null && !state.calculation.workspaceVisible && !state.calculation.numericKeyboard
     SearchScreen(
         uiState = state,
         editorInput = viewModel.editorInput,
         editorModifier = editorModifier,
+        onClearAvailable = { clear -> onSearchResetAvailable(clear.takeIf { canReset }) },
         inputActions = SearchInputActions(
             editQuery = { text ->
                 val previous = viewModel.editorInput.value.text

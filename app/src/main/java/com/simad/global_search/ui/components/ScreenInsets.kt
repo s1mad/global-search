@@ -23,10 +23,11 @@ internal fun screenBottomPadding(): Dp = WindowInsets.navigationBars
     .calculateBottomPadding() + AppDimensions.BottomSpacing
 
 @Composable
-internal fun Modifier.inputBottomInsets(): Modifier = windowInsetsPadding(
+internal fun Modifier.inputBottomInsets(minimumImeHeight: Int = 0): Modifier = windowInsetsPadding(
     WindowInsets.navigationBars
         .union(WindowInsets.displayCutout)
         .union(WindowInsets.ime)
+        .union(WindowInsets(bottom = minimumImeHeight))
         .only(WindowInsetsSides.Bottom)
         .add(WindowInsets(bottom = AppDimensions.BottomSpacing)),
 )

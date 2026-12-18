@@ -2,11 +2,14 @@ package com.simad.global_search
 
 import android.app.SearchManager
 import android.content.Intent
+import android.view.WindowInsets
+import android.view.WindowManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.text.TextRange
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Before
@@ -88,6 +91,58 @@ class SearchLaunchTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = 31)
+    fun newSearchShowsKeyboardAfterWindowRegainsFocus() {
+        val flag = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextReplacement("chrome")
+        try {
+            compose.runOnUiThread { activity.window.addFlags(flag) }
+            compose.waitUntil(5000) { !activity.hasWindowFocus() }
+            compose.runOnUiThread {
+                activity.startActivity(
+                    Intent(activity, SearchActivity::class.java)
+                        .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                )
+            }
+            compose.waitUntil(5000) {
+                compose.onAllNodes(hasSetTextAction() and hasText("")).fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally {
+            compose.runOnUiThread { activity.window.clearFlags(flag) }
+        }
+        compose.waitUntil(5000) {
+            compose.runOnUiThread {
+                val decor = activity.window.decorView
+                val keyboardHeight = decor.rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
+                decor.hasWindowFocus() && keyboardHeight > 0
+            }
+        }
+        field.assertIsFocused().performTextInput("maps")
+        field.assertTextEquals("maps")
+    }
+
+    @Test
+    fun historyPreservesQueryAndNewSearchClearsIt() {
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextReplacement("chrome")
+        val request = Intent(activity, SearchActivity::class.java)
+            .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        compose.runOnUiThread {
+            activity.startActivity(Intent(request).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        }
+        compose.waitForIdle()
+        field.assertTextEquals("chrome")
+        compose.runOnUiThread { activity.startActivity(request) }
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasSetTextAction() and hasText("")).fetchSemanticsNodes().isNotEmpty()
+        }
+        field.assertIsFocused()
+    }
+
+    @Test
     fun newGlobalSearchIntentResetsScrolledResultsNearInput() {
         compose.onNode(hasSetTextAction()).performTextReplacement("a")
         val grid = SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex)
@@ -106,7 +161,10 @@ class SearchLaunchTest {
                 )?.maxValue()
                 ?.let { it > 0 } == true
         }
-        compose.onNode(grid).performTouchInput { swipeDown() }
+        compose.onNode(grid).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {
+            it(0f, 600f)
+        }
+        compose.waitForIdle()
         val scroll = compose
             .onNode(grid)
             .fetchSemanticsNode()

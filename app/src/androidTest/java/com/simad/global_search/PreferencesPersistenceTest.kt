@@ -24,6 +24,7 @@ import com.simad.global_search.data.preferences.FolderSelectionEffect
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.data.preferences.PreferencesStore
 import com.simad.global_search.data.preferences.SearchActivityHistory
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.SettingsTransfer
 import kotlinx.coroutines.*
 import kotlinx.coroutines.Dispatchers
@@ -98,17 +99,17 @@ class PreferencesPersistenceTest {
             assertFalse(json.has("history"))
             assertFalse(json.has("usage"))
             assertEquals(preferences, PreferencesCodec.decodeSettings(exported))
-            assertEquals(preferences, transfer.read(source = Uri.fromFile(file)))
+            assertEquals(SettingsImport.Ready(preferences), transfer.read(source = Uri.fromFile(file)))
 
             listOf(
-                exported.dropLast(1),
-                JSONObject(exported).apply { put("schemaVersion", 1) }.toString(),
-                JSONObject(exported).apply { put("schemaVersion", 3) }.toString(),
-                JSONObject(exported).apply { remove("aliases") }.toString(),
-                JSONObject(exported).apply { put("palette", "invalid") }.toString(),
-            ).forEach { invalid ->
+                exported.dropLast(1) to SettingsImport.Invalid,
+                JSONObject(exported).apply { put("schemaVersion", 1) }.toString() to SettingsImport.UnsupportedSchema,
+                JSONObject(exported).apply { put("schemaVersion", 3) }.toString() to SettingsImport.UnsupportedSchema,
+                JSONObject(exported).apply { remove("aliases") }.toString() to SettingsImport.Invalid,
+                JSONObject(exported).apply { put("palette", "invalid") }.toString() to SettingsImport.Invalid,
+            ).forEach { (invalid, expected) ->
                 file.writeText(invalid)
-                assertNull(transfer.read(source = Uri.fromFile(file)))
+                assertEquals(expected, transfer.read(source = Uri.fromFile(file)))
             }
         } finally {
             file.delete()

@@ -55,18 +55,21 @@ internal object PreferencesCodec {
 
     fun decodeSettings(settings: String?): SearchPreferences = readSettings(settings).preferences
 
-    fun decodeImportedSettings(settings: String): SearchPreferences? {
-        val document = parseObject(settings) ?: return null
-        if (document.schemaVersion() != CURRENT_SCHEMA || !document.hasRequiredExportFields()) return null
-        val imported = decodeObject<SearchPreferences>(document, decoder = importJson) ?: return null
+    fun decodeImportedSettings(settings: String): SettingsImport {
+        val document = parseObject(settings) ?: return SettingsImport.Invalid
+        if (SCHEMA_KEY !in document) return SettingsImport.Invalid
+        val version = document.schemaVersion() ?: return SettingsImport.Invalid
+        if (version != CURRENT_SCHEMA) return SettingsImport.UnsupportedSchema
+        if (!document.hasRequiredExportFields()) return SettingsImport.Invalid
+        val imported = decodeObject<SearchPreferences>(document, decoder = importJson) ?: return SettingsImport.Invalid
         if (!document.hasRequiredServiceFields("searchServices", imported.searchServices) ||
             !document.hasRequiredServiceFields("previousSearchServices", imported.previousSearchServices)
         ) {
-            return null
+            return SettingsImport.Invalid
         }
         val services = imported.searchServices + imported.previousSearchServices
-        if (services.distinctBy { it.id }.size != services.size) return null
-        return normalize(imported)
+        if (services.distinctBy { it.id }.size != services.size) return SettingsImport.Invalid
+        return SettingsImport.Ready(normalize(imported))
     }
 
     private fun JsonObject.hasRequiredExportFields(): Boolean = requiredExportFields.all { (key, shape) ->

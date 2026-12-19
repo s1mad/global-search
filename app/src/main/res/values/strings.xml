@@ -24,7 +24,10 @@
     <string name="settings_import_replace">Replace settings</string>
     <string name="settings_imported">Settings imported</string>
     <string name="settings_imported_folder_access">Settings imported. Select the inaccessible folders again to search them.</string>
-    <string name="settings_import_failed">Could not import settings. Choose a complete export from a compatible version of Global Search. Exports from 1.0.0 are incompatible.</string>
+    <string name="settings_import_unavailable">Could not read the file. Check that you have access or choose another file.</string>
+    <string name="settings_import_invalid">The file is incomplete or invalid. Choose a full settings export from Global Search.</string>
+    <string name="settings_import_unsupported">This version of Global Search does not support the settings format in this file.</string>
+    <string name="settings_import_choose_file">Choose file</string>
     <string name="settings_open">Open Global Search settings</string>
     <string name="settings_pull_open">Open settings</string>
     <string name="settings_app_rows">Maximum app rows</string>

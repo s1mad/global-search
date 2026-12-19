@@ -6,6 +6,7 @@ import com.simad.global_search.core.settings.SearchServiceCatalog
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.data.preferences.SettingsFormat
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.StoredSettings
 import com.simad.global_search.data.web.WebsiteIconLocation
 import com.simad.global_search.feature.settings.presentation.ServiceMoveDirection
@@ -47,8 +48,8 @@ class SearchServiceSettingsTest {
             .single()
             .jsonObject
         val renamedExport = JsonObject(exported + ("searchServices" to JsonArray(listOf(JsonObject(exportedApp + ("title" to JsonPrimitive("Legacy name")))))))
-        val reopened = PreferencesCodec.decodeImportedSettings(renamedExport.toString())
-        assertEquals(changed.searchServices, reopened?.searchServices)
+        val reopened = PreferencesCodec.decodeImportedSettings(renamedExport.toString()) as SettingsImport.Ready
+        assertEquals(changed.searchServices, reopened.settings.searchServices)
     }
 
     @Test
@@ -64,7 +65,7 @@ class SearchServiceSettingsTest {
             ]
             """.trimIndent(),
         )
-        val imported = requireNotNull(PreferencesCodec.decodeImportedSettings(JsonObject(exported + ("searchServices" to damaged)).toString()))
+        val imported = (PreferencesCodec.decodeImportedSettings(JsonObject(exported + ("searchServices" to damaged)).toString()) as SettingsImport.Ready).settings
         assertTrue(imported.searchServices.isEmpty())
         val previous = SettingsUiState(preferences = imported).previousServices
         assertEquals(listOf("Old shortcut", "malformed", "Incomplete shortcut"), previous.map { it.presentation.titleFor("en") })

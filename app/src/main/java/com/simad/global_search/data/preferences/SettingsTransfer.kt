@@ -27,14 +27,14 @@ class SettingsTransfer internal constructor(
         dispatcher,
     )
 
-    internal suspend fun read(source: Uri): SearchPreferences? = withContext(dispatcher) {
+    internal suspend fun read(source: Uri): SettingsImport = withContext(dispatcher) {
         try {
-            val input = openInput(source) ?: return@withContext null
+            val input = openInput(source) ?: return@withContext SettingsImport.Unavailable
             input.bufferedReader().use { PreferencesCodec.decodeImportedSettings(it.readText()) }
         } catch (_: IOException) {
-            null
+            SettingsImport.Unavailable
         } catch (_: SecurityException) {
-            null
+            SettingsImport.Unavailable
         }
     }
 
@@ -52,4 +52,14 @@ class SettingsTransfer internal constructor(
             false
         }
     }
+}
+
+sealed interface SettingsImport {
+    data class Ready(val settings: SearchPreferences) : SettingsImport
+
+    data object Unavailable : SettingsImport
+
+    data object Invalid : SettingsImport
+
+    data object UnsupportedSchema : SettingsImport
 }

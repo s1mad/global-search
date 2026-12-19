@@ -10,6 +10,7 @@ import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.device.DeviceData
 import com.simad.global_search.data.device.canSearch
 import com.simad.global_search.data.device.fileSearchMode
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.platform.access.AccessPurpose
 import com.simad.global_search.platform.access.SearchAccessRequest
 import com.simad.global_search.presentation.ServicePresentation
@@ -19,7 +20,7 @@ data class SettingsEditorState(
     val iconSize: Float? = null,
     val iconCornerRadius: Float? = null,
     val animationBatteryThreshold: Int? = null,
-    val pendingImport: SearchPreferences? = null,
+    val pendingImport: SettingsImport? = null,
     val importNeedsFolderAccess: Boolean? = null,
 )
 

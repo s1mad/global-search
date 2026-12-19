@@ -65,7 +65,6 @@ internal fun SearchUiState.searchSections(
     previousNoticeSources: Set<SearchSource> = emptySet(),
     previousCalculations: List<SearchResultItem> = emptyList(),
     expandedResults: Map<SearchSource, Int> = emptyMap(),
-    retainEmptyMessage: Boolean = false,
 ): SearchSections {
     val filter = sourceFilter
     val ready = displayReady || appsReadyForInitialDisplay
@@ -135,10 +134,12 @@ internal fun SearchUiState.searchSections(
     val deferNewAccess = filter == null && input.parsed.query.isNotBlank() && web?.phase == SearchProviderPhase.Pending && web.visible == null &&
         preferences.searchServices.isNotEmpty()
     val hasSourceNotice = this.sources.keys.any(::hasSourceNotice)
-    val emptyMessage = if (ready && input.text.isNotBlank() && (!pending || retainEmptyMessage) && !hasVisibleResults && !workspaceVisible && !hasSourceNotice) {
-        R.string.search_no_matches
-    } else {
-        null
+    val showLoading = (pending && !hasVisibleResults) || !resultsCurrent
+    val emptyMessage = when {
+        input.text.isBlank() || hasVisibleResults || workspaceVisible || hasSourceNotice -> null
+        showLoading -> R.string.search_in_progress.takeIf { input.parsed.query.isNotBlank() }
+        ready -> R.string.search_no_matches
+        else -> null
     }
     val calendarIndicators = timeline.indicators(visible = sections[calendar].orEmpty())
     val groupCalendarByDate = !showAgenda || calendarFilter == calendar || calendar in expanded
@@ -191,7 +192,7 @@ internal fun SearchUiState.searchSections(
     }
     return SearchSections(
         sections = displaySections.sortedBy { it.action is SearchSectionAction.Access },
-        showLoading = (pending && !hasVisibleResults) || !resultsCurrent,
+        showLoading = showLoading,
         emptyMessage = emptyMessage,
         hasStatus = message != null,
     )

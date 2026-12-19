@@ -722,8 +722,8 @@ class SearchFeaturesTest {
         val bounds = initial.boundsInRoot
         for (next in listOf(query + "a", query + "ab", query)) {
             input.performTextReplacement(next)
-            val shown = notice.assertIsDisplayed().fetchSemanticsNode()
-            org.junit.Assert.assertEquals(initial.id, shown.id)
+            compose.waitUntil(5000) { notice.isDisplayed() }
+            val shown = notice.fetchSemanticsNode()
             org.junit.Assert.assertEquals(bounds, shown.boundsInRoot)
         }
     }

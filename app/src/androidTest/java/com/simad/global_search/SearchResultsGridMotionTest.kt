@@ -117,6 +117,7 @@ import com.simad.global_search.feature.search.presentation.collapseSection
 import com.simad.global_search.feature.search.presentation.expandSection
 import com.simad.global_search.feature.search.presentation.normalizeCalculation
 import com.simad.global_search.feature.search.ui.SearchScreen
+import com.simad.global_search.feature.search.ui.elements.SearchEmptyNotice
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
 import com.simad.global_search.feature.search.ui.layout.SearchCollapseTarget
@@ -147,6 +148,40 @@ import java.util.concurrent.atomic.AtomicBoolean
 @OptIn(ExperimentalTestApi::class)
 class SearchResultsGridMotionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun aSlowSearchReplacesTheEmptyNoticeInPlaceAndAQuickAnswerCancelsTheIndicator() {
+        val message = mutableStateOf<Int?>(R.string.search_no_matches)
+        compose.setContent { SearchEmptyNotice(message.value) }
+        val empty = compose.onNodeWithText("Nothing found")
+        val progress = compose.onNodeWithText("Searching")
+        val center = empty.fetchSemanticsNode().boundsInRoot.center
+        compose.mainClock.autoAdvance = false
+        message.value = R.string.search_in_progress
+        compose.mainClock.advanceTimeBy(64)
+        empty.assertDoesNotExist()
+        progress.assertDoesNotExist()
+        message.value = R.string.search_no_matches
+        compose.mainClock.advanceTimeBy(160)
+        progress.assertDoesNotExist()
+        assertEquals(center, empty.fetchSemanticsNode().boundsInRoot.center)
+
+        message.value = R.string.search_in_progress
+        compose.mainClock.advanceTimeBy(420)
+        empty.assertDoesNotExist()
+        progress.assertIsDisplayed()
+        val searching = progress.fetchSemanticsNode().boundsInRoot.center
+        assertEquals(center.x, searching.x, 1f)
+        assertEquals(center.y, searching.y, 1f)
+        message.value = R.string.search_no_matches
+        compose.mainClock.advanceTimeBy(64)
+        progress.assertDoesNotExist()
+        assertEquals(center, empty.fetchSemanticsNode().boundsInRoot.center)
+        message.value = null
+        compose.mainClock.advanceTimeBy(300)
+        empty.assertDoesNotExist()
+        progress.assertDoesNotExist()
+    }
 
     @Test
     fun moreStaysAvailableUntilTheLastAppIsVisible() {

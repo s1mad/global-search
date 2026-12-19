@@ -10,19 +10,59 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import com.simad.global_search.R
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.ui.theme.AppMotion
+import com.simad.global_search.ui.theme.MotionCrossfade
+import kotlinx.coroutines.delay
+
+private const val SEARCH_NOTICE_DELAY_MS = 120L
 
 @Composable
 internal fun SearchEmptyNotice(
-    @StringRes message: Int,
+    @StringRes message: Int?,
     modifier: Modifier = Modifier,
+) {
+    val target = if (message == R.string.search_in_progress) {
+        var visible by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            delay(SEARCH_NOTICE_DELAY_MS)
+            visible = true
+        }
+        message.takeIf { visible }
+    } else {
+        message
+    }
+    MotionCrossfade(
+        type = AnimationType.SEARCH_RESULTS,
+        targetState = target,
+        modifier = modifier,
+        animationSpec = AppMotion.spatial(),
+        label = "SearchEmptyNotice",
+    ) { current ->
+        if (current != null) {
+            EmptyNoticeContent(current, if (current == target) Modifier else Modifier.clearAndSetSemantics {})
+        }
+    }
+}
+
+@Composable
+private fun EmptyNoticeContent(
+    @StringRes message: Int,
+    modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
@@ -31,7 +71,7 @@ internal fun SearchEmptyNotice(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            painter = painterResource(R.drawable.symbol_playlist_remove),
+            painter = painterResource(if (message == R.string.search_in_progress) R.drawable.symbol_playlist_search else R.drawable.symbol_playlist_remove),
             contentDescription = null,
             modifier = Modifier.size(AppDimensions.SearchEmptyIconSize),
             tint = colors.onSurfaceVariant,

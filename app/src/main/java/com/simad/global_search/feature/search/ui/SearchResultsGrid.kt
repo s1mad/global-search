@@ -164,9 +164,7 @@ internal fun SearchResultsGrid(
                     }
                 }
             }
-            if (emptyMessage != null) {
-                SearchEmptyNotice(message = emptyMessage, modifier = Modifier.align(Alignment.Center))
-            }
+            SearchEmptyNotice(message = emptyMessage, modifier = Modifier.align(Alignment.Center))
         }
     }
 }

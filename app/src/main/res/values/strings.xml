@@ -40,6 +40,7 @@
     <string name="move_closer_to_input">Move closer to input</string>
     <string name="search_languages">Search languages</string>
     <string name="find_an_app">Find an app</string>
+    <string name="search_in_progress">Searching</string>
     <string name="search_no_matches">Nothing found</string>
     <string name="copied">Copied</string>
     <string name="error_shortcut_unavailable">Unable to add a shortcut with this launcher</string>

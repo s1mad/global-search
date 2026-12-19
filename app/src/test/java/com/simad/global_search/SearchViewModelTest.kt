@@ -157,6 +157,30 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun editingAnEmptySearchImmediatelyInvalidatesThePreviousNotice() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val provider = object : SearchProvider {
+            override val source = SearchSource.APPS
+
+            override fun search(request: SearchRequest) = flow<List<SearchResult>> {
+                if (request.query == "xxx") gate.await()
+                emit(emptyList())
+                awaitCancellation()
+            }
+        }
+        device.state.value = device.state.value.copy(status = SourceStatus(appsLoading = false))
+        val model = model(providers = setOf(provider), initialQuery = "apps: xx")
+        assertEquals(R.string.search_no_matches, model.uiState.value.sections.emptyMessage)
+        model.editQuery("apps: xxx")
+        assertEquals(R.string.search_in_progress, model.uiState.value.sections.emptyMessage)
+        runCurrent()
+        assertEquals(R.string.search_in_progress, model.uiState.value.sections.emptyMessage)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(R.string.search_no_matches, model.uiState.value.sections.emptyMessage)
+    }
+
+    @Test
     fun editorUpdatesWhileThePreviousResultsRemainVisibleUntilTheNewResultsArrive() = runTest {
         val gate = CompletableDeferred<Unit>()
         val model = model(initialQuery = "old")

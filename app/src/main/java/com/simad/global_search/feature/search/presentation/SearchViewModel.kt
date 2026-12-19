@@ -365,6 +365,7 @@ class SearchViewModel
             next: SearchInput,
             state: SearchUiState,
         ): Boolean {
+            if (state.sections.sections.isEmpty()) return false
             val (query, source) = next.parsed
             if (query.isBlank() || source != previous.parsed.source || state.calculation.calculatorMode) return false
             if (source == SearchSource.CALCULATOR || source == SearchSource.CONVERTER) return false

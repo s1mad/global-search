@@ -231,7 +231,16 @@ internal class SearchResultExecutor(
             }
         }
     } catch (_: ActivityNotFoundException) {
-        ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
+        val message = when (action) {
+            is ResultAction.OpenUrl,
+            is ResultAction.OpenUrlInBrowser,
+            is ResultAction.SearchRuStore,
+            is ResultAction.OpenAssistant,
+            -> SearchMessage.NO_BROWSER
+
+            else -> SearchMessage.LAUNCH_FAILED
+        }
+        ExecutionResult.Failed(message)
     } catch (_: SecurityException) {
         missingAccess(result.action)?.let { ExecutionResult.NeedsAccess(it) } ?: ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
     } catch (_: IOException) {

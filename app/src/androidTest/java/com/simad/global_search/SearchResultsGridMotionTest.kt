@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -135,7 +134,7 @@ import com.simad.global_search.feature.search.ui.state.SearchViewportState
 import com.simad.global_search.feature.search.ui.state.rememberSearchScreenState
 import com.simad.global_search.feature.search.ui.state.rememberSearchViewportState
 import com.simad.global_search.platform.AppIcons
-import com.simad.global_search.platform.browsersFor
+import com.simad.global_search.platform.SearchBrowser
 import com.simad.global_search.ui.theme.searchPalette
 import com.simad.global_search.ui.theme.searchResultColor
 import kotlinx.coroutines.channels.Channel
@@ -4126,13 +4125,34 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
+    fun longPressWithoutBrowsersReportsTheMissingBrowser() {
+        val web = result(SearchSource.WEB, "Google").copy(action = ResultAction.OpenUrl("https://www.google.com/search?q=fixture"))
+        val messages = mutableListOf<SearchMessage>()
+        showSearch(
+            results = mutableStateOf(listOf(web)),
+            showMessage = { messages += it },
+            onChoice = { error("Unexpected selection: $it") },
+        )
+        compose.onNode(hasText(web.title) and hasClickAction()).performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals(listOf(SearchMessage.NO_BROWSER), messages) }
+    }
+
+    @Test
     fun theWebTileOpensItsBrowserMenuAndHandsOffTheSameUrl() {
         val url = "https://example.com/?q=fixture"
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val browser = browsersFor(context = context, uri = Uri.parse(url)).first()
+        val browser = SearchBrowser(ComponentName(context, SearchActivity::class.java), "Fixture browser")
         val web = result(SearchSource.WEB, "Web fixture").copy(action = ResultAction.OpenUrl(url))
         val actions = mutableListOf<ResultChoice>()
-        showSearch(results = mutableStateOf(listOf(web)), onChoice = { actions += it.choice })
+        showSearch(
+            results = mutableStateOf(listOf(web)),
+            onChoice = { actions += it.choice },
+            resolveBrowsers = {
+                assertEquals(url, it)
+                listOf(browser)
+            },
+            showMessage = { error("Unexpected message: $it") },
+        )
         val tile = compose.onNode(hasText(web.title) and hasClickAction())
         tile.performTouchInput { longClick() }
         compose.onNodeWithText(browser.label).assertIsDisplayed().performClick()
@@ -4184,6 +4204,8 @@ class SearchResultsGridMotionTest {
         message: () -> SearchMessage? = { null },
         onExecute: (SearchResult) -> Unit = {},
         onChoice: (SearchResultSelection) -> Unit = {},
+        resolveBrowsers: (String) -> List<SearchBrowser> = { emptyList() },
+        showMessage: (SearchMessage) -> Unit = {},
         onAppInfo: (ComponentName) -> Unit = {},
         onRequestCalendar: () -> Unit = {},
         viewportHeight: Dp = Dp.Unspecified,
@@ -4306,7 +4328,8 @@ class SearchResultsGridMotionTest {
                                     onExecute(selection.result)
                                 },
                                 convert = { _, _ -> null },
-                                browsers = { url -> browsersFor(InstrumentationRegistry.getInstrumentation().targetContext, Uri.parse(url)) },
+                                resolveBrowsers = resolveBrowsers,
+                                showMessage = showMessage,
                                 appInfo = onAppInfo,
                                 shortcut = { _, _ -> },
                                 aliases = {},

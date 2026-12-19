@@ -198,7 +198,8 @@ internal fun SearchRoute(
                     ?.takeIf { it.conversion == result.conversion }
                     ?.let { viewModel.changeConversion(it, action) }
             },
-            browsers = { url -> browsersFor(context, url.toUri()) },
+            resolveBrowsers = { url -> browsersFor(context, url.toUri()) },
+            showMessage = { viewModel.onEvent(SearchEvent.MessageShown(it)) },
             appInfo = {
                 if (!context.openAppInfo(it.packageName)) {
                     viewModel.onEvent(SearchEvent.MessageShown(SearchMessage.LAUNCH_FAILED))

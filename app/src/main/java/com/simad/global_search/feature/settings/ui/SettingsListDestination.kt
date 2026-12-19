@@ -28,6 +28,7 @@ import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsSystemAction
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
+import com.simad.global_search.feature.settings.presentation.selectedFolders
 import com.simad.global_search.feature.settings.ui.components.LocalReorderViewport
 import com.simad.global_search.feature.settings.ui.components.LocalSettingsArrival
 import com.simad.global_search.feature.settings.ui.components.ReorderViewport
@@ -89,16 +90,24 @@ internal fun SettingsListDestination(
             confirm = { onEvent(SettingsEvent.ClearActivity) },
         )
     }
-    pendingFolderUri?.let { folder ->
+    pendingFolderUri?.let { uri ->
+        val folders = state.selectedFolders
+        val folder = folders.firstOrNull { it.uri == uri } ?: return@let
+        val context = LocalContext.current
+        val parents = folders.filter { it.covers(folder) }
+        val message = when {
+            state.usesSharedStorage -> stringResource(R.string.folder_remove_shared, folder.label(context))
+            parents.isNotEmpty() -> stringResource(R.string.folder_remove_parent, folder.label(context), parents.joinToString("\n") { it.label(context) })
+            !folder.readable -> folder.label(context)
+            else -> stringResource(R.string.remove_folder_access_confirm_message, folder.label(context))
+        }
         InfoDialog(
-            title = stringResource(R.string.remove_folder_access),
-            text = stringResource(R.string.remove_folder_access_confirm_message, folder),
+            title = stringResource(if (folder.readable) R.string.remove_folder_access else R.string.folder_remove_missing_title),
+            text = message,
             dismiss = { pendingFolderUri = null },
-            confirmLabel = stringResource(R.string.remove_folder_access_confirm),
+            confirmLabel = stringResource(if (folder.readable) R.string.remove_folder_access_confirm else R.string.folder_remove_missing),
             confirm = {
-                if (folder in state.preferences.folders) {
-                    onEvent(SettingsEvent.FolderRemoved(uri = folder))
-                }
+                onEvent(SettingsEvent.FolderRemoved(uri = uri))
             },
         )
     }

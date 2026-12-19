@@ -107,6 +107,11 @@ internal class SearchAccessCoordinator(
         if (operation != null || folders.selection.value != null) return
         val granted = qualifies(request)
         when {
+            request.purpose == AccessPurpose.AddFolder && request.initialFolder != null -> {
+                operation = SearchAccessOperation(request, AccessStage.Accepted(AccessAction.Folder, waitingForAnimation = false))
+                dispatchAccepted()
+            }
+
             request.purpose == AccessPurpose.ManagePermission && granted -> {
                 operation = SearchAccessOperation(request, AccessStage.Accepted(AccessAction.Management, waitingForAnimation = false))
                 dispatchAccepted()
@@ -224,7 +229,7 @@ internal class SearchAccessCoordinator(
 
             AccessAction.Folder -> {
                 launch(flow, accepted.action) {
-                    folderPicker.launch(DocumentsContract.buildDocumentUri(DOCUMENTS_PROVIDER, "primary:Documents"))
+                    folderPicker.launch(request.initialFolder?.let(Uri::parse) ?: DocumentsContract.buildDocumentUri(DOCUMENTS_PROVIDER, "primary:Documents"))
                 }
             }
 

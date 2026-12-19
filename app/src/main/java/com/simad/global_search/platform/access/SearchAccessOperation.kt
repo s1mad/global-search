@@ -38,6 +38,7 @@ internal data class SearchAccessOperation(
         "id" to id,
         "source" to request.source.name,
         "purpose" to request.purpose.name,
+        "initialFolder" to request.initialFolder,
         "accepted" to (stage as? AccessStage.Accepted)?.action?.name,
         "step" to (stage as? AccessStage.Dispatched)?.action?.name,
         "savingFolder" to (stage == AccessStage.SavingFolder),
@@ -58,7 +59,7 @@ internal data class SearchAccessOperation(
                 else -> AccessStage.Prompt(saved.getInt("message").takeUnless { it == 0 })
             }
             return SearchAccessOperation(
-                request = SearchAccessRequest(source, purpose),
+                request = SearchAccessRequest(source, purpose, saved.getString("initialFolder")),
                 stage = stage,
                 id = saved.getString("id") ?: UUID.randomUUID().toString(),
             )

@@ -8,12 +8,12 @@ import org.junit.Assert.assertTrue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-internal fun Instrumentation.recreateSearchActivity(previous: SearchActivity): SearchActivity {
+internal fun Instrumentation.recreateSearchActivity(previous: SearchWindowActivity): SearchWindowActivity {
     val resumed = CountDownLatch(1)
-    var recreated: SearchActivity? = null
+    var recreated: SearchWindowActivity? = null
     val monitor = ActivityLifecycleMonitorRegistry.getInstance()
     val callback = ActivityLifecycleCallback { activity, stage ->
-        if (stage == Stage.RESUMED && activity is SearchActivity && activity !== previous) {
+        if (stage == Stage.RESUMED && activity is SearchWindowActivity && activity !== previous) {
             recreated = activity
             resumed.countDown()
         }
@@ -24,7 +24,7 @@ internal fun Instrumentation.recreateSearchActivity(previous: SearchActivity): S
     }
     try {
         assertTrue(
-            "SearchActivity did not resume after recreation",
+            "SearchWindowActivity did not resume after recreation",
             resumed.await(
                 5,
                 TimeUnit.SECONDS,

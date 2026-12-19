@@ -195,8 +195,12 @@ internal fun SearchEditor(
     }
     val receivingInput = LocalScreenReceivingInput.current
     val canRequestFocus = active || receivingInput
+    LaunchedEffect(initialKeyboard, density, canRequestFocus) {
+        if (canRequestFocus) initialKeyboard?.releaseReservation(view, ime, density)
+    }
     LaunchedEffect(canRequestFocus, initialKeyboard, keyboardDismissal) {
         if (canRequestFocus && calculation.focusedDraftId == null) {
+            if (initialKeyboard?.consumeHiddenRestore() == true) return@LaunchedEffect
             keyboardDismissal.openAutomatically {
                 val focused = (
                     initialKeyboard?.pending == true &&
@@ -205,7 +209,7 @@ internal fun SearchEditor(
                     if (!receivingInput) withFrameNanos {}
                     state.focus.requestFocus()
                 }
-                keyboard?.show()
+                if (!focused || initialKeyboard?.controlsInitialShow != true) keyboard?.show()
                 if (focused) initialKeyboard?.finishOpening(view, ime, imeTarget, density) { keyboard?.show() }
             }
         }

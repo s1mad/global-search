@@ -14,7 +14,7 @@ class DefaultSearchSettingsTest {
 
     private val instrument get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrument.targetContext
-    private var activity: SearchActivity? = null
+    private var activity: SearchWindowActivity? = null
 
     @After
     fun finishActivity() {
@@ -50,10 +50,10 @@ class DefaultSearchSettingsTest {
     private fun launch() {
         finishActivity()
         activity = instrument.startActivitySync(
-            Intent(context, SearchActivity::class.java)
+            Intent(context, SearchWindowActivity::class.java)
                 .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-        ) as SearchActivity
+        ) as SearchWindowActivity
         compose.waitUntil(5000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
     }

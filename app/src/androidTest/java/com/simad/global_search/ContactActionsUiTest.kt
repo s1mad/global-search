@@ -86,7 +86,7 @@ class ContactActionsUiTest {
         automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_CONTACTS)
         val resolver = context.contentResolver
         val rawContact = requireNotNull(resolver.insert(ContactsContract.RawContacts.CONTENT_URI, ContentValues()))
-        var activity: SearchActivity? = null
+        var activity: SearchWindowActivity? = null
         try {
             val rawId = ContentUris.parseId(rawContact)
             val name = "Маша Search Fixture"
@@ -110,11 +110,11 @@ class ContactActionsUiTest {
                 )
             }
             activity = instrument.startActivitySync(
-                Intent(context, SearchActivity::class.java)
+                Intent(context, SearchWindowActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
                     .putExtra(SearchManager.QUERY, "contacts: $name"),
-            ) as SearchActivity
+            ) as SearchWindowActivity
 
             fun awaitLabel(text: String) = compose.waitUntil(5000) {
                 compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()

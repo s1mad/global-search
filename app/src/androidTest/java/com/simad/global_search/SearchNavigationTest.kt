@@ -51,7 +51,7 @@ class SearchNavigationTest {
     private val context
         get() = instrument.targetContext
 
-    private lateinit var activity: SearchActivity
+    private lateinit var activity: SearchWindowActivity
     private val input
         get() = compose.onNode(hasSetTextAction())
 
@@ -71,14 +71,14 @@ class SearchNavigationTest {
     private fun launchSearch(query: String = "") = instrument.startActivitySync(
         Intent(
             context,
-            SearchActivity::class.java,
+            SearchWindowActivity::class.java,
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
             .putExtra(
                 SearchManager.QUERY,
                 query,
             ),
-    ) as SearchActivity
+    ) as SearchWindowActivity
 
     private fun currentInput(expected: String) {
         compose.waitUntil(5000) {
@@ -160,10 +160,10 @@ class SearchNavigationTest {
         } finally {
             if (!runCatching { historyPage.isDisplayed() }.getOrDefault(false)) {
                 activity = instrument.startActivitySync(
-                    Intent(context, SearchActivity::class.java)
+                    Intent(context, SearchWindowActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                         .setAction(SearchManager.INTENT_ACTION_SEARCH_SETTINGS),
-                ) as SearchActivity
+                ) as SearchWindowActivity
             }
             compose.waitUntil(5000) { runCatching { historyPage.isDisplayed() }.getOrDefault(false) }
             openSearchPreferences()

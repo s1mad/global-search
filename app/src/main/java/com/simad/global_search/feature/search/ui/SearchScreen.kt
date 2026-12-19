@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import com.simad.global_search.feature.search.ui.elements.DraftAnswer
 import com.simad.global_search.feature.search.ui.elements.DraftResponse
 import com.simad.global_search.feature.search.ui.elements.SearchGridContent
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
+import com.simad.global_search.feature.search.ui.input.LocalInitialSearchKeyboard
 import com.simad.global_search.feature.search.ui.input.SearchEditor
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
 import com.simad.global_search.feature.search.ui.input.insertMath
@@ -79,6 +81,7 @@ internal fun SearchScreen(
     onConfigureAccess: (SearchSource) -> Unit,
     editorInput: StateFlow<SearchInput>? = null,
     editorModifier: Modifier = Modifier,
+    onReplaceAvailable: ((String, Boolean) -> Unit) -> Unit = {},
 ) {
     var motionReady by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.appsReadyForInitialDisplay) {
@@ -131,6 +134,13 @@ internal fun SearchScreen(
         editor.applyEdit(value, editQuery(value.text, edit))
     }
 
+    SideEffect {
+        onReplaceAvailable { query, select ->
+            val selection = TextRange(if (select) 0 else query.length, query.length)
+            editQueryField(TextFieldValue(query, selection), inputActions.editQuery)
+        }
+    }
+
     fun performKeyboardAction() {
         val currentQuery = currentQuery()
         if (editor.queryField.text.toString() != currentQuery) return
@@ -151,7 +161,7 @@ internal fun SearchScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .inputBottomInsets()
+            .inputBottomInsets(LocalInitialSearchKeyboard.current?.layoutHeight ?: 0)
             .onPreviewKeyEvent { event ->
                 if (!active || focusedDraft != null || event.type != KeyEventType.KeyDown) {
                     false

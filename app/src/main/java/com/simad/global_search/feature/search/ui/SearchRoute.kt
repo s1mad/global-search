@@ -22,6 +22,7 @@ import com.simad.global_search.feature.search.execution.ContactMenuChoices
 import com.simad.global_search.feature.search.execution.ExecutionResult
 import com.simad.global_search.feature.search.execution.SearchResultExecutor
 import com.simad.global_search.feature.search.model.SearchLaunchRequest
+import com.simad.global_search.feature.search.model.SearchReset
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.model.SearchResultSelection
 import com.simad.global_search.feature.search.model.selection
@@ -29,6 +30,7 @@ import com.simad.global_search.feature.search.presentation.SearchEvent
 import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.feature.search.presentation.SearchViewModel
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
+import com.simad.global_search.feature.search.ui.input.LocalInitialSearchKeyboard
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
 import com.simad.global_search.feature.search.ui.menus.ContactResultMenu
 import com.simad.global_search.feature.search.ui.state.SearchResultFrame
@@ -53,6 +55,7 @@ internal fun SearchRoute(
     launch: SearchLaunchRequest,
     active: Boolean,
     onAccessRequest: (SearchAccessRequest) -> Unit,
+    onSearchResetAvailable: (SearchReset?) -> Unit,
     onNavigateToSettings: (String?) -> Unit,
     onEditAliases: (AppEntry) -> Unit,
 ) {
@@ -61,13 +64,19 @@ internal fun SearchRoute(
     )
     val latest = viewModel.uiState.collectAsStateWithLifecycle()
     val screenActive = active && LocalScreenActive.current
-    val resultFrame = remember(viewModel, screenActive) { SearchResultFrame(viewModel.uiState.value) }
-    val state = remember(resultFrame, latest) {
-        derivedStateOf(structuralEqualityPolicy()) { resultFrame.stateForDisplay(latest.value) }
+    val keyboard = LocalInitialSearchKeyboard.current
+    val resultFrame = remember(viewModel, active) { SearchResultFrame(viewModel.uiState.value) }
+    val state = remember(resultFrame, latest, keyboard) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            resultFrame.stateForDisplay(latest.value, restoringKeyboard = (keyboard?.reservedHeight ?: 0) > 0)
+        }
     }.value
     SideEffect { resultFrame.displayed(state) }
     if (active) {
         ReportDrawnWhen { state.appsReadyForInitialDisplay }
+        if (keyboard != null && state.appsReadyForInitialDisplay) {
+            SideEffect { keyboard.onResultsReady() }
+        }
     }
     val initialSelection = remember(launch.id) {
         val length = viewModel.editorInput.value.text.length
@@ -79,6 +88,9 @@ internal fun SearchRoute(
         source = state.sourceFilter,
         editorQuery = { viewModel.editorInput.value.text },
     )
+    val atStart by remember(screenState) {
+        derivedStateOf { !screenState.viewport.grid.canScrollBackward && screenState.viewport.selectedId == null }
+    }
     val editorModifier = remember(resultFrame, screenState.queryField) {
         Modifier.drawWithContent {
             drawContent()
@@ -134,10 +146,16 @@ internal fun SearchRoute(
         }
     }
 
+    val canReset = active && atStart && !contactMenuExpanded && state.sourceFilter == null &&
+        state.expansion == null && !state.calculation.workspaceVisible && !state.calculation.numericKeyboard
     SearchScreen(
         uiState = state,
         editorInput = viewModel.editorInput,
         editorModifier = editorModifier,
+        onReplaceAvailable = { replace ->
+            val pristine = state.inputRevision == 0L && screenState.queryField.text.isEmpty()
+            onSearchResetAvailable(if (canReset) SearchReset(pristine, replace) else null)
+        },
         inputActions = SearchInputActions(
             editQuery = { text ->
                 val previous = viewModel.editorInput.value.text

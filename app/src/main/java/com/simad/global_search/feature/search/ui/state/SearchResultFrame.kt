@@ -18,7 +18,15 @@ internal class SearchResultFrame(initial: SearchUiState) {
         edit = revision?.let { Edit(text, it) }
     }
 
-    fun stateForDisplay(latest: SearchUiState): SearchUiState {
+    fun stateForDisplay(
+        latest: SearchUiState,
+        restoringKeyboard: Boolean = false,
+    ): SearchUiState {
+        if (restoringKeyboard && displayed.input.text.isNotEmpty() && latest.input.text.isEmpty() &&
+            latest.device == displayed.device && latest.preferences == displayed.preferences
+        ) {
+            return displayed
+        }
         val pending = Snapshot.withoutReadObservation { edit } ?: return latest
         if (latest.inputRevision > displayed.inputRevision && latest.inputRevision <= pending.revision &&
             latest.device == displayed.device && latest.preferences == displayed.preferences

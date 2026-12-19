@@ -105,30 +105,17 @@ internal class SearchAccessCoordinator(
 
     fun request(request: SearchAccessRequest) {
         if (operation != null || folders.selection.value != null) return
-        val granted = qualifies(request)
-        when {
-            request.purpose == AccessPurpose.AddFolder && request.initialFolder != null -> {
-                operation = SearchAccessOperation(request, AccessStage.Accepted(AccessAction.Folder, waitingForAnimation = false))
-                dispatchAccepted()
-            }
-
-            request.purpose == AccessPurpose.ManagePermission && granted -> {
-                operation = SearchAccessOperation(request, AccessStage.Accepted(AccessAction.Management, waitingForAnimation = false))
-                dispatchAccepted()
-            }
-
-            request.purpose == AccessPurpose.AddFolder || request.purpose == AccessPurpose.RecoverResult -> {
-                operation = SearchAccessOperation(request, AccessStage.Prompt())
-            }
-
-            granted -> {
-                complete(request)
-            }
-
-            else -> {
-                operation = SearchAccessOperation(request, AccessStage.Prompt())
-            }
+        val stage = if (request.purpose == AccessPurpose.AddFolder && request.initialFolder != null) {
+            AccessStage.Accepted(AccessAction.Folder, waitingForAnimation = false)
+        } else {
+            initialAccessStage(request.purpose, granted = qualifies(request))
         }
+        if (stage == null) {
+            complete(request)
+            return
+        }
+        operation = SearchAccessOperation(request, stage)
+        dispatchAccepted()
     }
 
     private fun refresh() {

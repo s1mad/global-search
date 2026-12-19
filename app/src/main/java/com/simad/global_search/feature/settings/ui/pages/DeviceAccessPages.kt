@@ -37,7 +37,7 @@ internal fun accessPage(): SettingsPage = listPage(SettingsSection.ACCESS) {
             subtitle = { stringResource(R.string.manage_or_revoke_calendar_and_contacts_access) },
             action = {
                 SettingsElementAction.Chevron {
-                    requestAccess(SearchSource.CONTACTS, AccessPurpose.ManagePermission)
+                    requestAccess(SearchSource.CONTACTS, AccessPurpose.ManageAppPermissions)
                 }
             },
         )

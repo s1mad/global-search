@@ -203,6 +203,7 @@ class SearchSourceStatusTest {
         assertEquals(SearchAccessDecision.Granted, SearchAccessDecision.fromStoredValue("Granted"))
         assertNull(SearchAccessDecision.fromStoredValue("unknown"))
         assertFalse(runtimePermissionNeedsSettings(null, showRationale = false))
+        assertNull(null.afterAccessCheck(granted = false))
         for (denied in decisions) {
             assertFalse(runtimePermissionNeedsSettings(denied, showRationale = true))
             assertTrue(runtimePermissionNeedsSettings(denied, showRationale = false))

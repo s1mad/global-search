@@ -22,6 +22,23 @@ internal data class AccessDialogData(
     val permissionGroup: String?,
 )
 
+internal fun initialAccessStage(
+    purpose: AccessPurpose,
+    granted: Boolean,
+): AccessStage? = when {
+    purpose == AccessPurpose.ManageAppPermissions || (purpose == AccessPurpose.ManagePermission && granted) -> {
+        AccessStage.Accepted(AccessAction.Management, waitingForAnimation = false)
+    }
+
+    purpose == AccessPurpose.AddFolder || purpose == AccessPurpose.RecoverResult || !granted -> {
+        AccessStage.Prompt()
+    }
+
+    else -> {
+        null
+    }
+}
+
 internal fun accessDialogData(
     request: SearchAccessRequest,
     message: Int?,

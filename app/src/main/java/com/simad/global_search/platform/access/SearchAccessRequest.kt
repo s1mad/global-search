@@ -18,4 +18,5 @@ internal enum class AccessPurpose {
     AddFolder,
     SharedStorage,
     ManagePermission,
+    ManageAppPermissions,
 }

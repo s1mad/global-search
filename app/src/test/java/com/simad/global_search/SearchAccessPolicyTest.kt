@@ -6,9 +6,11 @@ import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.data.device.DevicePermissions
 import com.simad.global_search.platform.access.AccessAction
 import com.simad.global_search.platform.access.AccessPurpose
+import com.simad.global_search.platform.access.AccessStage
 import com.simad.global_search.platform.access.SearchAccessRequest
 import com.simad.global_search.platform.access.accessDialogData
 import com.simad.global_search.platform.access.completeAccess
+import com.simad.global_search.platform.access.initialAccessStage
 import com.simad.global_search.platform.access.qualifiesAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +18,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchAccessPolicyTest {
+    @Test
+    fun appPermissionsOpenSettingsRegardlessOfContactsAccess() {
+        val management = AccessStage.Accepted(AccessAction.Management, waitingForAnimation = false)
+        assertEquals(management, initialAccessStage(AccessPurpose.ManageAppPermissions, granted = false))
+        assertEquals(management, initialAccessStage(AccessPurpose.ManageAppPermissions, granted = true))
+    }
+
+    @Test
+    fun calendarPermissionPromptsOnlyWhenMissing() {
+        assertEquals(AccessStage.Prompt(), initialAccessStage(AccessPurpose.ManagePermission, granted = false))
+        assertEquals(
+            AccessStage.Accepted(AccessAction.Management, waitingForAnimation = false),
+            initialAccessStage(AccessPurpose.ManagePermission, granted = true),
+        )
+    }
+
     @Test
     fun filePromptKeepsFolderFirstAndHideLast() {
         val data = accessDialogData(

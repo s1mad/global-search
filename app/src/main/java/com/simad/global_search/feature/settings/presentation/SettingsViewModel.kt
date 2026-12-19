@@ -152,10 +152,6 @@ class SettingsViewModel
                     preferences.clearActivity()
                 }
 
-                SettingsEvent.RefreshFiles -> {
-                    viewModelScope.launch { device.refreshFiles() }
-                }
-
                 is SettingsEvent.FolderRemoved -> {
                     viewModelScope.launch { folders.remove(event.uri) }
                 }

@@ -117,7 +117,7 @@ class SettingsGraphTest {
 
         assertEquals(1, services.count { it.id == "preset:${preset.id}" })
         assertFalse(services.any { service.id in it.id })
-        assertFalse(folders.any { folder in it.id })
+        assertEquals(listOf("AddFolder:primary"), folders.map { it.id })
     }
 
     private fun renderedItems(

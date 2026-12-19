@@ -71,22 +71,22 @@ internal class SettingsListScope {
 
     fun actions(
         key: String,
-        onSecondary: SettingsBindings.() -> Unit,
+        onSecondary: (SettingsBindings.() -> Unit)? = null,
         onPrimary: SettingsBindings.() -> Unit,
         separated: Boolean = false,
         modifier: Modifier = Modifier,
     ) {
-        val secondaryItem = SettingsCatalog.item("$key:secondary")
+        val secondaryItem = onSecondary?.let { SettingsCatalog.item("$key:secondary") }
         val primaryItem = SettingsCatalog.item("$key:primary")
-        settingsBlock(key = key, separated = separated, targets = listOf(secondaryItem, primaryItem)) {
+        settingsBlock(key = key, separated = separated, targets = listOfNotNull(secondaryItem, primaryItem)) {
             val context = LocalContext.current
             SettingsActions(
-                secondary = secondaryItem.title.resolve(context),
+                secondary = secondaryItem?.title?.resolve(context),
                 primary = primaryItem.title.resolve(context),
-                onSecondary = { onSecondary() },
+                onSecondary = { onSecondary?.invoke(this) },
                 onPrimary = { onPrimary() },
                 modifier = modifier,
-                secondaryModifier = { shape -> Modifier.settingsTarget(secondaryItem.id, shape) },
+                secondaryModifier = { shape -> Modifier.settingsTarget(requireNotNull(secondaryItem).id, shape) },
                 primaryModifier = { shape -> Modifier.settingsTarget(primaryItem.id, shape) },
             )
         }

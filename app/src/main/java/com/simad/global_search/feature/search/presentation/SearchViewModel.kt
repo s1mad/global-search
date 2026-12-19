@@ -310,10 +310,6 @@ class SearchViewModel
                 is SearchEvent.MessageShown -> {
                     publish(_uiState.value.copy(message = event.message))
                 }
-
-                SearchEvent.RefreshFiles -> {
-                    viewModelScope.launch { device.refreshFiles() }
-                }
             }
         }
 

@@ -54,13 +54,8 @@ internal class FakePreferences(initial: SearchPreferences = SearchPreferences())
 internal class FakeDeviceData(initial: DeviceData = DeviceData()) : DeviceDataRepository {
     override val state = MutableStateFlow(initial)
     var accessRefreshes = 0
-    var fileRefreshes = 0
 
     override suspend fun refreshAccess() {
         accessRefreshes++
-    }
-
-    override suspend fun refreshFiles() {
-        fileRefreshes++
     }
 }

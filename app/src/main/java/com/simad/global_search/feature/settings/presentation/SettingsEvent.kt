@@ -37,8 +37,6 @@ sealed interface SettingsEvent {
 
     data object SettingsImportResultShown : SettingsEvent
 
-    data object RefreshFiles : SettingsEvent
-
     sealed interface PreferenceChange : SettingsEvent
 
     data class LeftHanded(val enabled: Boolean) : PreferenceChange

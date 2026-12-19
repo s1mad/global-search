@@ -56,15 +56,33 @@ class SearchIndexSnapshotTest {
     }
 
     @Test
-    fun scanRevisionRejectsLateRefreshOfTheSameScope() {
+    fun repeatedRefreshKeepsAnActiveScanAndImmediatelyRestartsACompletedOne() {
         val scope = FileIndexScope(FileAccessMode.FOLDERS, setOf("content://test/documents"))
         val first = FileIndexSnapshot().start(scope)
-        val refreshed = first.start(scope)
+        assertSame(first, first.start(scope))
+        val completed = first.copy(loading = false, batches = listOf(emptyList()))
+        val refreshed = completed.start(scope)
+        assertTrue(refreshed.loading)
+        assertEquals(completed.batches, refreshed.batches)
         assertEquals(first.generation, refreshed.generation)
         assertNotEquals(first.scan, refreshed.scan)
         assertSame(refreshed, refreshed.fromScan(first.scan) { it.copy(loading = false) })
         val contentsEnabled = refreshed.start(scope.copy(readContents = true))
         assertNotEquals(refreshed.generation, contentsEnabled.generation)
+    }
+
+    @Test
+    fun changingFoldersDropsOldResultsAndLosingAccessStopsIndexing() {
+        val scope = FileIndexScope(FileAccessMode.FOLDERS, setOf("first", "second"))
+        val active = FileIndexSnapshot().start(scope).copy(batches = listOf(emptyList()))
+        val reduced = active.start(scope.copy(roots = setOf("second")))
+        assertTrue(reduced.loading)
+        assertTrue(reduced.batches.isEmpty())
+        assertNotEquals(active.generation, reduced.generation)
+        val revoked = reduced.start(FileIndexScope())
+        assertFalse(revoked.loading)
+        assertSame(revoked, revoked.fromScan(reduced.scan) { it.copy(batches = active.batches) })
+        assertFalse(FileIndexSnapshot(loading = true).start(FileIndexScope()).loading)
     }
 
     @Test

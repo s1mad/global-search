@@ -15,7 +15,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.io.IOException
-import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,7 +25,6 @@ class FilesRepository
         @ApplicationContext private val context: Context,
         private val preferences: PreferencesRepository,
         private val permissions: FolderPermissions,
-        private val timeSource: Clock,
         private val firstDraw: InitialDraw,
         @ApplicationScope private val scope: CoroutineScope,
         @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -40,7 +38,6 @@ class FilesRepository
         internal val index = _index.asStateFlow()
         private val scanLock = Any()
         private var scan: Job? = null
-        private var lastRefresh: Long? = null
 
         init {
             scope.launch(ioDispatcher) {
@@ -51,7 +48,7 @@ class FilesRepository
             }
         }
 
-        suspend fun refresh(force: Boolean = false): Unit = withContext(ioDispatcher) {
+        suspend fun refresh(): Unit = withContext(ioDispatcher) {
             synchronized(scanLock) {
                 val options = preferences.state.value.fileIndex
                 val granted = allowedRoots()
@@ -63,14 +60,10 @@ class FilesRepository
                     readContents = options.fileContents,
                 )
                 val previous = _index.value
-                val changed = previous.access != access
-                if (!changed && !force && (scan?.isActive == true || lastRefresh?.let { timeSource.millis() - it < 30_000 } == true)) {
-                    return@synchronized
-                }
-                scan?.cancel()
                 val next = previous.start(access)
+                if (next === previous) return@synchronized
+                scan?.cancel()
                 _index.value = next
-                lastRefresh = null
                 scan = if (access.mode == null) {
                     null
                 } else {
@@ -126,7 +119,6 @@ class FilesRepository
                 return
             }
             publish(id) {
-                lastRefresh = timeSource.millis()
                 it.copy(batches = batches.toList(), loading = false, issue = issue)
             }
         }

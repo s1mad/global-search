@@ -84,7 +84,6 @@
     <string name="file_folders">Управление папками</string>
     <string name="folder_list_title">Выбранные папки</string>
     <string name="folder_list_empty">Здесь появятся папки, которые используются для поиска.</string>
-    <string name="folder_list_refresh">Обновить список</string>
     <string name="add_a_folder">Добавить папку</string>
     <string name="remove_folder_access">Убрать доступ к папке</string>
     <string name="remove_folder_access_confirm">Отозвать доступ</string>

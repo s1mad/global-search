@@ -1432,15 +1432,4 @@ class SearchViewModelTest {
         runCurrent()
         assertNull(model.uiState.value.message)
     }
-
-    @Test
-    fun fileRefreshReachesTheDataRepository() = runTest {
-        val model = model()
-        model.onEvent(SearchEvent.RefreshFiles)
-        runCurrent()
-        assertEquals(
-            1,
-            device.fileRefreshes,
-        )
-    }
 }

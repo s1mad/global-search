@@ -37,6 +37,7 @@ internal data class FileIndexSnapshot(
 ) {
     fun start(scope: FileIndexScope): FileIndexSnapshot {
         val sameScope = access == scope
+        if (sameScope && loading && scope.mode != null) return this
         return FileIndexSnapshot(
             access = scope,
             generation = if (sameScope) generation else generation + 1,

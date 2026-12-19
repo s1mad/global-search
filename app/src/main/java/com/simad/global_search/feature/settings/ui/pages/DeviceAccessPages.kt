@@ -113,8 +113,7 @@ internal fun fileFoldersPage(): SettingsPage = listPage(SettingsSection.FILE_FOL
     }
     actions(
         key = SettingsSlot.AddFolder.name,
-        onSecondary = { requestAccess(SearchSource.FILES, AccessPurpose.AddFolder) },
-        onPrimary = { onEvent(SettingsEvent.RefreshFiles) },
+        onPrimary = { requestAccess(SearchSource.FILES, AccessPurpose.AddFolder) },
         separated = true,
     )
     dynamicBlock { bindings ->

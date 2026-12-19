@@ -65,8 +65,6 @@ class SettingsImportReviewTest {
                 override val state = MutableStateFlow(DeviceData())
 
                 override suspend fun refreshAccess() = Unit
-
-                override suspend fun refreshFiles() = Unit
             }
             val folders = IndexedFolders(preferences, AndroidFolderPermissions(target), preferences, scope, Dispatchers.IO)
             val viewModel = withContext(Dispatchers.Main) {

@@ -86,7 +86,6 @@
     <string name="file_folders">Manage folders</string>
     <string name="folder_list_title">Selected folders</string>
     <string name="folder_list_empty">Folders used for search will appear here.</string>
-    <string name="folder_list_refresh">Refresh list</string>
     <string name="add_a_folder">Add a folder</string>
     <string name="remove_folder_access">Remove folder access</string>
     <string name="remove_folder_access_confirm">Revoke access</string>

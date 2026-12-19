@@ -224,8 +224,7 @@ internal object SettingsCatalog {
                 add(SettingsItem(FileAccessMode.SHARED_STORAGE.name, settingsText(R.string.file_access_shared), context = choiceContext, requiresSharedStorage = true))
             },
             SettingsSection.FILE_FOLDERS to buildList {
-                add(SettingsItem("AddFolder:secondary", settingsText(R.string.add_a_folder)))
-                add(SettingsItem("AddFolder:primary", settingsText(R.string.folder_list_refresh)))
+                add(SettingsItem("AddFolder:primary", settingsText(R.string.add_a_folder)))
             },
             SettingsSection.MESSENGERS to buildList {
                 ContactMessenger.entries.forEach { messenger -> add(SettingsItem("messenger:${messenger.name}", settingsText(messenger.title))) }

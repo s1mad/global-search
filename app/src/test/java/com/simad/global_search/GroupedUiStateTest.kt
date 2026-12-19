@@ -1,9 +1,11 @@
 package com.simad.global_search
 
+import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.feature.settings.ui.components.moveReorderItem
 import com.simad.global_search.ui.theme.fixedPalette
+import com.simad.global_search.feature.settings.ui.components.sourceMoveActions
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -40,6 +42,39 @@ class GroupedUiStateTest {
         .decodeSettings(
             settings = settings,
         ).palette
+
+    @Test
+    fun sourceActionsOfferOnlyMovesWithinTheCurrentOrder() {
+        val order = listOf(SearchSource.CALENDAR, SearchSource.APPS, SearchSource.SETTINGS)
+        val moves = mutableListOf<Pair<SearchSource, Int>>()
+
+        fun actions(
+            source: SearchSource,
+            sources: List<SearchSource> = order,
+        ) = sourceMoveActions(sources, source, "farther", "closer") { item, delta ->
+            moves += item to delta
+        }
+
+        val first = actions(SearchSource.CALENDAR)
+        val middle = actions(SearchSource.APPS)
+        val last = actions(SearchSource.SETTINGS)
+        assertEquals("farther", first.single().label)
+        assertEquals(listOf("farther", "closer"), middle.map { it.label })
+        assertEquals("closer", last.single().label)
+        assertTrue(actions(SearchSource.APPS, listOf(SearchSource.APPS)).isEmpty())
+        assertTrue(actions(SearchSource.APPS, emptyList()).isEmpty())
+
+        (first + middle + last).forEach { assertTrue(it.action()) }
+        assertEquals(
+            listOf(
+                SearchSource.CALENDAR to 1,
+                SearchSource.APPS to 1,
+                SearchSource.APPS to -1,
+                SearchSource.SETTINGS to -1,
+            ),
+            moves,
+        )
+    }
 
     @Test
     fun draggingMovesOnlyTheRequestedRowAndPreservesAllItems() {

@@ -131,7 +131,7 @@ class SearchAccessRecreationTest {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
         lateinit var device: AndroidDeviceDataRepository
         lateinit var history: SearchAccessHistory
-        ActivityScenario.launch(SearchActivity::class.java).use { scenario ->
+        ActivityScenario.launch(SearchWindowActivity::class.java).use { scenario ->
             scenario.onActivity {
                 device = it.device
                 history = it.accessHistory

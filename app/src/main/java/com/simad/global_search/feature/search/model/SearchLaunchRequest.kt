@@ -7,19 +7,25 @@ internal data class SearchLaunchRequest(
 )
 
 internal class SearchReset(
-    private val pristine: Boolean,
-    private val clear: () -> Unit,
+    val pristine: Boolean,
+    private val replace: (String, Boolean) -> Unit,
 ) {
     fun tryReuse(
-        fromLauncher: Boolean,
         keyboardHeight: Int,
         opensSettings: Boolean,
         query: String?,
+        visible: Boolean = false,
+        select: Boolean = false,
     ): Boolean {
-        if (keyboardHeight <= 0 || opensSettings || !query.isNullOrEmpty()) return false
+        if (keyboardHeight <= 0 || opensSettings) return false
+        if (!query.isNullOrEmpty()) {
+            if (!visible) return false
+            replace(query, select)
+            return true
+        }
         if (pristine) return true
-        if (!fromLauncher) return false
-        clear()
+        if (!visible) return false
+        replace("", false)
         return true
     }
 }

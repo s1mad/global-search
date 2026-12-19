@@ -38,9 +38,9 @@ class InputFrameTimingTest {
         val activity = instrument.startActivitySync(
             Intent(
                 instrument.targetContext,
-                SearchActivity::class.java,
+                SearchWindowActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        ) as SearchActivity
+        ) as SearchWindowActivity
         try {
             instrument.waitForIdleSync()
             lateinit var root: ViewRootForTest

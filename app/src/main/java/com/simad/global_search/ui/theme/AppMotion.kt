@@ -37,7 +37,17 @@ internal object AppMotion {
 
     fun <T> spatial(): FiniteAnimationSpec<T> = tween(durationMillis = SPATIAL_DURATION, easing = spatialEasing)
 
-    fun searchReveal(): FiniteAnimationSpec<Float> = tween(durationMillis = 280, easing = searchRevealEasing)
+    fun searchRevealStep(
+        fraction: Float,
+        elapsedNanos: Long,
+        durationScale: Float,
+    ): Float {
+        if (durationScale <= 0f) return 1f
+        val step = elapsedNanos.coerceIn(0L, 32_000_000L) / (280_000_000f * durationScale)
+        return (fraction + step).coerceAtMost(1f)
+    }
+
+    fun searchReveal(fraction: Float): Float = searchRevealEasing.transform(fraction)
 
     fun searchSplashExit(progress: Float): Float = (progress / 0.45f).coerceIn(0f, 1f)
 

@@ -81,7 +81,7 @@ internal fun SearchScreen(
     onConfigureAccess: (SearchSource) -> Unit,
     editorInput: StateFlow<SearchInput>? = null,
     editorModifier: Modifier = Modifier,
-    onClearAvailable: (() -> Unit) -> Unit = {},
+    onReplaceAvailable: ((String, Boolean) -> Unit) -> Unit = {},
 ) {
     var motionReady by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.appsReadyForInitialDisplay) {
@@ -135,8 +135,9 @@ internal fun SearchScreen(
     }
 
     SideEffect {
-        onClearAvailable {
-            if (editor.queryField.text.isNotEmpty()) editQueryField(TextFieldValue(), inputActions.editQuery)
+        onReplaceAvailable { query, select ->
+            val selection = TextRange(if (select) 0 else query.length, query.length)
+            editQueryField(TextFieldValue(query, selection), inputActions.editQuery)
         }
     }
 
@@ -160,7 +161,7 @@ internal fun SearchScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .inputBottomInsets(LocalInitialSearchKeyboard.current?.reservedHeight ?: 0)
+            .inputBottomInsets(LocalInitialSearchKeyboard.current?.layoutHeight ?: 0)
             .onPreviewKeyEvent { event ->
                 if (!active || focusedDraft != null || event.type != KeyEventType.KeyDown) {
                     false

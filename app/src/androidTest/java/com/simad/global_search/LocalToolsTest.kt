@@ -39,18 +39,18 @@ class LocalToolsTest {
 
     @Test
     fun calculatorQueryIncludesConversionsAndSwitchesKeyboard() {
-        var activity: SearchActivity? = null
+        var activity: SearchWindowActivity? = null
         try {
             val launch = Intent(
                 context,
-                SearchActivity::class.java,
+                SearchWindowActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .setAction(android.app.SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
                 .putExtra(
                     android.app.SearchManager.QUERY,
                     "2+2",
                 )
-            val screen = instrument.startActivitySync(launch) as SearchActivity
+            val screen = instrument.startActivitySync(launch) as SearchWindowActivity
             activity = screen
 
             fun imeInset() = screen.window.decorView.rootWindowInsets
@@ -171,7 +171,7 @@ class LocalToolsTest {
             android.content.Context.MODE_PRIVATE,
         )
         val previous = storage.all.toMap()
-        var activity: SearchActivity? = null
+        var activity: SearchWindowActivity? = null
         try {
             val cbr =
                 """<ValCurs Date="04.10.2026"><Valute><CharCode>USD</CharCode><Nominal>1</Nominal><Value>100,0000</Value></Valute><Valute><CharCode>EUR</CharCode><Nominal>1</Nominal><Value>125,0000</Value></Valute></ValCurs>"""
@@ -202,14 +202,14 @@ class LocalToolsTest {
             activity = instrument.startActivitySync(
                 Intent(
                     context,
-                    SearchActivity::class.java,
+                    SearchWindowActivity::class.java,
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .setAction(android.app.SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
                     .putExtra(
                         android.app.SearchManager.QUERY,
                         "calc:200 $ > €",
                     ),
-            ) as SearchActivity
+            ) as SearchWindowActivity
 
             fun output(amount: String) = compose.onNode(hasContentDescription("Copy result") and hasText(amount))
 
@@ -383,7 +383,7 @@ class LocalToolsTest {
             Manifest.permission.READ_CALENDAR,
         )
         val calendars = mutableListOf<Uri>()
-        var activity: SearchActivity? = null
+        var activity: SearchWindowActivity? = null
         var opened: Intent? = null
         val monitor = object : android.app.Instrumentation.ActivityMonitor() {
             override fun onStartActivity(
@@ -609,9 +609,9 @@ class LocalToolsTest {
             activity = instrument.startActivitySync(
                 Intent(
                     context,
-                    SearchActivity::class.java,
+                    SearchWindowActivity::class.java,
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            ) as SearchActivity
+            ) as SearchWindowActivity
             instrument.addMonitor(monitor)
             compose.onNode(verticalGrid).performScrollToNode(hasText(review))
             val calendarHeading = hasText("Calendar") and
@@ -1049,9 +1049,9 @@ class LocalToolsTest {
         val activity = instrument.startActivitySync(
             Intent(
                 context,
-                SearchActivity::class.java,
+                SearchWindowActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        ) as SearchActivity
+        ) as SearchWindowActivity
         try {
             val input = compose.onNode(hasSetTextAction())
             input.performTextReplacement("36 км/ч в м/с")

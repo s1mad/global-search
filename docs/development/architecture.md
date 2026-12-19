@@ -2,7 +2,7 @@
 
 ## Навигация и состояние
 
-[SearchActivity](../../app/src/main/java/com/simad/global_search/SearchActivity.kt) принимает системные intent и передаёт запрос запуска в [AppNavigation](../../app/src/main/java/com/simad/global_search/navigation/AppNavigation.kt). Корневой стек Navigation 3 содержит поиск и настройки. Вложенным стеком страниц настроек управляет [SettingsNavigation](../../app/src/main/java/com/simad/global_search/feature/settings/ui/SettingsNavigation.kt).
+[SearchActivity](../../app/src/main/java/com/simad/global_search/SearchActivity.kt) принимает внешние вызовы и открывает [SearchWindowActivity](../../app/src/main/java/com/simad/global_search/SearchWindowActivity.kt) в отдельной задаче с параметрами запроса. В недавних остаётся только задача с экраном поиска. Возврат через её карточку минует точку входа. SearchWindowActivity передаёт запрос в [AppNavigation](../../app/src/main/java/com/simad/global_search/navigation/AppNavigation.kt). Корневой стек Navigation 3 содержит поиск и настройки. Вложенным стеком страниц настроек управляет [SettingsNavigation](../../app/src/main/java/com/simad/global_search/feature/settings/ui/SettingsNavigation.kt).
 
 У каждой записи поиска своя [SearchViewModel](../../app/src/main/java/com/simad/global_search/feature/search/presentation/SearchViewModel.kt). Она обрабатывает события экрана и собирает запрос, результаты и секции в [SearchUiState](../../app/src/main/java/com/simad/global_search/feature/search/presentation/SearchUiState.kt). Маршрут связывает это состояние с Compose и Android. [Карта экрана поиска](search-ui.md).
 

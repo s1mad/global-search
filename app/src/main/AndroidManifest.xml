@@ -64,10 +64,16 @@
                 android:resource="@xml/shared_files_paths" />
         </provider>
         <activity
-            android:name=".SearchActivity"
-            android:exported="true"
+            android:name=".SearchWindowActivity"
+            android:exported="false"
             android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustResize|stateAlwaysVisible">
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+        <activity
+            android:name=".SearchActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -209,7 +209,7 @@ internal fun SearchEditor(
                     if (!receivingInput) withFrameNanos {}
                     state.focus.requestFocus()
                 }
-                keyboard?.show()
+                if (!focused || initialKeyboard?.controlsInitialShow != true) keyboard?.show()
                 if (focused) initialKeyboard?.finishOpening(view, ime, imeTarget, density) { keyboard?.show() }
             }
         }

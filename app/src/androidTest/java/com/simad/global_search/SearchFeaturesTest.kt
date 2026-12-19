@@ -61,7 +61,7 @@ class SearchFeaturesTest {
     }
 
     @get:Rule val compose = createEmptyComposeRule()
-    private lateinit var activity: SearchActivity
+    private lateinit var activity: SearchWindowActivity
 
     @Before
     fun launch() {
@@ -69,9 +69,9 @@ class SearchFeaturesTest {
         activity = instrument.startActivitySync(
             Intent(
                 instrument.targetContext,
-                SearchActivity::class.java,
+                SearchWindowActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        ) as SearchActivity
+        ) as SearchWindowActivity
     }
 
     @After

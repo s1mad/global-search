@@ -18,7 +18,7 @@ import org.junit.Test
 
 class SearchLaunchTest {
     @get:Rule val compose = createEmptyComposeRule()
-    private lateinit var activity: SearchActivity
+    private lateinit var activity: SearchWindowActivity
 
     @Before
     fun launchActivity() {
@@ -26,9 +26,9 @@ class SearchLaunchTest {
         activity = instrumentation.startActivitySync(
             Intent(
                 instrumentation.targetContext,
-                SearchActivity::class.java,
+                SearchWindowActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        ) as SearchActivity
+        ) as SearchWindowActivity
     }
 
     @After
@@ -43,7 +43,7 @@ class SearchLaunchTest {
             activity.startActivity(
                 Intent(
                     context,
-                    SearchActivity::class.java,
+                    SearchWindowActivity::class.java,
                 ).apply {
                     action = SearchManager.INTENT_ACTION_GLOBAL_SEARCH
                     flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -68,7 +68,7 @@ class SearchLaunchTest {
     }
 
     @Test
-    fun identicalSystemRequestsStartSeparateSearchSessions() {
+    fun repeatedSystemRequestReplacesEditedText() {
         val request = Intent(activity, SearchActivity::class.java)
             .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -101,7 +101,7 @@ class SearchLaunchTest {
             compose.waitUntil(5000) { !activity.hasWindowFocus() }
             compose.runOnUiThread {
                 activity.startActivity(
-                    Intent(activity, SearchActivity::class.java)
+                    Intent(activity, SearchWindowActivity::class.java)
                         .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
                         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 )
@@ -127,7 +127,7 @@ class SearchLaunchTest {
     fun historyPreservesQueryAndNewSearchClearsIt() {
         val field = compose.onNode(hasSetTextAction())
         field.performTextReplacement("chrome")
-        val request = Intent(activity, SearchActivity::class.java)
+        val request = Intent(activity, SearchWindowActivity::class.java)
             .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         compose.runOnUiThread {
@@ -178,7 +178,7 @@ class SearchLaunchTest {
             activity.startActivity(
                 Intent(
                     context,
-                    SearchActivity::class.java,
+                    SearchWindowActivity::class.java,
                 ).apply {
                     action = SearchManager.INTENT_ACTION_GLOBAL_SEARCH
                     flags = Intent.FLAG_ACTIVITY_SINGLE_TOP

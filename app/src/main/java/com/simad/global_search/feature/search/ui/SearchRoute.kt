@@ -152,9 +152,9 @@ internal fun SearchRoute(
         uiState = state,
         editorInput = viewModel.editorInput,
         editorModifier = editorModifier,
-        onClearAvailable = { clear ->
+        onReplaceAvailable = { replace ->
             val pristine = state.inputRevision == 0L && screenState.queryField.text.isEmpty()
-            onSearchResetAvailable(if (canReset) SearchReset(pristine, clear) else null)
+            onSearchResetAvailable(if (canReset) SearchReset(pristine, replace) else null)
         },
         inputActions = SearchInputActions(
             editQuery = { text ->

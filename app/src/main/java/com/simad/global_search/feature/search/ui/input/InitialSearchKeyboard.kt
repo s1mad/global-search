@@ -45,7 +45,16 @@ internal class InitialSearchKeyboard(keyboardHeight: Int) {
     private val resultsReady = CompletableDeferred<Unit>()
     private val openingFinished = if (finishInLayout) CompletableDeferred<Unit>() else null
     private var revealStarted = !finishInLayout || keyboardHeight > 0
-    private var controlledIme: WindowInsetsAnimationController? = null
+    val controlsInitialShow: Boolean get() = pending && !revealStarted
+
+    private var controlledIme by mutableStateOf<WindowInsetsAnimationController?>(null)
+    val layoutHeight: Int
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            maxOf(reservedHeight, controlledIme?.shownStateInsets?.bottom ?: 0)
+        } else {
+            reservedHeight
+        }
+
     var pending = true
         private set
     var focusedBeforeDraw = false
@@ -59,6 +68,7 @@ internal class InitialSearchKeyboard(keyboardHeight: Int) {
         reservationId++
         reservedHeight = height
         this.keepHidden = keepHidden
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) controlledIme?.takeIf { it.isReady }?.finish(false)
         revealStarted = true
         controlSignal?.cancel()
         controlSignal = null
@@ -93,11 +103,42 @@ internal class InitialSearchKeyboard(keyboardHeight: Int) {
         resultsReady.complete(Unit)
     }
 
-    suspend fun awaitInitialContent() {
+    @RequiresApi(Build.VERSION_CODES.S)
+    suspend fun awaitInitialContent(
+        view: View,
+        ime: WindowInsets,
+        target: WindowInsets,
+        density: Density,
+    ) {
         val opening = openingFinished ?: return
-        withTimeoutOrNull(INITIAL_CONTENT_TIMEOUT_MS) {
+        withTimeoutOrNull(FIRST_SHOW_TIMEOUT_MS) {
+            val type = PlatformWindowInsets.Type.ime()
+            if (withTimeoutOrNull(INITIAL_CONTENT_TIMEOUT_MS) { opening.await() } == null &&
+                !paused && view.hasWindowFocus() && view.rootWindowInsets?.isVisible(type) != true
+            ) {
+                view.windowInsetsController?.show(type)
+            }
             opening.await()
-            resultsReady.await()
+            withTimeoutOrNull(INITIAL_CONTENT_TIMEOUT_MS) { resultsReady.await() }
+            var previous = 0
+            var retried = false
+            while (!paused) {
+                withFrameNanos {}
+                val root = view.rootWindowInsets
+                val control = controlledIme?.takeIf { it.isReady }
+                val rootHeight = root?.getInsets(type)?.bottom ?: 0
+                val bottom = control?.currentInsets?.bottom ?: ime.getBottom(density).takeIf { it > 0 } ?: rootHeight
+                val shown = control?.shownStateInsets?.bottom ?: 0
+                val expected = if (shown > 0) shown else maxOf(target.getBottom(density), rootHeight)
+                val visible = shown > 0 || root?.isVisible(type) == true
+                if (!visible && !retried && view.hasWindowFocus()) {
+                    retried = true
+                    view.windowInsetsController?.show(type)
+                }
+                val ready = view.hasWindowFocus() && visible && bottom > 0 && bottom >= expected
+                if (ready && previous == bottom) break
+                previous = if (ready) bottom else 0
+            }
         }
         revealStarted = true
     }
@@ -131,15 +172,6 @@ internal class InitialSearchKeyboard(keyboardHeight: Int) {
             try {
                 withContext(Dispatchers.Main.immediate) {
                     finishFirstOpening(view, ime, target, density, showKeyboard)
-                    if (!revealStarted) {
-                        val shown = controlledIme?.shownStateInsets?.bottom ?: 0
-                        withTimeoutOrNull(CONTROL_TIMEOUT_MS) {
-                            snapshotFlow {
-                                val bottom = ime.getBottom(density)
-                                bottom > 0 && bottom >= maxOf(shown, target.getBottom(density))
-                            }.first { it }
-                        }
-                    }
                 }
             } finally {
                 openingFinished?.complete(Unit)
@@ -159,12 +191,39 @@ internal class InitialSearchKeyboard(keyboardHeight: Int) {
     ) {
         if (!finishInLayout && ime.getBottom(density) > 0 && ime.getBottom(density) >= target.getBottom(density)) return
         val opening = withTimeoutOrNull(FIRST_SHOW_TIMEOUT_MS) { awaitOpening(view, ime, target, density, showKeyboard) }
+        if (opening == null && !paused && !view.hasWindowFocus()) {
+            view.awaitWindowFocus()
+            withFrameNanos {}
+            if (!paused && view.hasWindowFocus() && view.rootWindowInsets?.isVisible(PlatformWindowInsets.Type.ime()) != true) {
+                showKeyboard()
+                view.windowInsetsController?.show(PlatformWindowInsets.Type.ime())
+            }
+            return
+        }
         if (opening != true || paused || !view.hasWindowFocus()) return
         if (!finishInLayout && ime.getBottom(density) >= target.getBottom(density)) return
         if (!controlOpening(view) && !paused && view.hasWindowFocus() &&
             (view.rootWindowInsets?.isVisible(PlatformWindowInsets.Type.ime()) != true || ime.getBottom(density) < target.getBottom(density))
         ) {
             showKeyboard()
+        }
+    }
+
+    private suspend fun View.awaitWindowFocus() {
+        if (hasWindowFocus()) return
+        suspendCancellableCoroutine { continuation ->
+            val observer = viewTreeObserver
+            val listener = object : ViewTreeObserver.OnWindowFocusChangeListener {
+                override fun onWindowFocusChanged(hasFocus: Boolean) {
+                    if (!hasFocus) return
+                    if (observer.isAlive) observer.removeOnWindowFocusChangeListener(this)
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+            }
+            observer.addOnWindowFocusChangeListener(listener)
+            continuation.invokeOnCancellation {
+                if (observer.isAlive) observer.removeOnWindowFocusChangeListener(listener)
+            }
         }
     }
 
@@ -224,24 +283,25 @@ internal class InitialSearchKeyboard(keyboardHeight: Int) {
                 while (!view.hasWindowFocus() && !paused) withFrameNanos {}
                 if (paused) return false
                 if (!layoutOpening.isCompleted) {
-                    withFrameNanos {}
-                    if (paused || !view.hasWindowFocus()) return false
                     if (root.rootWindowInsets?.isVisible(imeType) != true) {
                         showKeyboard()
-                    } else if (!layoutOpening.isCompleted && ime.getBottom(density) > 0 && ime.getBottom(density) >= target.getBottom(density)) {
-                        return false
+                    } else if (ime.getBottom(density) > 0 && ime.getBottom(density) >= target.getBottom(density)) {
+                        return !revealStarted
                     }
                 }
                 if (!layoutOpening.isCompleted && withTimeoutOrNull(CONTROL_TIMEOUT_MS) { layoutOpening.await() } == null) {
                     if (paused || !view.hasWindowFocus()) return false
                     if (root.rootWindowInsets?.isVisible(imeType) != true) {
                         view.windowInsetsController?.show(imeType)
-                    } else if (ime.getBottom(density) > 0) {
-                        return false
                     }
                 }
-                layoutOpening.await()
-                root.rootWindowInsets?.isVisible(imeType) == true
+                while (!layoutOpening.isCompleted && !paused && view.hasWindowFocus()) {
+                    if (root.rootWindowInsets?.isVisible(imeType) == true) {
+                        return !revealStarted || ime.getBottom(density) < target.getBottom(density)
+                    }
+                    withFrameNanos {}
+                }
+                !paused && root.rootWindowInsets?.isVisible(imeType) == true
             } else {
                 snapshotFlow {
                     val bottom = ime.getBottom(density)
@@ -265,6 +325,7 @@ internal class InitialSearchKeyboard(keyboardHeight: Int) {
         val ime = PlatformWindowInsets.Type.ime()
 
         val cancellation = CancellationSignal()
+        controlSignal = cancellation
         var completed = false
         return try {
             withTimeoutOrNull(CONTROL_TIMEOUT_MS) {
@@ -281,7 +342,6 @@ internal class InitialSearchKeyboard(keyboardHeight: Int) {
                             ) {
                                 if (!continuation.isActive) return
                                 if (!revealStarted && animation.shownStateInsets.bottom > 0) {
-                                    controlSignal = cancellation
                                     controlledIme = animation
                                     updateAlpha(0f)
                                     continuation.resume(true)
@@ -308,6 +368,7 @@ internal class InitialSearchKeyboard(keyboardHeight: Int) {
             }?.also { completed = true } ?: false
         } finally {
             if (!completed) cancellation.cancel()
+            if (controlledIme == null && controlSignal === cancellation) controlSignal = null
         }
     }
 }

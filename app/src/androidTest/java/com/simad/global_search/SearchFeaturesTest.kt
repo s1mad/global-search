@@ -650,7 +650,7 @@ class SearchFeaturesTest {
     fun additionalExpressionsKeepIndependentAnswersAndAllowEightFields() {
         val search = "2+3"
         compose.onNode(hasSetTextAction()).performTextReplacement(search)
-        val grid = compose.onNode(hasScrollAction())
+        val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val expression = hasSetTextAction() and hasContentDescription("Expression")
         val adding = hasContentDescription("Add calculation")
         val add = compose.onNode(adding)

@@ -423,6 +423,35 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun disablingCalculatorReleasesDraftFocusAndKeepsTheDraft() = runTest {
+        val handle = SavedStateHandle()
+        val model = model(savedState = handle, initialQuery = "2+3")
+        val draft = requireNotNull(model.addDraft())
+        model.editDraft(draft, "7+8")
+        assertEquals(draft, model.uiState.value.calculation.focusedDraftId)
+
+        preferences.update { it.copy(enabled = it.enabled - SearchSource.CALCULATOR) }
+        runCurrent()
+        assertFalse(model.uiState.value.calculation.workspaceVisible)
+        assertNull(model.uiState.value.calculation.focusedDraftId)
+        assertEquals("2+3", model.uiState.value.input.text)
+
+        preferences.update { it.copy(enabled = it.enabled + SearchSource.CALCULATOR) }
+        runCurrent()
+        assertTrue(model.uiState.value.calculation.workspaceVisible)
+        assertNull(model.uiState.value.calculation.focusedDraftId)
+        model.viewModelScope.cancel()
+        val restored = model(savedState = handle, initialQuery = "2+3").uiState.value.calculation
+        assertNull(restored.focusedDraftId)
+        assertEquals(
+            "7+8",
+            restored.drafts.drafts
+                .single()
+                .text,
+        )
+    }
+
+    @Test
     fun changingTheLaunchClearsTheRestoredDraftAndSectionExpansion() = runTest {
         val appResults = List(20) { index ->
             SearchResult("app:$index", "App $index", "", SearchSource.APPS, 1, ResultAction.Copy("App $index"))

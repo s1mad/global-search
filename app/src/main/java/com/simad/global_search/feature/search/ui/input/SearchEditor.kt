@@ -198,8 +198,9 @@ internal fun SearchEditor(
     LaunchedEffect(initialKeyboard, density, canRequestFocus) {
         if (canRequestFocus) initialKeyboard?.releaseReservation(view, ime, density)
     }
-    LaunchedEffect(canRequestFocus, initialKeyboard, keyboardDismissal) {
-        if (canRequestFocus && calculation.focusedDraftId == null) {
+    val focusQuery = canRequestFocus && calculation.focusedDraftId == null
+    LaunchedEffect(focusQuery, initialKeyboard, keyboardDismissal) {
+        if (focusQuery) {
             if (initialKeyboard?.consumeHiddenRestore() == true) return@LaunchedEffect
             keyboardDismissal.openAutomatically {
                 val focused = (

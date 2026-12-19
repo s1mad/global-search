@@ -1,5 +1,11 @@
 package com.simad.global_search.feature.search.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -7,9 +13,11 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -19,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -27,6 +36,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.simad.global_search.core.search.SearchSource
@@ -36,6 +49,7 @@ import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.CopiedResult
 import com.simad.global_search.feature.search.presentation.SearchDraft
 import com.simad.global_search.feature.search.presentation.SearchKeyboardAction
+import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.feature.search.presentation.SearchTextEdit
 import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.answerDisplay
@@ -62,7 +76,10 @@ import com.simad.global_search.feature.search.ui.state.rememberSearchGridGenerat
 import com.simad.global_search.ui.components.inputBottomInsets
 import com.simad.global_search.ui.components.rankStartsAtLayoutStart
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
+import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.MotionBox
+import com.simad.global_search.ui.theme.TrackLayoutReflow
 import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
@@ -106,7 +123,7 @@ internal fun SearchScreen(
     val layout = uiState.sections
     val rankAtStart = rankStartsAtLayoutStart(uiState.preferences.leftHanded, LocalLayoutDirection.current)
     val sections = rememberSearchSectionLayouts(layout, rankAtStart)
-    val entries = remember(sections, layout.hasStatus) { sections.gridItems(showStatus = layout.hasStatus) }
+    val entries = remember(sections) { sections.gridItems() }
     val results = remember(sections) { sections.flatMap { it.keyboardResults } }
     val primary = if (uiState.input.text.isNotBlank() && focusedDraft == null) viewport.selectedResult(results) else null
     val submit = primary?.takeIf { uiState.resultsCurrent && uiState.hasCurrentResults(it.source) }
@@ -204,7 +221,6 @@ internal fun SearchScreen(
                 active = active,
                 keyboardDismissal = keyboardDismissal,
                 fieldOverlap = if (calculation.showControls) 0 else editor.height,
-                status = uiState.message?.text,
                 emptyMessage = layout.emptyMessage,
                 onOpenSettings = onOpenSettings,
                 onConfigureAccess = onConfigureAccess,
@@ -243,6 +259,7 @@ internal fun SearchScreen(
                     modifier = modifier,
                 )
             }
+            SearchResultStatus(uiState.message)
             SearchEditor(
                 state = editor,
                 displayedQuery = uiState.input.text,
@@ -262,6 +279,40 @@ internal fun SearchScreen(
     viewport.FollowLayout(
         entries = entries,
         expanded = layout.sections.filter { it.expanded }.mapTo(mutableSetOf()) { it.source },
+    )
+}
+
+@Composable
+private fun SearchResultStatus(message: SearchMessage?) {
+    if (!animationsEnabled(AnimationType.SEARCH_RESULTS)) {
+        if (message != null) SearchErrorText(message)
+        return
+    }
+    val transition = updateTransition(targetState = message, label = "Search error")
+    TrackLayoutReflow(running = transition.currentState != message || transition.isRunning)
+    transition.AnimatedContent(
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.BottomCenter,
+        transitionSpec = {
+            (fadeIn(AppMotion.spatial()) togetherWith fadeOut(AppMotion.spatial()))
+                .using(SizeTransform { _, _ -> AppMotion.spatial() })
+        },
+    ) { displayed ->
+        if (displayed != null) SearchErrorText(displayed)
+    }
+}
+
+@Composable
+private fun SearchErrorText(message: SearchMessage) {
+    Text(
+        text = stringResource(message.text),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = AppDimensions.SearchSideInset, vertical = AppDimensions.SearchResultGap)
+            .semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 

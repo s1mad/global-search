@@ -63,8 +63,6 @@ internal sealed interface SearchGridItem {
 
     data class Problem(val value: CalculationProblem) : SearchGridItem
 
-    data object Status : SearchGridItem
-
     val result: SearchResult?
         get() = when (this) {
             is Result -> value
@@ -82,5 +80,4 @@ internal fun SearchGridItem.key(): String = when (this) {
     is SearchGridItem.EndCollapse -> "footer_$source"
     is SearchGridItem.Draft -> "calculation_draft_$id"
     is SearchGridItem.Problem -> PRIMARY_CALCULATION_RESULT_ID
-    SearchGridItem.Status -> "search_status"
 }

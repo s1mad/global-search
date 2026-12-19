@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -111,6 +112,7 @@ import com.simad.global_search.feature.search.model.SearchResultSelection
 import com.simad.global_search.feature.search.model.SearchState
 import com.simad.global_search.feature.search.presentation.SearchEvent
 import com.simad.global_search.feature.search.presentation.SearchExpansion
+import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.feature.search.presentation.SearchTextEdit
 import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.collapseSection
@@ -148,6 +150,29 @@ import java.util.concurrent.atomic.AtomicBoolean
 @OptIn(ExperimentalTestApi::class)
 class SearchResultsGridMotionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun launchErrorStaysAboveTheFieldWhenResultsOverflow() {
+        val apps = List(21) { app(it + 1) }
+        var message by mutableStateOf<SearchMessage?>(null)
+        showSearch(
+            results = mutableStateOf(apps),
+            viewportHeight = 260.dp,
+            message = { message },
+            onExecute = { message = SearchMessage.LAUNCH_FAILED },
+        )
+        val field = bounds(hasSetTextAction())
+        val error = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.error_open_result)
+        compose.onNodeWithText(apps.first().title).performClick()
+        val notice = compose.onNodeWithText(error).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, notice.config[SemanticsProperties.LiveRegion])
+        assertTrue(notice.boundsInRoot.bottom <= field.top)
+        assertEquals(field, bounds(hasSetTextAction()))
+        compose.onNodeWithText(apps.first().title).assertIsDisplayed().assertIsSelected()
+        compose.runOnIdle { message = null }
+        compose.onNodeWithText(error).assertDoesNotExist()
+        assertEquals(field, bounds(hasSetTextAction()))
+    }
 
     @Test
     fun aSlowSearchReplacesTheEmptyNoticeInPlaceAndAQuickAnswerCancelsTheIndicator() {
@@ -245,7 +270,7 @@ class SearchResultsGridMotionTest {
             preferences = SearchPreferences(order = listOf(SearchSource.ACTIONS, SearchSource.SETTINGS, SearchSource.CALENDAR)),
             resultsCurrent = true,
         ).prepareSections().sections.sectionLayouts(rankStartsAtStart = true)
-        val entries = sections.gridItems(showStatus = false)
+        val entries = sections.gridItems()
         val precedingIndex = entries.indexOfFirst { it.result == preceding }
         var target: (() -> SearchCollapseTarget?)? = null
         compose.setContent {
@@ -4156,6 +4181,7 @@ class SearchResultsGridMotionTest {
         primaryColor: Color = lightColorScheme().primary,
         backgroundColor: Color = lightColorScheme().background,
         onEvent: (SearchEvent) -> Unit = {},
+        message: () -> SearchMessage? = { null },
         onExecute: (SearchResult) -> Unit = {},
         onChoice: (SearchResultSelection) -> Unit = {},
         onAppInfo: (ComponentName) -> Unit = {},
@@ -4222,6 +4248,7 @@ class SearchResultsGridMotionTest {
             var expansion by remember { mutableStateOf<SearchExpansion?>(null) }
             val state = SearchUiState(
                 input = searchInput,
+                message = message(),
                 results = shown.state,
                 preferences = preferences,
                 device = DeviceData(

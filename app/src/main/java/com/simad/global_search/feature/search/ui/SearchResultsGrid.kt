@@ -1,19 +1,15 @@
 package com.simad.global_search.feature.search.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -25,13 +21,11 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.feature.search.ui.animations.SearchSectionMotion
-import com.simad.global_search.feature.search.ui.animations.searchSectionMotion
 import com.simad.global_search.feature.search.ui.elements.SearchEmptyNotice
 import com.simad.global_search.feature.search.ui.gestures.PullForSettings
 import com.simad.global_search.feature.search.ui.input.SearchImeDismissal
@@ -40,18 +34,15 @@ import com.simad.global_search.feature.search.ui.layout.SearchCollapseViewport
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.search.ui.layout.SearchItemMeasurements
 import com.simad.global_search.feature.search.ui.layout.SearchSectionLayout
-import com.simad.global_search.feature.search.ui.layout.geometry
 import com.simad.global_search.feature.search.ui.layout.key
 import com.simad.global_search.feature.search.ui.layout.searchReachPadding
 import com.simad.global_search.feature.search.ui.state.SearchViewportState
-import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.IconTileLabelLineHeight
 import com.simad.global_search.ui.components.extendBottomViewport
 import com.simad.global_search.ui.components.iconTileHeight
 import com.simad.global_search.ui.components.iconTileSize
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.LocalIconSize
-import com.simad.global_search.ui.theme.animateLayoutSize
 import com.simad.global_search.ui.theme.animationsEnabled
 
 @Composable
@@ -63,7 +54,6 @@ internal fun SearchResultsGrid(
     active: Boolean,
     keyboardDismissal: SearchImeDismissal,
     fieldOverlap: Int,
-    @StringRes status: Int?,
     @StringRes emptyMessage: Int?,
     onOpenSettings: () -> Unit,
     onConfigureAccess: (SearchSource) -> Unit,
@@ -152,34 +142,8 @@ internal fun SearchResultsGrid(
                     if (indicator != null) indicator() else Spacer(modifier = Modifier.height(0.dp))
                 }
                 renderedSections.forEach { section -> SearchElementsSection(section, motion, measurements, content) }
-                if (status != null) {
-                    val entry = SearchGridItem.Status
-                    val key = entry.key()
-                    item(key = key, span = { GridItemSpan(maxLineSpan) }) {
-                        val spacing = with(measurements) { Modifier.measureSearchItem(entry, key, entry.geometry()) }
-                        SearchResultStatus(
-                            text = stringResource(status),
-                            modifier = Modifier.searchSectionMotion(motion, this, entry).then(spacing),
-                        )
-                    }
-                }
             }
             SearchEmptyNotice(message = emptyMessage, modifier = Modifier.align(Alignment.Center))
         }
-    }
-}
-
-@Composable
-private fun SearchResultStatus(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.background)
-            .fillMaxWidth()
-            .animateLayoutSize(alignment = Alignment.BottomCenter, type = AnimationType.SEARCH_RESULTS),
-    ) {
-        AnimatedText(text = text, modifier = Modifier.padding(AppDimensions.SearchResultGap), style = MaterialTheme.typography.bodySmall)
     }
 }

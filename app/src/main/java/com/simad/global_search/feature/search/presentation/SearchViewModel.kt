@@ -358,7 +358,7 @@ class SearchViewModel
             }
             val feedback = state.copy(message = null, copiedResult = state.copiedResult.takeUnless { changed })
             if (changed && manual && canKeepDisplayedInput(currentInput, next, state)) {
-                _uiState.value = feedback.copy(sections = feedback.sections.copy(showLoading = true, hasStatus = false))
+                _uiState.value = feedback.copy(sections = feedback.sections.copy(showLoading = true))
             } else {
                 publishInput(feedback)
             }

@@ -70,6 +70,10 @@ internal object SettingsCatalog {
         SettingsSection.CALENDAR_SOON -> R.string.calendar_soon
     }
 
+    val palettes = ThemePalette.available().associateWith { palette ->
+        SettingsItem(SettingsSlot.ThemeColors.option(palette), settingsText(palette.title), context = settingsText(R.string.color_palette))
+    }
+
     private val pages: Map<SettingsSection, List<SettingsItem>> by lazy {
         linkedMapOf(
             SettingsSection.MAIN to buildList {
@@ -140,7 +144,7 @@ internal object SettingsCatalog {
             SettingsSection.ALIASES to emptyList(),
             SettingsSection.APPEARANCE to buildList {
                 Appearance.entries.forEach { mode -> add(SettingsItem(SettingsSlot.ThemeMode.option(mode), settingsText(mode.title), context = settingsText(R.string.settings_appearance))) }
-                ThemePalette.entries.forEach { palette -> add(SettingsItem(SettingsSlot.ThemeColors.option(palette), settingsText(palette.title), context = settingsText(R.string.color_palette))) }
+                addAll(palettes.values)
                 add(SettingsItem(SettingId.ICON_SIZE.id, settingsText(R.string.icon_size)))
                 add(SettingsItem(SettingId.ICON_CORNERS.id, settingsText(R.string.icon_corners)))
                 add(SettingsItem(SettingsSlot.ResetIcons.name, settingsText(R.string.reset_icons)))

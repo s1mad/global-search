@@ -3,19 +3,35 @@ package com.simad.global_search
 import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.feature.settings.ui.components.moveReorderItem
+import com.simad.global_search.ui.theme.fixedPalette
 import org.junit.Assert.*
 import org.junit.Test
 
 class GroupedUiStateTest {
     @Test
-    fun freshPreferencesUseWallpaperColors() {
-        assertEquals(ThemePalette.SYSTEM, PreferencesCodec.decodeSettings(settings = null).palette)
+    fun wallpaperColorsAreAvailableFromAndroid12() {
+        val default = PreferencesCodec.decodeSettings(settings = null).palette
+        assertEquals(ThemePalette.SYSTEM, default)
+        assertEquals(ThemePalette.BLUE, default.effective(30))
+        assertEquals(ThemePalette.SYSTEM, default.effective(31))
+        assertEquals(ThemePalette.entries - ThemePalette.SYSTEM, ThemePalette.available(30))
+        assertEquals(ThemePalette.entries, ThemePalette.available(31))
+    }
+
+    @Test
+    fun fixedWallpaperFallbackUsesBlueInBothModes() {
+        listOf(false, true).forEach { dark ->
+            assertEquals(fixedPalette(ThemePalette.BLUE, dark).primary, fixedPalette(ThemePalette.SYSTEM, dark).primary)
+        }
     }
 
     @Test
     fun savedPalettesRemainSelected() {
         ThemePalette.entries.forEach { palette ->
-            assertEquals(palette, palette("""{"schemaVersion":2,"palette":"${palette.name}"}"""))
+            val saved = palette("""{"schemaVersion":2,"palette":"${palette.name}"}""")
+            assertEquals(palette, saved)
+            assertEquals(palette, saved.effective(31))
+            assertEquals(if (palette == ThemePalette.SYSTEM) ThemePalette.BLUE else palette, saved.effective(30))
         }
         assertEquals(ThemePalette.SYSTEM, palette("""{"schemaVersion":2,"palette":"unknown"}"""))
     }

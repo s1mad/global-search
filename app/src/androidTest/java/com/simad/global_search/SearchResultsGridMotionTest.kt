@@ -995,7 +995,7 @@ class SearchResultsGridMotionTest {
                     Text("Draft ${draft.id}", modifier = Modifier.height(64.dp))
                 }
             }
-            state.FollowLayout(entries, emptyList())
+            state.FollowLayout(entries)
         }
         compose.runOnIdle { viewport.scrollToKey(targetKey) }
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
@@ -1060,6 +1060,33 @@ class SearchResultsGridMotionTest {
         field.performKeyInput { pressKey(Key.Enter) }
 
         compose.runOnIdle { assertEquals(listOf(selected.id), opened.map { it.id }) }
+    }
+
+    @Test
+    fun missingKeyboardSelectionBlocksSubmitUntilTheQueryChanges() {
+        val first = app(1)
+        val results = mutableStateOf(listOf(first, app(2)))
+        val query = mutableStateOf("App")
+        val opened = mutableListOf<SearchResult>()
+        showSearch(
+            results = results,
+            query = query.value,
+            currentQuery = { query.value },
+            onEvent = { if (it is SearchEvent.QueryChanged) query.value = it.query },
+            active = true,
+            onExecute = { opened += it },
+        )
+        val field = compose.onNode(hasSetTextAction())
+        field.performKeyInput { pressKey(Key.DirectionUp) }
+        compose.runOnIdle { results.value = listOf(first) }
+
+        field.performKeyInput { pressKey(Key.Enter) }
+        field.performImeAction()
+        compose.runOnIdle { assertTrue(opened.isEmpty()) }
+
+        field.performTextInput(" 1")
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(first), opened) }
     }
 
     @Test

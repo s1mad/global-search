@@ -74,7 +74,10 @@ internal class SearchViewportState(
             .takeIf { grid.firstVisibleItemIndex != 0 || grid.firstVisibleItemScrollOffset != 0 }
     }
 
-    fun selectedResult(results: List<SearchResult>): SearchResult? = selectedId?.let { id -> results.firstOrNull { it.id == id } } ?: results.firstOrNull().takeIf { selectedId == null }
+    fun selectedResult(results: List<SearchResult>): SearchResult? {
+        val id = selectedId ?: return results.firstOrNull()
+        return results.firstOrNull { it.id == id }
+    }
 
     fun moveSelection(
         results: List<SearchResult>,
@@ -136,17 +139,12 @@ internal class SearchViewportState(
     @Composable
     fun FollowLayout(
         entries: List<SearchGridItem>,
-        results: List<SearchResult>,
         expanded: Set<SearchSource> = emptySet(),
     ) {
         val latestEntries by rememberUpdatedState(entries)
         val displayedExpansion by rememberUpdatedState(expanded)
         val dragged by grid.interactionSource.collectIsDraggedAsState()
         val animated = animationsEnabled(AnimationType.SEARCH_RESULTS)
-        val selected = selectedId
-        LaunchedEffect(this, selected, results.any { it.id == selected }) {
-            if (selectedId == selected && selected != null && results.none { it.id == selected }) selectedId = null
-        }
         LaunchedEffect(this, animated) {
             snapshotFlow {
                 when {

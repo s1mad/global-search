@@ -149,6 +149,10 @@ class SettingsViewModel
                     editor.update { it.copy(importNeedsFolderAccess = null) }
                 }
 
+                SettingsEvent.ClearActivity -> {
+                    preferences.clearActivity()
+                }
+
                 SettingsEvent.RefreshFiles -> {
                     viewModelScope.launch { device.refreshFiles() }
                 }

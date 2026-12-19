@@ -56,6 +56,7 @@ internal fun SettingsListDestination(
     onSystemAction: (SettingsSystemAction) -> Unit,
 ) {
     var resetIcons by rememberSaveable(page.title) { mutableStateOf(false) }
+    var clearActivity by rememberSaveable(page.title) { mutableStateOf(false) }
     var pendingFolderUri by rememberSaveable(page.title) { mutableStateOf<String?>(null) }
     val content = page.bind(
         SettingsBindings(
@@ -65,6 +66,7 @@ internal fun SettingsListDestination(
             onNavigate = onNavigate,
             onSystemAction = onSystemAction,
             onResetIconsClick = { resetIcons = true },
+            onClearActivityClick = { clearActivity = true },
             onFolderRemoveClick = { pendingFolderUri = it },
         ),
     )
@@ -76,6 +78,15 @@ internal fun SettingsListDestination(
             dismiss = { resetIcons = false },
             confirmLabel = stringResource(R.string.reset_icons_confirm),
             confirm = { onEvent(SettingsEvent.ResetIcons) },
+        )
+    }
+    if (clearActivity) {
+        InfoDialog(
+            title = stringResource(R.string.clear_activity),
+            text = stringResource(R.string.clear_activity_message),
+            dismiss = { clearActivity = false },
+            confirmLabel = stringResource(R.string.clear_activity_confirm),
+            confirm = { onEvent(SettingsEvent.ClearActivity) },
         )
     }
     pendingFolderUri?.let { folder ->

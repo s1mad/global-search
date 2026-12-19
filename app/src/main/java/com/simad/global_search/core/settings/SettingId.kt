@@ -82,6 +82,7 @@ internal enum class SettingId(
     LANGUAGES("languages"),
     FUZZY("fuzzy", "fuzzy", "опечатки"),
     SEARCH_HISTORY("searchHistory"),
+    USAGE_RANKING("usageRanking", "frequency", "частота запусков"),
     ICON_SIZE("iconSize"),
     ICON_CORNERS("iconCorners"),
     ANIMATIONS("animations"),

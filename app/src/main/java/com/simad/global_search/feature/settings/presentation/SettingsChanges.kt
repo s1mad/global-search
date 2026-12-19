@@ -87,6 +87,10 @@ object SettingsChanges {
             value.copy(historyEnabled = change.enabled)
         }
 
+        is SettingsEvent.UsageRanking -> {
+            value.copy(usageRanking = change.enabled)
+        }
+
         is SettingsEvent.PrioritizeCalculations -> {
             value.copy(prioritizeCalculations = change.enabled)
         }

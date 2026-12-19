@@ -6,6 +6,7 @@ import com.simad.global_search.core.settings.LaunchRecord
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.ThemePalette
+import com.simad.global_search.core.settings.Usage
 import com.simad.global_search.data.calendar.DeviceCalendar
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.SearchActivityHistory
@@ -170,6 +171,27 @@ class SettingsViewModelTest {
             ),
             model.uiState.value.preferences.calendarIds,
         )
+    }
+
+    @Test
+    fun historyAndRankingChangeIndependentlyAndClearingKeepsSettings() = runTest {
+        val model = start()
+        val activity = SearchActivityHistory(
+            history = listOf(LaunchRecord("app", "Camera", "cam", 1)),
+            usage = mapOf("app" to Usage(count = 3, lastLaunch = 1)),
+        )
+        preferences.activity.value = activity
+        val initial = preferences.state.value
+        model.onEvent(SettingsEvent.History(false))
+        assertEquals(initial.copy(historyEnabled = false), preferences.state.value)
+        model.onEvent(SettingsEvent.UsageRanking(false))
+        val disabled = initial.copy(historyEnabled = false, usageRanking = false)
+        assertEquals(disabled, preferences.state.value)
+        assertEquals(activity, preferences.activity.value)
+
+        model.onEvent(SettingsEvent.ClearActivity)
+        assertEquals(SearchActivityHistory(), preferences.activity.value)
+        assertEquals(disabled, preferences.state.value)
     }
 
     @Test

@@ -67,6 +67,12 @@
     <string name="alias_done">Done</string>
     <string name="typo_tolerance">Typo tolerance</string>
     <string name="search_history">Search history</string>
+    <string name="search_history_description">Save queries and the names of results you open on this device. Recent apps appear higher before you type.</string>
+    <string name="usage_ranking">App ranking by usage</string>
+    <string name="usage_ranking_description">Track how often and when you open apps from search to rank them higher in results.</string>
+    <string name="clear_activity">Clear history and launch statistics</string>
+    <string name="clear_activity_message">Delete your search history and app launch statistics from this device? Your settings will stay the same. This cannot be undone.</string>
+    <string name="clear_activity_confirm">Clear</string>
     <string name="system_languages">System languages</string>
     <string name="android_app_permissions">Android app permissions</string>
     <string name="manage_or_revoke_calendar_and_contacts_access">Manage or revoke calendar and contacts access</string>

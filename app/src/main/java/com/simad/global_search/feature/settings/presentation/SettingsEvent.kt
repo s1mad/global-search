@@ -75,6 +75,10 @@ sealed interface SettingsEvent {
 
     data class History(val enabled: Boolean) : PreferenceChange
 
+    data class UsageRanking(val enabled: Boolean) : PreferenceChange
+
+    data object ClearActivity : SettingsEvent
+
     data class PrioritizeCalculations(val enabled: Boolean) : PreferenceChange
 
     data class SourceOrder(val sources: List<SearchSource>) : PreferenceChange

@@ -65,6 +65,12 @@
     <string name="alias_done">Готово</string>
     <string name="typo_tolerance">Допуск опечаток</string>
     <string name="search_history">История поиска</string>
+    <string name="search_history_description">Сохранять на устройстве запросы и открытые результаты. До ввода запроса недавние приложения будут выше в списке.</string>
+    <string name="usage_ranking">Учитывать частоту запусков</string>
+    <string name="usage_ranking_description">Запоминать, как часто и когда вы открываете приложения из поиска, чтобы показывать их выше в результатах.</string>
+    <string name="clear_activity">Очистить историю и статистику запусков</string>
+    <string name="clear_activity_message">Удалить сохранённые запросы, сведения об открытых результатах и статистику запусков приложений? Настройки сохранятся. Отменить удаление нельзя.</string>
+    <string name="clear_activity_confirm">Очистить</string>
     <string name="system_languages">Языки системы</string>
     <string name="android_app_permissions">Разрешения приложения</string>
     <string name="manage_or_revoke_calendar_and_contacts_access">Изменить или отозвать доступ к календарю и контактам</string>

@@ -271,6 +271,37 @@ class PreferencesPersistenceTest {
     }
 
     @Test
+    fun clearingActivityErasesStoredHistoryAndUsageWithoutChangingSettings() = runBlocking {
+        val settings = SearchPreferences(historyEnabled = false, leftHanded = true)
+        withStoredSettings(PreferencesCodec.encodeSettings(settings)) { store ->
+            store.record("camera", "Camera", SearchSource.APPS, "cam")
+            assertTrue(
+                store.activity.value.history
+                    .isEmpty(),
+            )
+            assertEquals(
+                1,
+                store.activity.value.usage
+                    .getValue("camera")
+                    .count,
+            )
+
+            val updated = settings.copy(historyEnabled = true, usageRanking = false)
+            store.update { updated }
+            store.record("maps", "Maps", SearchSource.APPS, "map")
+            val recorded = store.activity.value
+            assertEquals("maps", recorded.history.single().id)
+            assertEquals(setOf("camera"), recorded.usage.keys)
+            awaitWrite { PreferencesCodec.decodeActivity(storage.getString("activity", null)) == recorded }
+
+            store.clearActivity()
+            assertEquals(SearchActivityHistory(), store.activity.value)
+            awaitWrite { storage.getString("activity", null) == PreferencesCodec.encodeActivity(SearchActivityHistory()) }
+            assertEquals(updated, PreferencesCodec.decodeSettings(storage.getString("data", null)))
+        }
+    }
+
+    @Test
     fun launchesWriteOnlyActivityAndRapidUpdatesKeepTheLatestState() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {

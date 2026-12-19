@@ -185,6 +185,8 @@ internal object SettingsCatalog {
                 add(SettingsItem(SettingId.LANGUAGES.id, settingsText(R.string.search_languages), destination = SettingsSection.LANGUAGES))
                 add(SettingsItem(SettingId.FUZZY.id, settingsText(R.string.typo_tolerance), destination = SettingsSection.FUZZY))
                 add(SettingsItem(SettingId.SEARCH_HISTORY.id, settingsText(R.string.search_history)))
+                add(SettingsItem(SettingId.USAGE_RANKING.id, settingsText(R.string.usage_ranking)))
+                add(SettingsItem(SettingsSlot.ClearActivity.name, settingsText(R.string.clear_activity)))
             },
             SettingsSection.EXPANDED_RESULTS to buildList {
                 val choiceContext = settingsText(title(SettingsSection.EXPANDED_RESULTS))

@@ -1,23 +1,19 @@
 package com.simad.global_search.feature.search.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -37,9 +33,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.simad.global_search.core.search.SearchSource
@@ -76,10 +69,7 @@ import com.simad.global_search.feature.search.ui.state.rememberSearchGridGenerat
 import com.simad.global_search.ui.components.inputBottomInsets
 import com.simad.global_search.ui.components.rankStartsAtLayoutStart
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
-import com.simad.global_search.ui.theme.AppDimensions
-import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.MotionBox
-import com.simad.global_search.ui.theme.TrackLayoutReflow
 import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
@@ -98,6 +88,7 @@ internal fun SearchScreen(
     onConfigureAccess: (SearchSource) -> Unit,
     editorInput: StateFlow<SearchInput>? = null,
     editorModifier: Modifier = Modifier,
+    onMessageDismissed: (Long) -> Unit = {},
     onReplaceAvailable: ((String, Boolean) -> Unit) -> Unit = {},
 ) {
     var motionReady by remember { mutableStateOf(false) }
@@ -213,53 +204,60 @@ internal fun SearchScreen(
             selectedId = primary?.id,
         )
         Column(modifier = Modifier.fillMaxSize()) {
-            SearchResultsGrid(
-                viewport = viewport,
-                sections = sections,
-                entries = entries,
-                motion = motion,
-                active = active,
-                keyboardDismissal = keyboardDismissal,
-                fieldOverlap = if (calculation.showControls) 0 else editor.height,
-                emptyMessage = layout.emptyMessage,
-                onOpenSettings = onOpenSettings,
-                onConfigureAccess = onConfigureAccess,
-                onAddDraft = { inputActions.addDraft()?.let { viewport.scrollToKey(SearchGridItem.Draft(it).key()) } },
-                onExpandSection = onExpandSection,
-                onCollapseSection = onCollapseSection,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) { entry, modifier ->
-                SearchGridContent(
-                    entry = entry,
-                    resultQuery = entry.result?.source?.let { uiState.sources[it]?.origin?.query },
-                    selected = entry.result?.id == primary?.id && primary != null,
-                    actions = resultActions,
-                    calculationResultEnabled = entry.result?.source?.let(uiState::hasCurrentResults) == true,
-                    onQueryReplacement = { text ->
-                        editQueryField(TextFieldValue(text = text, selection = TextRange(text.length)), inputActions.replaceQuery)
-                    },
-                    draftContent = { item, draftModifier ->
-                        val draft = item.draft
-                        CalculationDraftSearchElement(
-                            input = editor.drafts.value(draft),
-                            response = draft.response(uiState.copiedResult, inputActions.copyDraft),
-                            requestFocus = active && focusedDraft?.id == draft.id,
-                            numericKeyboard = calculation.numericKeyboard,
-                            onFocus = { inputActions.focusDraft(draft.id) },
-                            onInput = { editor.editDraft(draft.id, it, inputActions) },
-                            onRemove = {
-                                if (focusedDraft?.id == draft.id) editor.focus.requestFocus()
-                                viewport.cancelReveal(item.key())
-                                editor.drafts.remove(draft.id)
-                                inputActions.removeDraft(draft.id)
-                            },
-                            modifier = draftModifier,
-                        )
-                    },
-                    modifier = modifier,
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                SearchResultsGrid(
+                    viewport = viewport,
+                    sections = sections,
+                    entries = entries,
+                    motion = motion,
+                    active = active,
+                    keyboardDismissal = keyboardDismissal,
+                    fieldOverlap = if (calculation.showControls) 0 else editor.height,
+                    emptyMessage = layout.emptyMessage,
+                    onOpenSettings = onOpenSettings,
+                    onConfigureAccess = onConfigureAccess,
+                    onAddDraft = { inputActions.addDraft()?.let { viewport.scrollToKey(SearchGridItem.Draft(it).key()) } },
+                    onExpandSection = onExpandSection,
+                    onCollapseSection = onCollapseSection,
+                    modifier = Modifier.fillMaxSize(),
+                ) { entry, modifier ->
+                    SearchGridContent(
+                        entry = entry,
+                        resultQuery = entry.result?.source?.let { uiState.sources[it]?.origin?.query },
+                        selected = entry.result?.id == primary?.id && primary != null,
+                        actions = resultActions,
+                        calculationResultEnabled = entry.result?.source?.let(uiState::hasCurrentResults) == true,
+                        onQueryReplacement = { text ->
+                            editQueryField(TextFieldValue(text = text, selection = TextRange(text.length)), inputActions.replaceQuery)
+                        },
+                        draftContent = { item, draftModifier ->
+                            val draft = item.draft
+                            CalculationDraftSearchElement(
+                                input = editor.drafts.value(draft),
+                                response = draft.response(uiState.copiedResult, inputActions.copyDraft),
+                                requestFocus = active && focusedDraft?.id == draft.id,
+                                numericKeyboard = calculation.numericKeyboard,
+                                onFocus = { inputActions.focusDraft(draft.id) },
+                                onInput = { editor.editDraft(draft.id, it, inputActions) },
+                                onRemove = {
+                                    if (focusedDraft?.id == draft.id) editor.focus.requestFocus()
+                                    viewport.cancelReveal(item.key())
+                                    editor.drafts.remove(draft.id)
+                                    inputActions.removeDraft(draft.id)
+                                },
+                                modifier = draftModifier,
+                            )
+                        },
+                        modifier = modifier,
+                    )
+                }
+                SearchResultStatus(
+                    message = uiState.message,
+                    sequence = uiState.messageSequence,
+                    onDismissed = onMessageDismissed,
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
-            SearchResultStatus(uiState.message)
             SearchEditor(
                 state = editor,
                 displayedQuery = uiState.input.text,
@@ -283,37 +281,22 @@ internal fun SearchScreen(
 }
 
 @Composable
-private fun SearchResultStatus(message: SearchMessage?) {
-    if (!animationsEnabled(AnimationType.SEARCH_RESULTS)) {
-        if (message != null) SearchErrorText(message)
-        return
+private fun SearchResultStatus(
+    message: SearchMessage?,
+    sequence: Long,
+    onDismissed: (Long) -> Unit,
+    modifier: Modifier,
+) {
+    val host = remember { SnackbarHostState() }
+    val text = message?.let { stringResource(it.text) }
+    val dismiss by rememberUpdatedState(onDismissed)
+    LaunchedEffect(sequence, text) {
+        if (text != null) {
+            host.showSnackbar(message = text, withDismissAction = true, duration = SnackbarDuration.Short)
+            dismiss(sequence)
+        }
     }
-    val transition = updateTransition(targetState = message, label = "Search error")
-    TrackLayoutReflow(running = transition.currentState != message || transition.isRunning)
-    transition.AnimatedContent(
-        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.BottomCenter,
-        transitionSpec = {
-            (fadeIn(AppMotion.spatial()) togetherWith fadeOut(AppMotion.spatial()))
-                .using(SizeTransform { _, _ -> AppMotion.spatial() })
-        },
-    ) { displayed ->
-        if (displayed != null) SearchErrorText(displayed)
-    }
-}
-
-@Composable
-private fun SearchErrorText(message: SearchMessage) {
-    Text(
-        text = stringResource(message.text),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = AppDimensions.SearchSideInset, vertical = AppDimensions.SearchResultGap)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-    )
+    SnackbarHost(hostState = host, modifier = modifier)
 }
 
 @Composable

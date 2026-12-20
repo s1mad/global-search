@@ -150,6 +150,7 @@ internal fun SearchRoute(
         state.expansion == null && !state.calculation.workspaceVisible && !state.calculation.numericKeyboard
     SearchScreen(
         uiState = state,
+        onMessageDismissed = viewModel::dismissMessage,
         editorInput = viewModel.editorInput,
         editorModifier = editorModifier,
         onReplaceAvailable = { replace ->

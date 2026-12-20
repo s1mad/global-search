@@ -164,12 +164,13 @@ class SearchResultsGridMotionTest {
         val error = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.error_open_result)
         compose.onNodeWithText(apps.first().title).performClick()
         val notice = compose.onNodeWithText(error).assertIsDisplayed().fetchSemanticsNode()
-        assertEquals(LiveRegionMode.Polite, notice.config[SemanticsProperties.LiveRegion])
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertIsDisplayed()
         assertTrue(notice.boundsInRoot.bottom <= field.top)
         assertEquals(field, bounds(hasSetTextAction()))
         compose.onNodeWithText(apps.first().title).assertIsDisplayed().assertIsSelected()
-        compose.runOnIdle { message = null }
+        compose.mainClock.advanceTimeBy(6000)
         compose.onNodeWithText(error).assertDoesNotExist()
+        compose.runOnIdle { message = null }
         assertEquals(field, bounds(hasSetTextAction()))
     }
 

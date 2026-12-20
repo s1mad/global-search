@@ -15,6 +15,7 @@ internal data class SearchUiState(
     val preferences: SearchPreferences = SearchPreferences(),
     val device: DeviceData = DeviceData(),
     val message: SearchMessage? = null,
+    val messageSequence: Long = 0,
     val copiedResult: CopiedResult? = null,
     val resultsCurrent: Boolean = false,
     val displayReady: Boolean = false,

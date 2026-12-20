@@ -264,6 +264,11 @@ class SearchViewModel
             publish(_uiState.value.copy(calculation = calculation))
         }
 
+        internal fun dismissMessage(sequence: Long) {
+            val state = _uiState.value
+            if (state.messageSequence == sequence && state.message != null) publish(state.copy(message = null))
+        }
+
         fun onEvent(event: SearchEvent) {
             when (event) {
                 is SearchEvent.QueryChanged -> {
@@ -288,6 +293,7 @@ class SearchViewModel
                     publish(
                         _uiState.value.copy(
                             message = event.message,
+                            messageSequence = _uiState.value.messageSequence + 1,
                             copiedResult = text?.let {
                                 CopiedResult(
                                     id = event.result.id,
@@ -308,7 +314,7 @@ class SearchViewModel
                 }
 
                 is SearchEvent.MessageShown -> {
-                    publish(_uiState.value.copy(message = event.message))
+                    publish(_uiState.value.copy(message = event.message, messageSequence = _uiState.value.messageSequence + 1))
                 }
             }
         }

@@ -5,6 +5,7 @@ import com.simad.global_search.data.files.IndexedFile
 import com.simad.global_search.data.files.SharedStorageIndex
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,7 +49,7 @@ class SharedStorageRefreshTest {
         val final = mutableListOf<IndexedFile>()
         var early = 0
         val limited = SharedStorageIndex.scan(true, { true }, previous, { early += it.flatten().size }, root) { final += it }
-        assertTrue(limited)
+        assertFalse(limited)
         assertEquals(257, early)
         assertEquals(301, final.size)
         assertEquals(301, final.map { it.id }.toSet().size)

@@ -14,13 +14,10 @@ internal class FileContentBudget {
         open: () -> InputStream?,
     ): String {
         if (!DocumentText.supported(mime)) return ""
-        if (files >= 200 || bytes + DocumentText.MAX_BYTES > 4_194_304) {
-            limited = true
-            return ""
-        }
+        if (files >= 200 || bytes + DocumentText.MAX_BYTES > 4_194_304) return ""
         files++
         val content = try {
-            open()?.use(DocumentText::read)
+            open()?.use { DocumentText.read(it).orEmpty() }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

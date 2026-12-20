@@ -1,6 +1,8 @@
 package com.simad.global_search
 
+import android.view.KeyEvent
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -17,6 +19,7 @@ import com.simad.global_search.feature.settings.ui.components.SettingsIconPrevie
 import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.ui.components.ContextMenuDialog
 import com.simad.global_search.ui.components.ContextMenuOption
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +61,42 @@ class AccessibilityUiTest {
         compose.onAllNodes(hasClickAction()).assertCountEquals(2)
         compose.onNodeWithText(context.getString(R.string.close_help)).performClick()
         compose.runOnIdle { assertTrue(dismissed) }
+    }
+
+    @Test
+    fun menuReceivesHardwareKeysAndHandlesBack() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val open = mutableStateOf(true)
+        var selections = 0
+        var backs = 0
+        compose.setContent {
+            MaterialTheme {
+                ContextMenuDialog(
+                    expanded = open.value,
+                    title = "Menu",
+                    onDismiss = { open.value = false },
+                    onBack = {
+                        backs++
+                        open.value = false
+                    },
+                    options = listOf(ContextMenuOption(title = "Option") { selections++ }),
+                )
+            }
+        }
+        compose.waitForIdle()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+        compose.runOnIdle {
+            assertEquals(1, selections)
+            assertEquals(false, open.value)
+            open.value = true
+        }
+        compose.waitForIdle()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.runOnIdle {
+            assertEquals(1, backs)
+            assertEquals(false, open.value)
+        }
     }
 
     @Test

@@ -541,6 +541,37 @@ class SettingsElementUiTest {
     }
 
     @Test
+    fun matchingPathsOnDifferentVolumesHaveDistinctRemovalActions() {
+        val root = "content://com.android.externalstorage.documents/tree/"
+        val folders = listOf("${root}primary%3ADocuments", "${root}AC12-34EF%3ADocuments")
+        val events = mutableListOf<SettingsEvent>()
+        displaySettings(
+            page = SettingsSection.FILE_FOLDERS,
+            preferences = SearchPreferences(folders = folders),
+            permissions = DevicePermissions(readableFolders = folders.toSet()),
+            onEvent = events::add,
+        )
+        compose.onNodeWithText("Internal storage", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Access granted").assertDoesNotExist()
+        for (path in listOf("Documents", "AC12-34EF / Documents")) {
+            compose
+                .onNodeWithText(path)
+                .assertIsDisplayed()
+                .assert(!hasClickAction())
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+            val remove = "Remove $path from the list"
+            compose
+                .onNodeWithContentDescription(remove)
+                .assert(hasClickAction())
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(remove)))
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
+        }
+        compose.onNodeWithContentDescription("Remove AC12-34EF / Documents from the list").performClick()
+        compose.onNodeWithText("Revoke access").performClick()
+        compose.runOnIdle { assertEquals(listOf(SettingsEvent.FolderRemoved(folders.last())), events) }
+    }
+
+    @Test
     fun lostFolderCanBeSelectedAgainOrRemovedWhileAnotherRemainsReadable() {
         val folders = listOf("content://provider/tree/Photos", "content://provider/tree/Notes")
         val actions = mutableListOf<SettingsSystemAction>()

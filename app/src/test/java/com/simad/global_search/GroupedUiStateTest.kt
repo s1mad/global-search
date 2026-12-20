@@ -4,8 +4,8 @@ import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.feature.settings.ui.components.moveReorderItem
-import com.simad.global_search.ui.theme.fixedPalette
 import com.simad.global_search.feature.settings.ui.components.sourceMoveActions
+import com.simad.global_search.ui.theme.fixedPalette
 import org.junit.Assert.*
 import org.junit.Test
 

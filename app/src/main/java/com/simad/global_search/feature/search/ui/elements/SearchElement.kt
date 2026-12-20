@@ -113,8 +113,7 @@ internal fun SearchElement(
                         stateDescription = copyStatus
                         liveRegion = LiveRegionMode.Polite
                     }
-                }
-                .padding(horizontal = AppDimensions.CardInset),
+                }.padding(horizontal = AppDimensions.CardInset),
             horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {

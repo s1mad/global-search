@@ -165,13 +165,34 @@ class SearchResultsGridMotionTest {
         compose.onNodeWithText(apps.first().title).performClick()
         val notice = compose.onNodeWithText(error).assertIsDisplayed().fetchSemanticsNode()
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertIsDisplayed()
-        assertTrue(notice.boundsInRoot.bottom <= field.top)
+        assertTrue(notice.boundsInRoot.center.y < field.top / 2)
         assertEquals(field, bounds(hasSetTextAction()))
         compose.onNodeWithText(apps.first().title).assertIsDisplayed().assertIsSelected()
         compose.mainClock.advanceTimeBy(6000)
         compose.onNodeWithText(error).assertDoesNotExist()
         compose.runOnIdle { message = null }
         assertEquals(field, bounds(hasSetTextAction()))
+    }
+
+    @Test
+    fun dismissingTheTopNoticeKeepsTheQueryAndSelection() {
+        var message by mutableStateOf<SearchMessage?>(SearchMessage.NO_BROWSER)
+        val result = app(1)
+        showSearch(
+            results = mutableStateOf(listOf(result)),
+            message = { message },
+            onMessageDismissed = { message = null },
+            layoutDirection = { LayoutDirection.Rtl },
+            leftHanded = { true },
+        )
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val error = context.getString(R.string.error_no_browser)
+        compose.onNodeWithText(error).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.close_help)).assertIsDisplayed().performClick()
+        compose.onNodeWithText(error).assertDoesNotExist()
+        compose.onNode(hasSetTextAction() and hasText("apps")).assertIsDisplayed()
+        compose.onNodeWithText(result.title).assertIsSelected()
+        compose.runOnIdle { assertNull(message) }
     }
 
     @Test

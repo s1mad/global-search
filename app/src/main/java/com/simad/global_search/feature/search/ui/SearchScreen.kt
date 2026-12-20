@@ -8,12 +8,17 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -32,9 +37,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.simad.global_search.R
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.model.SearchInput
@@ -66,6 +73,7 @@ import com.simad.global_search.feature.search.ui.layout.rememberSearchSectionLay
 import com.simad.global_search.feature.search.ui.presentation.calculationProblemText
 import com.simad.global_search.feature.search.ui.state.SearchScreenState
 import com.simad.global_search.feature.search.ui.state.rememberSearchGridGeneration
+import com.simad.global_search.ui.components.gridShape
 import com.simad.global_search.ui.components.inputBottomInsets
 import com.simad.global_search.ui.components.rankStartsAtLayoutStart
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
@@ -255,7 +263,10 @@ internal fun SearchScreen(
                     message = uiState.message,
                     sequence = uiState.messageSequence,
                     onDismissed = onMessageDismissed,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = AppDimensions.SearchSideInset)
+                        .padding(top = AppDimensions.CardInset),
                 )
             }
             SearchEditor(
@@ -299,7 +310,24 @@ private fun SearchResultStatus(
             }
         }
     }
-    SnackbarHost(hostState = host, modifier = modifier)
+    SnackbarHost(hostState = host, modifier = modifier) { data ->
+        Snackbar(
+            shape = gridShape(0, 1, 0, 1),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            dismissActionContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            dismissAction = {
+                IconButton(onClick = data::dismiss) {
+                    Icon(
+                        painter = painterResource(R.drawable.symbol_close),
+                        contentDescription = stringResource(R.string.close_help),
+                    )
+                }
+            },
+        ) {
+            Text(data.visuals.message, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable

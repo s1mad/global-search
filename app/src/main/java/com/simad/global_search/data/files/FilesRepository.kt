@@ -69,7 +69,7 @@ class FilesRepository
                 } else {
                     scope.launch(ioDispatcher) {
                         if (access.mode == FileAccessMode.SHARED_STORAGE) firstDraw.await()
-                        scanIndex(next.scan, access, retainUntilReady = next.batches.isNotEmpty())
+                        scanIndex(next.scan, access, previous = next.batches)
                     }
                 }
             }
@@ -78,7 +78,7 @@ class FilesRepository
         private suspend fun scanIndex(
             id: Long,
             access: FileIndexScope,
-            retainUntilReady: Boolean,
+            previous: List<List<IndexedFile>>,
         ) {
             val batches = mutableListOf<List<IndexedFile>>()
             val issue = try {
@@ -87,16 +87,18 @@ class FilesRepository
                         val limited = SharedStorageIndex.scan(
                             readContents = access.readContents,
                             active = { SharedStorageAccess.granted() && id == index.value.scan },
+                            previous = previous,
+                            onDiscovery = { preview -> publish(id) { it.copy(batches = preview) } },
                         ) { batch ->
                             batches += batch
-                            if (!retainUntilReady) publish(id) { it.copy(batches = batches.toList()) }
+                            if (previous.isEmpty()) publish(id) { it.copy(batches = batches.toList()) }
                         }
                         IndexIssue.Limited.takeIf { limited }
                     }
 
                     FileAccessMode.FOLDERS -> {
                         val result = indexFolders(access.roots.toList(), access.readContents) { entries ->
-                            if (!retainUntilReady && allowedRoots().containsAll(access.roots)) publish(id) { it.copy(batches = listOf(entries)) }
+                            if (previous.isEmpty() && allowedRoots().containsAll(access.roots)) publish(id) { it.copy(batches = listOf(entries)) }
                         }
                         batches += result.entries
                         result.issue

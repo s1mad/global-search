@@ -45,7 +45,9 @@ class FilesSearchProvider internal constructor(
         val hasFileFilter = filter.type != null || filter.extension != null || filter.changed != null
         if (term.normalized.isBlank() && !hasFileFilter) return flowOf(SearchProviderUpdate(emptyList()))
         return indexSnapshots
-            .mapLatest { index ->
+            .distinctUntilChanged { old, new ->
+                old.generation == new.generation && old.access == new.access && old.batches == new.batches
+            }.mapLatest { index ->
                 val entries = index.batches.asSequence().flatten()
                 val ranked = mutableListOf<RankedFile>()
                 for (file in entries) {

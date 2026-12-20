@@ -29,6 +29,7 @@ import com.simad.global_search.feature.search.presentation.SearchSectionAction
 import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.collapseSection
 import com.simad.global_search.feature.search.presentation.expandSection
+import com.simad.global_search.feature.search.presentation.resultForKeyboardSelection
 import com.simad.global_search.feature.search.presentation.searchSections
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.search.ui.layout.sectionLayouts
@@ -351,6 +352,44 @@ class SearchSourceStatusTest {
         val completedSection = completed.sections.sections.single { it.source == source }
         assertEquals(settings.take(4), completedSection.items.map { it.result })
         assertEquals(SearchSectionAction.More(enabled = true, canCollapse = false), completedSection.action)
+    }
+
+    @Test
+    fun visibleFilesSupportEnterAndMoreWhileTheIndexRefreshes() {
+        val results = List(8) { id ->
+            result(files).copy(id = "$id", action = ResultAction.OpenSharedFile("/storage/$id.txt", "text/plain"))
+        }
+        val provider = SearchProviderSnapshot(SearchProviderPhase.Ready, results, indexGeneration = 7)
+        val status = SourceStatus(appsLoading = false, filesLoading = true, fileIndexGeneration = 7)
+        val search = state(files)
+            .copy(
+                preferences = SearchPreferences(enabled = setOf(files), fileAccessMode = FileAccessMode.SHARED_STORAGE),
+                results = SearchState(query = "query", providers = mapOf(files to provider)),
+                device = DeviceData(permissions = DevicePermissions(sharedStorage = true), status = status),
+                displayReady = true,
+            ).prepareSections()
+
+        assertTrue(search.hasCurrentResults(files))
+        assertEquals(results.first(), resultForKeyboardSelection(search, search, results.first()))
+        assertEquals(
+            SearchSectionAction.More(enabled = true, canCollapse = false),
+            search.sections.sections
+                .single()
+                .action,
+        )
+        assertNotNull(search.expandSection(files))
+
+        val stale = listOf(
+            search.withoutAccess(),
+            search.copy(resultsCurrent = false),
+            search.copy(device = search.device.copy(status = status.copy(fileIndexGeneration = 8))),
+            search.copy(results = search.results.copy(providers = mapOf(files to provider.copy(phase = SearchProviderPhase.Pending)))),
+        )
+        for (latest in stale) {
+            assertFalse(latest.hasCurrentResults(files))
+            assertNull(resultForKeyboardSelection(search, latest, results.first()))
+            assertNull(latest.prepareSections().expandSection(files))
+        }
     }
 
     @Test

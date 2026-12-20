@@ -93,7 +93,7 @@ internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnap
         val waitingForIndex = canSearch && isEnabled && issue == null && when (source) {
             SearchSource.APPS -> device.status.appsLoading && visible.isNullOrEmpty()
             SearchSource.CONTACTS -> !device.status.contactsIndexed && input.parsed.query.isNotBlank()
-            SearchSource.FILES -> device.status.filesLoading && input.parsed.query.isNotBlank()
+            SearchSource.FILES -> device.status.filesLoading && input.parsed.query.isNotBlank() && visible.isNullOrEmpty()
             SearchSource.CALENDAR -> device.status.calendarLoading
             else -> false
         }
@@ -110,7 +110,7 @@ internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnap
             issue = issue,
             accessAction = accessAction,
             analysis = provider?.analysis.takeIf { current },
-            current = current && isEnabled && provider?.phase != SearchProviderPhase.Failed,
+            current = current && isEnabled && provider?.phase != SearchProviderPhase.Failed && (source != SearchSource.FILES || canSearch),
         )
     }
 }

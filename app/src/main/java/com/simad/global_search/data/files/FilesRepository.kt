@@ -44,11 +44,11 @@ class FilesRepository
                 preferences.state
                     .map { it.fileIndex }
                     .distinctUntilChanged()
-                    .collect { refresh() }
+                    .collect { refresh(queueIfBusy = false) }
             }
         }
 
-        suspend fun refresh(): Unit = withContext(ioDispatcher) {
+        suspend fun refresh(queueIfBusy: Boolean = true): Unit = withContext(ioDispatcher) {
             synchronized(scanLock) {
                 val options = preferences.state.value.fileIndex
                 val granted = allowedRoots()
@@ -60,8 +60,11 @@ class FilesRepository
                     readContents = options.fileContents,
                 )
                 val previous = _index.value
-                val next = previous.start(access)
-                if (next === previous) return@synchronized
+                val next = previous.start(access, queueIfBusy)
+                if (next.scan == previous.scan) {
+                    _index.value = next
+                    return@synchronized
+                }
                 scan?.cancel()
                 _index.value = next
                 scan = if (access.mode == null) {
@@ -69,7 +72,12 @@ class FilesRepository
                 } else {
                     scope.launch(ioDispatcher) {
                         if (access.mode == FileAccessMode.SHARED_STORAGE) firstDraw.await()
-                        scanIndex(next.scan, access, previous = next.batches)
+                        var current = next
+                        while (current.loading) {
+                            ensureActive()
+                            publish(current.scan) { it.copy(refreshPending = false) }
+                            current = scanIndex(current.scan, access, previous = current.batches) ?: break
+                        }
                     }
                 }
             }
@@ -79,7 +87,7 @@ class FilesRepository
             id: Long,
             access: FileIndexScope,
             previous: List<List<IndexedFile>>,
-        ) {
+        ): FileIndexSnapshot? {
             val batches = mutableListOf<List<IndexedFile>>()
             val issue = try {
                 when (access.mode) {
@@ -105,7 +113,7 @@ class FilesRepository
                     }
 
                     null -> {
-                        return
+                        return null
                     }
                 }
             } catch (_: IOException) {
@@ -117,11 +125,14 @@ class FilesRepository
             if ((access.mode == FileAccessMode.SHARED_STORAGE && !SharedStorageAccess.granted()) ||
                 (access.mode == FileAccessMode.FOLDERS && !allowedRoots().containsAll(access.roots))
             ) {
-                refresh()
-                return
+                publish(id) { it.start(FileIndexScope()) }
+                refresh(queueIfBusy = false)
+                return null
             }
-            publish(id) {
-                it.copy(batches = batches.toList(), loading = false, issue = issue)
+            return synchronized(scanLock) {
+                val current = _index.value
+                if (current.scan != id) return@synchronized null
+                current.finish(batches.toList(), issue).also { _index.value = it }
             }
         }
 

@@ -49,6 +49,13 @@ internal fun permissionFallback(
     null
 }
 
+internal fun permissionGroupLabel(
+    group: String,
+    label: String,
+): String? = label.trim().takeUnless {
+    group == "android.permission-group.UNDEFINED" || it.isEmpty() || it == group || it.startsWith("android.permission-group.")
+}
+
 internal fun accessDialogData(
     request: SearchAccessRequest,
     message: Int?,

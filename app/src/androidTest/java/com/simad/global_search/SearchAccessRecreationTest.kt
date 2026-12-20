@@ -53,6 +53,20 @@ class SearchAccessRecreationTest {
     @get:Rule val compose = createEmptyComposeRule()
 
     @Test
+    fun systemPermissionHintsNeverShowGroupIdentifiers() = withAccessScreen { screen, scenario ->
+        scenario.onActivity { activity ->
+            for (source in listOf(SearchSource.CONTACTS, SearchSource.CALENDAR, SearchSource.SMS)) {
+                val operation = SearchAccessOperation(SearchAccessRequest(source, AccessPurpose.Search), AccessStage.Prompt(settingsRequired = true))
+                val data = requireNotNull(screen.coordinator.dialogData(operation))
+                assertTrue(data.settingsHint)
+                val label = data.permissionGroup ?: activity.getString(source.title)
+                assertTrue(label.isNotBlank())
+                assertFalse(label.contains("android.permission-group."))
+            }
+        }
+    }
+
+    @Test
     fun restoringAPermissionRequestPreservesItsInFlightStage() {
         val request = SearchAccessRequest(SearchSource.CONTACTS, AccessPurpose.Search)
         for (stage in listOf(
@@ -181,7 +195,8 @@ class SearchAccessRecreationTest {
             Dispatchers.IO,
         )
         val launches = mutableListOf<Int>()
-        private lateinit var coordinator: SearchAccessCoordinator
+        lateinit var coordinator: SearchAccessCoordinator
+            private set
         private lateinit var registry: ActivityResultRegistry
 
         fun request(scenario: ActivityScenario<ComponentActivity>) {

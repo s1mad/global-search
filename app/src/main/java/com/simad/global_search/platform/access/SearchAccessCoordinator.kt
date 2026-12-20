@@ -143,7 +143,7 @@ internal class SearchAccessCoordinator(
             sharedAvailable = hasNoMessage && needsFileAccess &&
                 request.purpose !in setOf(AccessPurpose.AddFolder, AccessPurpose.SelectedFolders) && SharedStorageAccess.canRequest(activity),
             appSettingsAvailable = hasNoMessage && !needsFileAccess && settingsRequired && appSettingsIntent().canLaunch(),
-            permissionGroup = if (settingsRequired && hasNoMessage) permissionGroupLabel(request.source) else null,
+            permissionGroup = if (settingsRequired && hasNoMessage) systemPermissionGroupLabel(request.source) else null,
         )
     }
 
@@ -310,12 +310,12 @@ internal class SearchAccessCoordinator(
 
     private fun Intent.canLaunch(): Boolean = resolveActivity(activity.packageManager) != null
 
-    private fun permissionGroupLabel(source: SearchSource): String? {
+    private fun systemPermissionGroupLabel(source: SearchSource): String? {
         val permission = source.runtimePermission ?: return null
         val packages = activity.packageManager
         return try {
             val group = packages.getPermissionInfo(permission, 0).group ?: return null
-            packages.getPermissionGroupInfo(group, 0).loadLabel(packages).toString()
+            permissionGroupLabel(group, packages.getPermissionGroupInfo(group, 0).loadLabel(packages).toString())
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }

@@ -12,6 +12,7 @@ import com.simad.global_search.platform.access.accessDialogData
 import com.simad.global_search.platform.access.completeAccess
 import com.simad.global_search.platform.access.initialAccessStage
 import com.simad.global_search.platform.access.permissionFallback
+import com.simad.global_search.platform.access.permissionGroupLabel
 import com.simad.global_search.platform.access.qualifiesAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -107,6 +108,24 @@ class SearchAccessPolicyTest {
         assertFalse(qualifiesAccess(request, DevicePermissions(readableFolders = setOf("other")), preferences))
         assertTrue(qualifiesAccess(request, DevicePermissions(readableFolders = setOf("chosen")), preferences))
         assertEquals(preferences.copy(fileAccessMode = FileAccessMode.FOLDERS), completeAccess(request, preferences))
+    }
+
+    @Test
+    fun settingsHintsRejectRawPermissionGroupNamesAndKeepLocalizedLabels() {
+        val undefined = "android.permission-group.UNDEFINED"
+        assertNull(permissionGroupLabel(undefined, undefined))
+        assertNull(permissionGroupLabel(undefined, "Undefined"))
+        assertNull(permissionGroupLabel("vendor.group.example", "vendor.group.example"))
+        for ((group, label) in listOf(
+            "android.permission-group.CONTACTS" to "Контакты",
+            "android.permission-group.CALENDAR" to "Calendar",
+            "android.permission-group.SMS" to "СМС",
+        )) {
+            assertNull(permissionGroupLabel(group, " "))
+            assertNull(permissionGroupLabel(group, group))
+            assertNull(permissionGroupLabel(group, undefined))
+            assertEquals(label, permissionGroupLabel(group, label))
+        }
     }
 
     @Test

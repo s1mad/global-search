@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.ContextWrapper
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.database.StaleDataException
 import android.net.Uri
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -34,6 +35,16 @@ class CalendarDataSourceTest {
         val events = dataSource(provider).readEvents(100, 500, mapOf(7L to DeviceCalendar(7, "Work", "account", 42))) { true }
         assertEquals(2, provider.calls)
         assertEquals(listOf(123L, 124L), events.map { it.eventId })
+        assertTrue(requireNotNull(provider.cursor).isClosed)
+    }
+
+    @Test
+    fun aStaleCursorDoesNotDuplicateRowsFromTheFailedRead() = runBlocking {
+        val provider = RecordingProvider(staleAfterFirstRow = true)
+        val events = dataSource(provider).readEvents(100, 500, mapOf(7L to DeviceCalendar(7, "Work", "account", 42))) { true }
+        assertEquals(2, provider.calls)
+        assertEquals(listOf(123L, 124L), events.map { it.eventId })
+        assertTrue(requireNotNull(provider.staleCursor).isClosed)
         assertTrue(requireNotNull(provider.cursor).isClosed)
     }
 
@@ -90,7 +101,9 @@ class CalendarDataSourceTest {
     private class RecordingProvider(
         private val missingCursors: Int = 0,
         private val empty: Boolean = false,
+        private val staleAfterFirstRow: Boolean = false,
     ) : ContentProvider() {
+        var staleCursor: Cursor? = null
         var calls = 0
         var cursor: Cursor? = null
         var uri: Uri? = null
@@ -115,7 +128,15 @@ class CalendarDataSourceTest {
             this.selection = selection
             this.selectionArgs = selectionArgs
             this.sortOrder = sortOrder
-            return MatrixCursor(requireNotNull(projection)).apply {
+            return object : MatrixCursor(requireNotNull(projection)) {
+                override fun getLong(column: Int): Long {
+                    if (staleAfterFirstRow && calls == 1 && position == 1) {
+                        staleCursor = this
+                        throw StaleDataException()
+                    }
+                    return super.getLong(column)
+                }
+            }.apply {
                 cursor = this
                 if (empty) return@apply
                 addRow(arrayOf<Any>(123L, 150L, 200L, "", 1, 7L, "Office", "description"))

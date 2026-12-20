@@ -171,6 +171,7 @@ class FilesRepository
                                     val id = cursor.getString(0) ?: continue
                                     val name = cursor.getString(1) ?: continue
                                     val mime = cursor.getString(2) ?: "application/octet-stream"
+                                    val modified = cursor.getLong(3).takeIf { it > 0 }
                                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                                         directories.add(id)
                                     } else if (provider.includeFile(id)) {
@@ -188,7 +189,7 @@ class FilesRepository
                                             name = name,
                                             mime = mime,
                                             root = folder,
-                                            modified = cursor.getLong(3).takeIf { it > 0 },
+                                            modified = modified,
                                             content = content,
                                             contentTerms = if (content.isEmpty()) "" else SearchNormalizer.normalize(content).normalized,
                                         )

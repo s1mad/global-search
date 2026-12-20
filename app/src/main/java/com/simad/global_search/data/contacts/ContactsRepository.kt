@@ -91,8 +91,7 @@ class ContactsRepository
                         )
                         observing = true
                     }
-                    val results = mutableListOf<IndexedContact>()
-                    context.contentResolver
+                    val results = context.contentResolver
                         .readProvider(
                             Phone.CONTENT_URI,
                             arrayOf(
@@ -103,18 +102,19 @@ class ContactsRepository
                             ),
                             sortOrder = Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC",
                         ) { cursor, signal ->
+                            val contacts = mutableListOf<IndexedContact>()
                             val idColumn = cursor.getColumnIndexOrThrow(Phone.CONTACT_ID)
                             val nameColumn = cursor.getColumnIndexOrThrow(Phone.DISPLAY_NAME)
                             val numberColumn = cursor.getColumnIndexOrThrow(Phone.NUMBER)
                             val normalizedColumn = cursor.getColumnIndex(Phone.NORMALIZED_NUMBER)
-                            while (cursor.moveToNext() && results.size < 10_000) {
+                            while (cursor.moveToNext() && contacts.size < 10_000) {
                                 signal.throwIfCanceled()
                                 val name = cursor.getString(nameColumn).orEmpty()
                                 val number = cursor.getString(numberColumn).orEmpty()
                                 if (name.isNotBlank() && number.isNotBlank()) {
                                     val contactId = cursor.getLong(idColumn)
                                     val id = "contact:$contactId:$number"
-                                    results += IndexedContact(
+                                    contacts += IndexedContact(
                                         id = id,
                                         contactId = contactId,
                                         name = name,
@@ -128,6 +128,7 @@ class ContactsRepository
                                     )
                                 }
                             }
+                            contacts
                         } ?: throw IOException("Contacts query returned no cursor")
                     _index.value = ContactIndexSnapshot(
                         entries = results.distinctBy { it.id },

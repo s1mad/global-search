@@ -9,36 +9,34 @@ import com.simad.global_search.data.index.readProvider
 import java.io.IOException
 
 internal class CalendarDataSource(private val context: Context) {
-    suspend fun readCalendars(): List<DeviceCalendar> {
-        val calendars = mutableListOf<DeviceCalendar>()
-        context.contentResolver
-            .readProvider(
-                CalendarContract.Calendars.CONTENT_URI,
-                arrayOf(
-                    CalendarContract.Calendars._ID,
-                    CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-                    CalendarContract.Calendars.ACCOUNT_NAME,
-                    CalendarContract.Calendars.CALENDAR_COLOR,
-                    CalendarContract.Calendars.ACCOUNT_TYPE,
-                    CalendarContract.Calendars.OWNER_ACCOUNT,
-                ),
-                "${CalendarContract.Calendars.VISIBLE}=1",
-                sortOrder = CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-            ) { cursor, signal ->
-                while (cursor.moveToNext() && calendars.size < 1000) {
-                    signal.throwIfCanceled()
-                    calendars += DeviceCalendar(
-                        id = cursor.getLong(0),
-                        name = cursor.getString(1).orEmpty(),
-                        account = cursor.getString(2).orEmpty(),
-                        color = cursor.getInt(3),
-                        accountType = cursor.getString(4).orEmpty(),
-                        ownerAccount = cursor.getString(5).orEmpty(),
-                    )
-                }
-            } ?: throw IOException("Calendars query returned no cursor")
-        return calendars
-    }
+    suspend fun readCalendars(): List<DeviceCalendar> = context.contentResolver
+        .readProvider(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(
+                CalendarContract.Calendars._ID,
+                CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                CalendarContract.Calendars.ACCOUNT_NAME,
+                CalendarContract.Calendars.CALENDAR_COLOR,
+                CalendarContract.Calendars.ACCOUNT_TYPE,
+                CalendarContract.Calendars.OWNER_ACCOUNT,
+            ),
+            "${CalendarContract.Calendars.VISIBLE}=1",
+            sortOrder = CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+        ) { cursor, signal ->
+            val calendars = mutableListOf<DeviceCalendar>()
+            while (cursor.moveToNext() && calendars.size < 1000) {
+                signal.throwIfCanceled()
+                calendars += DeviceCalendar(
+                    id = cursor.getLong(0),
+                    name = cursor.getString(1).orEmpty(),
+                    account = cursor.getString(2).orEmpty(),
+                    color = cursor.getInt(3),
+                    accountType = cursor.getString(4).orEmpty(),
+                    ownerAccount = cursor.getString(5).orEmpty(),
+                )
+            }
+            calendars
+        } ?: throw IOException("Calendars query returned no cursor")
 
     suspend fun readEvents(
         from: Long,
@@ -55,8 +53,7 @@ internal class CalendarDataSource(private val context: Context) {
             builder,
             to,
         )
-        val results = mutableListOf<IndexedEvent>()
-        context.contentResolver
+        return context.contentResolver
             .readProvider(
                 builder.build(),
                 arrayOf(
@@ -86,6 +83,7 @@ internal class CalendarDataSource(private val context: Context) {
                 ).toTypedArray(),
                 CalendarContract.Instances.BEGIN + " ASC",
             ) { cursor, signal ->
+                val results = mutableListOf<IndexedEvent>()
                 while (cursor.moveToNext() && results.size < 1000) {
                     signal.throwIfCanceled()
                     val eventId = cursor.getLong(0)
@@ -126,7 +124,7 @@ internal class CalendarDataSource(private val context: Context) {
                         ),
                     )
                 }
+                results
             } ?: throw IOException("Calendar instances query returned no cursor")
-        return results
     }
 }

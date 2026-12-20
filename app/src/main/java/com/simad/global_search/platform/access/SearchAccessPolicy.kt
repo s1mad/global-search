@@ -39,6 +39,16 @@ internal fun initialAccessStage(
     }
 }
 
+internal fun permissionFallback(
+    denied: Boolean,
+    rationaleBeforeRequest: Boolean,
+    rationaleAfterRequest: Boolean,
+): AccessStage.Prompt? = if (denied && !rationaleBeforeRequest && !rationaleAfterRequest) {
+    AccessStage.Prompt(settingsRequired = true)
+} else {
+    null
+}
+
 internal fun accessDialogData(
     request: SearchAccessRequest,
     message: Int?,

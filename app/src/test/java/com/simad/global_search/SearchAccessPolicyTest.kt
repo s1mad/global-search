@@ -4,8 +4,6 @@ import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.data.device.DevicePermissions
-import com.simad.global_search.data.device.SearchAccessDecision
-import com.simad.global_search.data.device.runtimePermissionNeedsSettings
 import com.simad.global_search.platform.access.AccessAction
 import com.simad.global_search.platform.access.AccessPurpose
 import com.simad.global_search.platform.access.AccessStage
@@ -13,6 +11,7 @@ import com.simad.global_search.platform.access.SearchAccessRequest
 import com.simad.global_search.platform.access.accessDialogData
 import com.simad.global_search.platform.access.completeAccess
 import com.simad.global_search.platform.access.initialAccessStage
+import com.simad.global_search.platform.access.permissionFallback
 import com.simad.global_search.platform.access.qualifiesAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,22 +43,23 @@ class SearchAccessPolicyTest {
             assertEquals(AccessStage.Prompt(), initialAccessStage(request.purpose, granted = false))
             assertNull(initialAccessStage(request.purpose, granted = true))
 
-            fun primaryAction(
-                decision: SearchAccessDecision?,
-                showRationale: Boolean,
-            ) = accessDialogData(
+            fun primaryAction(prompt: AccessStage.Prompt) = accessDialogData(
                 request,
-                message = null,
-                settingsRequired = runtimePermissionNeedsSettings(decision, showRationale),
+                message = prompt.message,
+                settingsRequired = prompt.settingsRequired,
                 folderAvailable = false,
                 sharedAvailable = false,
                 appSettingsAvailable = true,
                 permissionGroup = null,
             ).actions.single { it.primary }.action
 
-            assertEquals(AccessAction.Permission, primaryAction(null, showRationale = false))
-            assertEquals(AccessAction.Permission, primaryAction(SearchAccessDecision.Denied, showRationale = true))
-            assertEquals(AccessAction.AppSettings, primaryAction(SearchAccessDecision.Denied, showRationale = false))
+            assertEquals(AccessAction.Permission, primaryAction(AccessStage.Prompt()))
+            assertNull(permissionFallback(denied = false, rationaleBeforeRequest = false, rationaleAfterRequest = false))
+            assertNull(permissionFallback(denied = true, rationaleBeforeRequest = false, rationaleAfterRequest = true))
+            assertNull(permissionFallback(denied = true, rationaleBeforeRequest = true, rationaleAfterRequest = true))
+            assertNull(permissionFallback(denied = true, rationaleBeforeRequest = true, rationaleAfterRequest = false))
+            val fallback = permissionFallback(denied = true, rationaleBeforeRequest = false, rationaleAfterRequest = false)
+            assertEquals(AccessAction.AppSettings, primaryAction(requireNotNull(fallback)))
         }
     }
 

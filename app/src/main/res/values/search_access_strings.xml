@@ -7,7 +7,7 @@
     <string name="search_access_title">%1$s access</string>
     <string name="search_access_calendar_help">Allow Global Search to read your calendars so you can find events and see what is coming up.</string>
     <string name="search_access_contacts_help">Allow Global Search to read your contacts so you can find people by name or number.</string>
-    <string name="search_access_permission_settings">Android can no longer ask for access here. In the system settings for Global Search, open Permissions → %1$s and allow access.</string>
+    <string name="search_access_permission_settings">To allow access, open Permissions → %1$s in the system settings for Global Search.</string>
     <string name="search_access_files_help">Choose which files Global Search can read. Select specific folders or, if your device supports it, allow access to all shared storage.</string>
     <string name="search_access_folder_help">Choose a folder to let Global Search find files inside it.</string>
     <string name="search_access_storage_help">Allow Global Search to find files across shared storage. On the Android screen, turn on access to manage all files.</string>

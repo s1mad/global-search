@@ -5,7 +5,6 @@ import com.simad.global_search.core.search.SourceQuery
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.data.device.DeviceData
 import com.simad.global_search.data.device.DevicePermissions
-import com.simad.global_search.data.device.SearchAccessDecision
 import com.simad.global_search.data.sms.SmsSearch
 import com.simad.global_search.feature.search.model.ResultAction
 import com.simad.global_search.feature.search.model.SearchInput
@@ -145,12 +144,11 @@ class SmsSearchTest {
         assertNull(resultForKeyboardSelection(allowed, revoked, result))
         assertEquals(SearchAccessAction.Configure, revoked.sources.getValue(SearchSource.SMS).accessAction)
 
-        val denied = revoked.copy(
+        val general = revoked.copy(
             input = SearchInput("delivery"),
             results = revoked.results.copy(sourceFilter = null),
-            device = DeviceData(accessDecisions = mapOf(SearchSource.SMS to SearchAccessDecision.Denied)),
         )
-        assertNull(denied.sources.getValue(SearchSource.SMS).accessAction)
+        assertEquals(SearchAccessAction.Configure, general.sources.getValue(SearchSource.SMS).accessAction)
     }
 
     @Test

@@ -2,7 +2,6 @@ package com.simad.global_search.feature.search.presentation
 
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.FileAccessMode
-import com.simad.global_search.data.device.SearchAccessDecision
 import com.simad.global_search.data.device.canSearch
 import com.simad.global_search.data.device.fileSearchMode
 import com.simad.global_search.data.device.requiresSearchAccess
@@ -44,12 +43,8 @@ internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnap
         val participatesOnHome = source == SearchSource.CALENDAR && preferences.calendarWidgetEnabled
         val accessAction = when {
             !canSearch && filter == source -> SearchAccessAction.Configure
-
-            !canSearch && isEnabled && device.accessDecisions[source] != SearchAccessDecision.Denied &&
-                (input.text.isNotBlank() || participatesOnHome) -> SearchAccessAction.Configure
-
+            !canSearch && isEnabled && (input.text.isNotBlank() || participatesOnHome) -> SearchAccessAction.Configure
             canSearch && !isEnabled && filter == source -> SearchAccessAction.Enable
-
             else -> null
         }
         val visible = if (isEnabled && matchesIndex) {

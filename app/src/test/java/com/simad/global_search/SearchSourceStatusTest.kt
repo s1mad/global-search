@@ -8,10 +8,7 @@ import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.device.DeviceData
 import com.simad.global_search.data.device.DevicePermissions
-import com.simad.global_search.data.device.SearchAccessDecision
 import com.simad.global_search.data.device.SourceStatus
-import com.simad.global_search.data.device.afterAccessCheck
-import com.simad.global_search.data.device.runtimePermissionNeedsSettings
 import com.simad.global_search.data.files.offersSharedStorage
 import com.simad.global_search.data.index.IndexIssue
 import com.simad.global_search.feature.search.engine.SearchConfiguration
@@ -150,19 +147,10 @@ class SearchSourceStatusTest {
     }
 
     @Test
-    fun denialAndManualHidingKeepAccessAvailableFromAnExplicitFilter() {
+    fun onlyManualHidingRemovesTheAccessActionFromGeneralSearch() {
         val search = state(contacts, calendar, apps).withResult(apps).withoutAccess()
-        val denied = search.copy(device = search.device.copy(accessDecisions = mapOf(contacts to SearchAccessDecision.Denied)))
-        assertFalse(contacts in denied.headers())
-        assertEquals(
-            SearchAccessAction.Configure,
-            denied
-                .filtered(contacts)
-                .headers()
-                .getValue(contacts)
-                .accessAction,
-        )
-        val hidden = denied.copy(preferences = denied.preferences.copy(enabled = setOf(apps)))
+        assertEquals(SearchAccessAction.Configure, search.headers().getValue(contacts).accessAction)
+        val hidden = search.copy(preferences = search.preferences.copy(enabled = setOf(apps)))
         assertEquals(setOf(apps), hidden.headers().keys)
         assertEquals(
             SearchAccessAction.Configure,
@@ -182,7 +170,6 @@ class SearchSourceStatusTest {
                 .accessAction,
         )
         assertFalse(contacts in granted.headers())
-        assertEquals(R.string.search_no_matches, denied.copy(preferences = denied.preferences.copy(enabled = setOf(contacts))).layout().emptyMessage)
     }
 
     @Test
@@ -194,24 +181,6 @@ class SearchSourceStatusTest {
         assertEquals(contacts, session.source)
         assertFalse(session.includes(contacts))
         assertFalse(session.includes(apps))
-    }
-
-    @Test
-    fun grantAndRevocationResetTheHistoryAndRationaleAllowsAnotherRequest() {
-        val decisions = listOf("Denied", "SettingsRequired").map(SearchAccessDecision::fromStoredValue)
-        assertEquals(List(2) { SearchAccessDecision.Denied }, decisions)
-        assertEquals(SearchAccessDecision.Granted, SearchAccessDecision.fromStoredValue("Granted"))
-        assertNull(SearchAccessDecision.fromStoredValue("unknown"))
-        assertFalse(runtimePermissionNeedsSettings(null, showRationale = false))
-        assertNull(null.afterAccessCheck(granted = false))
-        for (denied in decisions) {
-            assertFalse(runtimePermissionNeedsSettings(denied, showRationale = true))
-            assertTrue(runtimePermissionNeedsSettings(denied, showRationale = false))
-            assertEquals(denied, denied.afterAccessCheck(granted = false))
-            val granted = denied.afterAccessCheck(granted = true)
-            assertEquals(SearchAccessDecision.Granted, granted)
-            assertNull(granted.afterAccessCheck(granted = false))
-        }
     }
 
     @Test

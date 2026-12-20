@@ -7,7 +7,7 @@
     <string name="search_access_title">Доступ: %1$s</string>
     <string name="search_access_calendar_help">Разрешите Global Search читать календарь, чтобы искать события и показывать ближайшие.</string>
     <string name="search_access_contacts_help">Разрешите Global Search читать контакты, чтобы искать людей по имени или номеру.</string>
-    <string name="search_access_permission_settings">Android больше не показывает запрос доступа здесь. В системных настройках Global Search откройте «Разрешения → %1$s» и разрешите доступ.</string>
+    <string name="search_access_permission_settings">Чтобы разрешить доступ, откройте «Разрешения → %1$s» в системных настройках Global Search.</string>
     <string name="search_access_files_help">Выберите, какие файлы сможет читать Global Search. Можно открыть отдельные папки или всю общую память, если устройство это поддерживает.</string>
     <string name="search_access_folder_help">Выберите папку, чтобы Global Search мог находить в ней файлы.</string>
     <string name="search_access_storage_help">Разрешите Global Search искать файлы во всей общей памяти. На экране Android включите доступ для управления всеми файлами.</string>

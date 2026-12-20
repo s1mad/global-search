@@ -20,9 +20,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.simad.global_search.R
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.data.device.AndroidDeviceDataRepository
-import com.simad.global_search.data.device.SearchAccessDecision
-import com.simad.global_search.data.device.SearchAccessHistory
-import com.simad.global_search.data.device.runtimePermissionNeedsSettings
 import com.simad.global_search.data.files.FolderAccessError
 import com.simad.global_search.data.files.FolderSelectionState
 import com.simad.global_search.data.files.IndexedFolders
@@ -38,7 +35,6 @@ internal class SearchAccessCoordinator(
     private val activity: ComponentActivity,
     private val preferences: PreferencesRepository,
     private val device: AndroidDeviceDataRepository,
-    private val history: SearchAccessHistory,
     private val folders: IndexedFolders,
     registry: ActivityResultRegistry = activity.activityResultRegistry,
 ) {
@@ -47,7 +43,6 @@ internal class SearchAccessCoordinator(
         SearchAccessOperation.restore(activity.savedStateRegistry.consumeRestoredStateForKey(SAVED_STATE)),
     )
     val operations = mutableOperation.asStateFlow()
-    val decisions = history.state
     private var operation: SearchAccessOperation?
         get() = mutableOperation.value
         set(value) {
@@ -59,10 +54,16 @@ internal class SearchAccessCoordinator(
         val flow = takeResult(AccessAction.Permission) ?: return@registerForActivityResult
         val request = flow.request
         val permission = requireNotNull(request.source.runtimePermission)
-        when {
-            qualifies(request) -> complete(request)
-            result.containsKey(permission) -> deny(request)
-            else -> refresh()
+        if (qualifies(request)) {
+            complete(request)
+        } else {
+            val fallback = permissionFallback(
+                denied = result[permission] == false,
+                rationaleBeforeRequest = (flow.stage as AccessStage.Dispatched).rationaleBeforeRequest,
+                rationaleAfterRequest = showsRationale(permission),
+            )
+            if (fallback != null) operation = SearchAccessOperation(request, fallback)
+            refresh()
         }
     }
 
@@ -74,7 +75,7 @@ internal class SearchAccessCoordinator(
         when {
             action == AccessAction.Management -> refresh()
             qualifies(flow.request, shared = shared) -> complete(flow.request, shared = shared)
-            else -> deny(flow.request)
+            else -> refresh()
         }
     }
 
@@ -122,19 +123,14 @@ internal class SearchAccessCoordinator(
         activity.lifecycleScope.launch { device.refreshAccess() }
     }
 
-    fun dialogData(
-        flow: SearchAccessOperation,
-        decisions: Map<SearchSource, SearchAccessDecision>,
-    ): AccessDialogData? {
+    fun dialogData(flow: SearchAccessOperation): AccessDialogData? {
         val prompt = when (val stage = flow.stage) {
             is AccessStage.Prompt -> stage
             is AccessStage.Accepted -> if (stage.waitingForAnimation) stage.prompt else return null
             else -> return null
         }
         val request = flow.request
-        val settingsRequired = request.source.runtimePermission?.let {
-            runtimePermissionNeedsSettings(decisions[request.source], showsRationale(it))
-        } == true
+        val settingsRequired = prompt.settingsRequired
         val hasNoMessage = prompt.message == null
         val needsFileAccess = request.source == SearchSource.FILES
         val offersFolderPicker = prompt.message == R.string.search_access_folder_unavailable ||
@@ -182,11 +178,6 @@ internal class SearchAccessCoordinator(
         refresh()
     }
 
-    private fun deny(request: SearchAccessRequest) {
-        history.deny(request.source)
-        refresh()
-    }
-
     fun accept(
         flow: SearchAccessOperation,
         action: AccessAction,
@@ -211,7 +202,7 @@ internal class SearchAccessCoordinator(
                     return
                 }
                 val permission = requireNotNull(request.source.runtimePermission)
-                launch(flow, accepted.action) { permissions.launch(arrayOf(permission)) }
+                launch(flow, accepted.action, rationaleBeforeRequest = showsRationale(permission)) { permissions.launch(arrayOf(permission)) }
             }
 
             AccessAction.Folder -> {
@@ -252,9 +243,10 @@ internal class SearchAccessCoordinator(
     private fun launch(
         flow: SearchAccessOperation,
         action: AccessAction,
+        rationaleBeforeRequest: Boolean = false,
         send: () -> Unit,
     ): Boolean {
-        val dispatched = flow.copy(stage = AccessStage.Dispatched(action))
+        val dispatched = flow.copy(stage = AccessStage.Dispatched(action, rationaleBeforeRequest))
         launching = dispatched
         try {
             send()

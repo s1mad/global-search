@@ -41,7 +41,6 @@ import com.simad.global_search.core.search.MAX_SEARCH_QUERY_LENGTH
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.startup.InitialDraw
 import com.simad.global_search.data.device.AndroidDeviceDataRepository
-import com.simad.global_search.data.device.SearchAccessHistory
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.feature.search.model.SearchLaunchRequest
@@ -68,8 +67,6 @@ class SearchWindowActivity : ComponentActivity() {
 
     @Inject lateinit var device: AndroidDeviceDataRepository
 
-    @Inject internal lateinit var accessHistory: SearchAccessHistory
-
     @Inject lateinit var indexedFolders: IndexedFolders
 
     private lateinit var access: SearchAccessCoordinator
@@ -80,7 +77,7 @@ class SearchWindowActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        access = SearchAccessCoordinator(this, preferences, device, accessHistory, indexedFolders)
+        access = SearchAccessCoordinator(this, preferences, device, indexedFolders)
         fullyDrawnReporter.addOnReportDrawnListener(initialDraw::complete)
         enableEdgeToEdge()
         launch = mutableStateOf(systemLaunch(intent, savedInstanceState))

@@ -39,7 +39,7 @@ internal fun SettingsIconPreview(
                     TileSearchElement(
                         title = stringResource(R.string.app_name),
                         icon = { size -> AppTileIcon(component = component, size = size) },
-                        onClick = {},
+                        onClick = null,
                     )
                 }
             }

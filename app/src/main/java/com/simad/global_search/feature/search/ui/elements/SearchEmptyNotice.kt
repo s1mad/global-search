@@ -19,7 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
@@ -78,6 +81,7 @@ private fun EmptyNoticeContent(
         )
         AnimatedText(
             text = stringResource(message),
+            modifier = if (message == R.string.search_in_progress) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurface,
             textAlign = TextAlign.Center,

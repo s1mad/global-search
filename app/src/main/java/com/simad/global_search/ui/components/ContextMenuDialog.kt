@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,9 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -127,11 +131,12 @@ private fun ContextMenuContent(
                 .matchParentSize()
                 .graphicsLayer { alpha = reveal }
                 .background(colors.scrim.copy(alpha = 1f / 3f))
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
         )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .semantics { paneTitle = title }
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .padding(start = AppDimensions.ScreenInset, end = AppDimensions.ScreenInset, bottom = bottom)
                 .widthIn(max = 480.dp)
@@ -158,6 +163,7 @@ private fun ContextMenuContent(
                         minHeight = AppDimensions.MenuTitleHeight,
                         leading = titleLeading,
                         titleWeight = FontWeight.Medium,
+                        modifier = Modifier.semantics(mergeDescendants = true) { heading() },
                     ) {}
                 }
                 options.forEachIndexed { index, option ->

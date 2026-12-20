@@ -135,6 +135,7 @@ import com.simad.global_search.feature.search.ui.state.rememberSearchScreenState
 import com.simad.global_search.feature.search.ui.state.rememberSearchViewportState
 import com.simad.global_search.platform.AppIcons
 import com.simad.global_search.platform.SearchBrowser
+import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.searchPalette
 import com.simad.global_search.ui.theme.searchResultColor
 import kotlinx.coroutines.channels.Channel
@@ -163,9 +164,21 @@ class SearchResultsGridMotionTest {
         val field = bounds(hasSetTextAction())
         val error = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.error_open_result)
         compose.onNodeWithText(apps.first().title).performClick()
-        val notice = compose.onNodeWithText(error).assertIsDisplayed().fetchSemanticsNode()
-        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertIsDisplayed()
-        assertTrue(notice.boundsInRoot.center.y < field.top / 2)
+        val text = compose
+            .onNodeWithText(error)
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        val notice = compose
+            .onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        val grid = bounds(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+        val expectedTop = grid.top + with(compose.density) { AppDimensions.CardInset.roundToPx() }
+        val positions = "grid=$grid, expectedTop=$expectedTop, notice=$notice, text=$text, field=$field"
+        assertEquals(positions, expectedTop, notice.top, 1f)
+        assertTrue(positions, text.top >= notice.top && text.bottom <= notice.bottom && notice.bottom <= field.top)
         assertEquals(field, bounds(hasSetTextAction()))
         compose.onNodeWithText(apps.first().title).assertIsDisplayed().assertIsSelected()
         compose.mainClock.advanceTimeBy(6000)

@@ -111,7 +111,7 @@ internal fun fileFoldersPage(): SettingsPage = listPage(SettingsSection.FILE_FOL
                     SettingsElement(
                         title = label,
                         shape = SettingsElementShape.inGroup(index, folders.size),
-                        subtitle = stringResource(if (folder.readable) R.string.folder_access_granted else R.string.folder_access_lost),
+                        subtitle = if (folder.readable) null else stringResource(R.string.folder_access_lost),
                         action = if (folder.readable) {
                             null
                         } else {
@@ -122,7 +122,7 @@ internal fun fileFoldersPage(): SettingsPage = listPage(SettingsSection.FILE_FOL
                         help = {
                             IconButton(onClick = { onFolderRemoveClick(folder.uri) }) {
                                 Icon(
-                                    painter = painterResource(R.drawable.symbol_playlist_remove),
+                                    painter = painterResource(R.drawable.symbol_close),
                                     contentDescription = stringResource(R.string.folder_remove_label, label),
                                 )
                             }

@@ -87,7 +87,6 @@
     <string name="add_a_folder">Добавить папку</string>
     <string name="folder_number">Папка %1$d</string>
     <string name="folder_internal_storage">Внутренняя память</string>
-    <string name="folder_access_granted">Доступ есть</string>
     <string name="folder_access_lost">Нет доступа · Выбрать снова</string>
     <string name="folder_remove_label">Убрать из списка папку «%1$s»</string>
     <string name="folder_remove_shared">%1$s\n\nСейчас выбран режим «Вся общая память». Если убрать папку из списка, поиск по всей общей памяти останется доступен. Чтобы исключить её файлы из поиска, выберите режим «Выбранные папки» и уберите из списка все родительские папки.</string>

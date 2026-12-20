@@ -526,7 +526,7 @@ class SettingsElementUiTest {
             permissions = DevicePermissions(readableFolders = folders.toSet()),
             onEvent = events::add,
         )
-        val label = "Internal storage / Documents/A+B files"
+        val label = "Documents/A+B files"
         compose.onNodeWithText(label).assertIsDisplayed()
         compose.onNodeWithText(folders.last(), substring = true).assertDoesNotExist()
         val second = compose.onNodeWithContentDescription("Remove $label from the list")
@@ -552,7 +552,7 @@ class SettingsElementUiTest {
             onSystemAction = actions::add,
             onEvent = events::add,
         )
-        compose.onNodeWithText("Access granted").assertIsDisplayed()
+        compose.onNodeWithText("Access granted").assertDoesNotExist()
         compose.onNodeWithText("No access · Select again").performClick()
         compose.runOnIdle {
             assertEquals(listOf(SettingsSystemAction.Access(SearchAccessRequest(SearchSource.FILES, AccessPurpose.AddFolder, folders.last()))), actions)

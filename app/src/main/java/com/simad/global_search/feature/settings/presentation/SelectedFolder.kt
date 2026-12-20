@@ -19,6 +19,7 @@ internal data class SelectedFolder(
 
     fun label(context: Context): String {
         if (storage == null) return document ?: context.getString(R.string.folder_number, position)
+        if (storage == "primary" && !path.isNullOrEmpty()) return path
         val volume = if (storage == "primary") context.getString(R.string.folder_internal_storage) else storage
         return if (path.isNullOrEmpty()) volume else "$volume / $path"
     }

@@ -11,10 +11,12 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simad.global_search.feature.search.ui.elements.SearchEmptyNotice
+import com.simad.global_search.feature.search.ui.input.MathKeyboard
 import com.simad.global_search.feature.settings.ui.components.SettingsIconPreview
 import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.ui.components.ContextMenuDialog
@@ -97,6 +99,25 @@ class AccessibilityUiTest {
             assertEquals(1, backs)
             assertEquals(false, open.value)
         }
+    }
+
+    @Test
+    fun mathKeysDescribeTheirActionsAndKeepTheDisplayedOperator() {
+        var inserted = ""
+        compose.setContent {
+            MaterialTheme {
+                MathKeyboard(numeric = false, onToggle = {}, onInsert = { text, _ -> inserted = text })
+            }
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.math_numeric_keyboard)).assertExists()
+        compose.onNodeWithContentDescription(context.getString(R.string.math_divide)).performClick()
+        compose.runOnIdle { assertEquals("/", inserted) }
+        compose.onNodeWithContentDescription(context.getString(R.string.more_math_operators)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.math_root)).performClick()
+        compose.runOnIdle { assertEquals("sqrt()", inserted) }
+        compose.onNodeWithText("√").assertExists()
+        compose.onNodeWithContentDescription(context.getString(R.string.math_hide_operators)).performClick()
+        compose.onNodeWithText("√").assertDoesNotExist()
     }
 
     @Test

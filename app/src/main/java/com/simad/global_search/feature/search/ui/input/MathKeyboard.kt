@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
 import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
@@ -83,11 +85,12 @@ internal fun MathKeyboard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AppDimensions.MathKeyGap),
         ) {
+            val numericLabel = stringResource(R.string.math_numeric_keyboard)
             MathKey(
                 selected = numeric,
                 shape = mathKeyShape(row = mainRow, rows = rowCount, column = 0),
                 onClick = onToggle,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { contentDescription = numericLabel },
             ) {
                 MathKeyLabel(text = if (numeric) "ABC" else "123")
             }
@@ -107,7 +110,7 @@ internal fun MathKeyboard(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.symbol_more_horiz),
-                    contentDescription = stringResource(R.string.more_math_operators),
+                    contentDescription = stringResource(if (expanded) R.string.math_hide_operators else R.string.more_math_operators),
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -122,6 +125,25 @@ private fun MathOperatorKey(
     restingShape: RoundedCornerShape,
     onInsert: (String, Int) -> Unit,
 ) {
+    val description = when (operator) {
+        "+" -> stringResource(R.string.math_plus)
+        "−" -> stringResource(R.string.math_minus)
+        "*" -> stringResource(R.string.math_multiply)
+        "/" -> stringResource(R.string.math_divide)
+        "%" -> stringResource(R.string.math_percent)
+        "(" -> stringResource(R.string.math_parentheses)
+        ")" -> stringResource(R.string.math_close_parenthesis)
+        "**" -> stringResource(R.string.math_power)
+        "√" -> stringResource(R.string.math_root)
+        "π" -> stringResource(R.string.math_pi)
+        "=" -> stringResource(R.string.math_equals)
+        "!" -> stringResource(R.string.math_factorial)
+        "ln" -> stringResource(R.string.math_log)
+        "sin" -> stringResource(R.string.math_sine)
+        "cos" -> stringResource(R.string.math_cosine)
+        "tan" -> stringResource(R.string.math_tangent)
+        else -> null
+    }
     MathKey(
         shape = restingShape,
         onClick = {
@@ -132,7 +154,7 @@ private fun MathOperatorKey(
                 else -> onInsert(operator, 0)
             }
         },
-        modifier = modifier,
+        modifier = if (description == null) modifier else modifier.semantics { contentDescription = description },
     ) {
         MathKeyLabel(text = operator.displayOperator())
     }

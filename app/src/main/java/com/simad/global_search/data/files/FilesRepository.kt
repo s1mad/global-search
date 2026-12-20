@@ -142,21 +142,12 @@ class FilesRepository
             var limited = folders.size > MAX_INDEXED_FOLDERS
             val contentBudget = FileContentBudget()
             val providers = mutableMapOf<String, FolderTraversal>()
-            val roots = folders.take(MAX_INDEXED_FOLDERS).mapNotNull { folder ->
+            for (folder in folders.take(MAX_INDEXED_FOLDERS)) {
+                currentCoroutineContext().ensureActive()
                 try {
                     val tree = folder.toUri()
                     val provider = providers.getOrPut(requireNotNull(tree.authority)) { FolderTraversal() }
-                    val root = DocumentsContract.getTreeDocumentId(tree)
-                    if (provider.registerRoot(root)) Triple(tree, provider, root) else null
-                } catch (_: IllegalArgumentException) {
-                    unavailable = true
-                    null
-                }
-            }
-            for ((tree, provider, root) in roots) {
-                currentCoroutineContext().ensureActive()
-                try {
-                    val directories = provider.Directories(root)
+                    val directories = provider.Directories(DocumentsContract.getTreeDocumentId(tree))
                     while (results.size < 5000) {
                         currentCoroutineContext().ensureActive()
                         val parent = directories.next() ?: break
@@ -198,7 +189,7 @@ class FilesRepository
                                             uri = uri,
                                             name = name,
                                             mime = mime,
-                                            root = tree.toString(),
+                                            root = folder,
                                             modified = cursor.getLong(3).takeIf { it > 0 },
                                             content = content,
                                             contentTerms = if (content.isEmpty()) "" else SearchNormalizer.normalize(content).normalized,
@@ -208,7 +199,8 @@ class FilesRepository
                                         }
                                     }
                                 }
-                            }
+                                directories.complete(parent)
+                            } ?: run { unavailable = true }
                     }
                     if (directories.limited || results.size >= 5000) limited = true
                 } catch (cancelled: CancellationException) {

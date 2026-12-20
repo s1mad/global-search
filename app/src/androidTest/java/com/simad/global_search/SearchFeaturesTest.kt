@@ -130,7 +130,7 @@ class SearchFeaturesTest {
         compose.onNodeWithText("Copied").assertDoesNotExist()
         openAppSettings()
         compose.onNodeWithText("Sources & order").assertIsDisplayed().performClick()
-        compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).onFirst().assertExists()
+        compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).onFirst().assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasSetTextAction()).assertIsFocused()
@@ -1755,7 +1755,7 @@ class SearchFeaturesTest {
         compose.runOnUiThread { activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
         compose.waitForIdle()
         compose.onNodeWithText("Search services").assertDoesNotExist()
-        compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).onFirst().assertExists()
+        compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).onFirst().assertExists()
         startAndProgress()
         compose.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -1828,7 +1828,7 @@ class SearchFeaturesTest {
         compose.runOnUiThread { activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
         compose.waitForIdle()
         compose.onNodeWithText("Search services").assertDoesNotExist()
-        compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).onFirst().assertExists()
+        compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).onFirst().assertExists()
         preview()
         compose.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -2108,14 +2108,14 @@ class SearchFeaturesTest {
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5000) {
             !imeVisible() &&
-                compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).fetchSemanticsNodes().size >= 2
+                compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).fetchSemanticsNodes().size >= 2
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(sourceLabel))
         compose.waitUntil(5000) {
-            compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).fetchSemanticsNodes().size >= 2 &&
+            compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).fetchSemanticsNodes().size >= 2 &&
                 compose.onNodeWithText(sourceLabel).isDisplayed()
         }
-        val handles = compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true)
+        val handles = compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true)
         val before = compose.onNodeWithText(sourceLabel).fetchSemanticsNode().boundsInRoot
         val index = handles.fetchSemanticsNodes().indices.minBy {
             kotlin.math.abs(

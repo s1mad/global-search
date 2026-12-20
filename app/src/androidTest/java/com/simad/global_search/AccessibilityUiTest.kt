@@ -9,14 +9,21 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
+import com.simad.global_search.feature.search.presentation.SearchCardText
+import com.simad.global_search.feature.search.presentation.SearchRowBadge
+import com.simad.global_search.feature.search.presentation.SearchRowCard
+import com.simad.global_search.feature.search.ui.elements.SearchElementVariant
 import com.simad.global_search.feature.search.ui.elements.SearchEmptyNotice
+import com.simad.global_search.feature.search.ui.elements.SearchRowResult
 import com.simad.global_search.feature.search.ui.input.MathKeyboard
+import com.simad.global_search.feature.search.ui.layout.SearchElementShape
 import com.simad.global_search.feature.settings.ui.components.SettingsIconPreview
 import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.ui.components.ContextMenuDialog
@@ -118,6 +125,34 @@ class AccessibilityUiTest {
         compose.onNodeWithText("√").assertExists()
         compose.onNodeWithContentDescription(context.getString(R.string.math_hide_operators)).performClick()
         compose.onNodeWithText("√").assertDoesNotExist()
+    }
+
+    @Test
+    fun contactAnnouncesItsNameWithoutInitialsAndReportsCopying() {
+        val copied = mutableStateOf(false)
+        compose.setContent {
+            MaterialTheme {
+                SearchRowResult(
+                    resultId = "contact",
+                    card = SearchRowCard(
+                        title = SearchCardText.Plain("Anna Lee"),
+                        subtitle = SearchCardText.Plain("123"),
+                        badge = if (copied.value) SearchRowBadge.Copied else SearchRowBadge.Text("AL"),
+                    ),
+                    variant = SearchElementVariant.Row,
+                    shape = SearchElementShape.Single,
+                    selected = false,
+                    onAction = {},
+                )
+            }
+        }
+        val row = compose.onNodeWithText("Anna Lee")
+        row.assertTextEquals("Anna Lee", "123")
+        compose.runOnIdle { copied.value = true }
+        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.copied)))
+        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.runOnIdle { copied.value = false }
+        row.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
 
     @Test

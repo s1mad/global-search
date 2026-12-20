@@ -29,11 +29,10 @@ import com.simad.global_search.ui.theme.AppDimensions
 internal fun FileSearchBadge(
     @DrawableRes icon: Int,
     extension: String?,
-    copied: Boolean,
 ) {
-    if (copied || extension == null) {
+    if (extension == null) {
         Icon(
-            painter = painterResource(if (copied) R.drawable.symbol_check else icon),
+            painter = painterResource(icon),
             contentDescription = null,
         )
         return

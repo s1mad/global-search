@@ -43,7 +43,6 @@ internal sealed interface SearchRowBadge {
     data class File(
         val category: FileCategory,
         val extension: String?,
-        val copied: Boolean,
     ) : SearchRowBadge
 
     data class Icon(
@@ -52,6 +51,8 @@ internal sealed interface SearchRowBadge {
     ) : SearchRowBadge
 
     data class Text(val text: String) : SearchRowBadge
+
+    data object Copied : SearchRowBadge
 
     data object GlobalSearch : SearchRowBadge
 }
@@ -80,18 +81,17 @@ internal fun SearchResult.fileCard(copied: Boolean): SearchRowCard? {
             .substringAfterLast('.', "")
             .takeIf { title.lastIndexOf('.') in 1 until title.lastIndex }
             ?.uppercase(Locale.ROOT),
-        copied = copied,
     )
     val excerpt = fileExcerpt
     val subtitle = excerpt?.takeIf(String::isNotBlank)
     return SearchRowCard(
         title = SearchCardText.Plain(title),
         subtitle = subtitle?.let(SearchCardText::Plain),
-        badge = badge,
+        badge = if (copied) SearchRowBadge.Copied else badge,
         subtitleMatches = subtitle?.let { subtitleMatchRanges(it, file?.excerpt?.query) }.orEmpty(),
         menu = SearchRowMenu(
             label = R.string.file_actions,
-            badge = badge.copy(extension = null, copied = false),
+            badge = badge.copy(extension = null),
             options = buildList {
                 add(searchMenuChoice(R.string.open_file, R.drawable.symbol_open_in_new, ResultChoice.Default))
                 add(searchMenuChoice(location, R.drawable.symbol_content_copy, ResultChoice.CopyFileLocation))
@@ -117,7 +117,7 @@ internal fun SearchResult.contactCard(copied: Boolean): SearchRowCard {
             else -> phone ?: subtitle.takeIf(String::isNotBlank)?.let(SearchCardText::Plain)
         },
         badge = when {
-            copied -> SearchRowBadge.Icon(R.drawable.symbol_check)
+            copied -> SearchRowBadge.Copied
 
             literal -> call
 

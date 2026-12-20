@@ -4,6 +4,8 @@ import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.data.device.DevicePermissions
+import com.simad.global_search.data.device.SearchAccessDecision
+import com.simad.global_search.data.device.runtimePermissionNeedsSettings
 import com.simad.global_search.platform.access.AccessAction
 import com.simad.global_search.platform.access.AccessPurpose
 import com.simad.global_search.platform.access.AccessStage
@@ -14,6 +16,7 @@ import com.simad.global_search.platform.access.initialAccessStage
 import com.simad.global_search.platform.access.qualifiesAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,6 +35,53 @@ class SearchAccessPolicyTest {
             AccessStage.Accepted(AccessAction.Management, waitingForAnimation = false),
             initialAccessStage(AccessPurpose.ManagePermission, granted = true),
         )
+    }
+
+    @Test
+    fun enablingRuntimeSourcesOffersPermissionUntilAndroidStopsPrompting() {
+        for (source in listOf(SearchSource.CONTACTS, SearchSource.CALENDAR, SearchSource.SMS)) {
+            val request = SearchAccessRequest(source, AccessPurpose.EnableSource)
+            assertEquals(AccessStage.Prompt(), initialAccessStage(request.purpose, granted = false))
+            assertNull(initialAccessStage(request.purpose, granted = true))
+
+            fun primaryAction(
+                decision: SearchAccessDecision?,
+                showRationale: Boolean,
+            ) = accessDialogData(
+                request,
+                message = null,
+                settingsRequired = runtimePermissionNeedsSettings(decision, showRationale),
+                folderAvailable = false,
+                sharedAvailable = false,
+                appSettingsAvailable = true,
+                permissionGroup = null,
+            ).actions.single { it.primary }.action
+
+            assertEquals(AccessAction.Permission, primaryAction(null, showRationale = false))
+            assertEquals(AccessAction.Permission, primaryAction(SearchAccessDecision.Denied, showRationale = true))
+            assertEquals(AccessAction.AppSettings, primaryAction(SearchAccessDecision.Denied, showRationale = false))
+        }
+    }
+
+    @Test
+    fun choosingAFileAccessModeOnlyOffersTheRequestedSystemScreen() {
+        for ((purpose, expected) in listOf(
+            AccessPurpose.AddFolder to AccessAction.Folder,
+            AccessPurpose.SelectedFolders to AccessAction.Folder,
+            AccessPurpose.SharedStorage to AccessAction.SharedSettings,
+        )) {
+            val data = accessDialogData(
+                SearchAccessRequest(SearchSource.FILES, purpose),
+                message = null,
+                settingsRequired = false,
+                folderAvailable = true,
+                sharedAvailable = true,
+                appSettingsAvailable = true,
+                permissionGroup = null,
+            )
+            assertEquals(listOf(expected, AccessAction.Close), data.actions.map { it.action })
+            assertEquals(expected, data.actions.single { it.primary }.action)
+        }
     }
 
     @Test

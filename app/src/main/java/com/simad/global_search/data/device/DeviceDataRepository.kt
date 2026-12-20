@@ -7,6 +7,4 @@ interface DeviceDataRepository {
     val state: StateFlow<DeviceData>
 
     suspend fun refreshAccess()
-
-    suspend fun refreshFiles()
 }

@@ -24,7 +24,10 @@
     <string name="settings_import_replace">Replace settings</string>
     <string name="settings_imported">Settings imported</string>
     <string name="settings_imported_folder_access">Settings imported. Select the inaccessible folders again to search them.</string>
-    <string name="settings_import_failed">Could not import settings. Choose a complete export from a compatible version of Global Search. Exports from 1.0.0 are incompatible.</string>
+    <string name="settings_import_unavailable">Could not read the file. Check that you have access or choose another file.</string>
+    <string name="settings_import_invalid">The file is incomplete or invalid. Choose a full settings export from Global Search.</string>
+    <string name="settings_import_unsupported">This version of Global Search does not support the settings format in this file.</string>
+    <string name="settings_import_choose_file">Choose file</string>
     <string name="settings_open">Open Global Search settings</string>
     <string name="settings_pull_open">Open settings</string>
     <string name="settings_app_rows">Maximum app rows</string>
@@ -40,6 +43,7 @@
     <string name="move_closer_to_input">Move closer to input</string>
     <string name="search_languages">Search languages</string>
     <string name="find_an_app">Find an app</string>
+    <string name="search_in_progress">Searching</string>
     <string name="search_no_matches">Nothing found</string>
     <string name="copied">Copied</string>
     <string name="error_shortcut_unavailable">Unable to add a shortcut with this launcher</string>
@@ -66,6 +70,12 @@
     <string name="alias_done">Done</string>
     <string name="typo_tolerance">Typo tolerance</string>
     <string name="search_history">Search history</string>
+    <string name="search_history_description">Save queries and the names of results you open on this device. Recent apps appear higher before you type.</string>
+    <string name="usage_ranking">App ranking by usage</string>
+    <string name="usage_ranking_description">Track how often and when you open apps from search to rank them higher in results.</string>
+    <string name="clear_activity">Clear history and launch statistics</string>
+    <string name="clear_activity_message">Delete your search history and app launch statistics from this device? Your settings will stay the same. This cannot be undone.</string>
+    <string name="clear_activity_confirm">Clear</string>
     <string name="system_languages">System languages</string>
     <string name="android_app_permissions">Android app permissions</string>
     <string name="manage_or_revoke_calendar_and_contacts_access">Manage or revoke calendar and contacts access</string>
@@ -76,7 +86,6 @@
     <string name="file_folders">Manage folders</string>
     <string name="folder_list_title">Selected folders</string>
     <string name="folder_list_empty">Folders used for search will appear here.</string>
-    <string name="folder_list_refresh">Refresh list</string>
     <string name="add_a_folder">Add a folder</string>
     <string name="remove_folder_access">Remove folder access</string>
     <string name="remove_folder_access_confirm">Revoke access</string>

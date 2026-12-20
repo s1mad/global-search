@@ -31,6 +31,7 @@ internal enum class SettingsSlot {
     QuickCurrency,
     SuggestedCurrency,
     ResetIcons,
+    ClearActivity,
     UpcomingEvents,
     ;
 

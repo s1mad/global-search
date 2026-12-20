@@ -22,7 +22,10 @@
     <string name="settings_import_replace">Заменить настройки</string>
     <string name="settings_imported">Настройки импортированы</string>
     <string name="settings_imported_folder_access">Настройки импортированы. Для поиска папок без доступа выберите их снова.</string>
-    <string name="settings_import_failed">Не удалось импортировать настройки. Выберите полный файл экспорта из совместимой версии «Глобального поиска». Экспорт из версии 1.0.0 несовместим.</string>
+    <string name="settings_import_unavailable">Не удалось прочитать файл. Проверьте доступ к нему или выберите другой файл.</string>
+    <string name="settings_import_invalid">Файл повреждён или содержит не все настройки. Выберите полный файл экспорта из «Глобального поиска».</string>
+    <string name="settings_import_unsupported">Эта версия «Глобального поиска» не поддерживает формат настроек в файле.</string>
+    <string name="settings_import_choose_file">Выбрать файл</string>
     <string name="settings_open">Открыть настройки Global Search</string>
     <string name="settings_pull_open">Открыть настройки</string>
     <string name="settings_app_rows">Максимум рядов приложений</string>
@@ -38,6 +41,7 @@
     <string name="move_closer_to_input">Переместить ближе к полю</string>
     <string name="search_languages">Языки поиска</string>
     <string name="find_an_app">Найти приложение</string>
+    <string name="search_in_progress">Идёт поиск</string>
     <string name="search_no_matches">Ничего не найдено</string>
     <string name="copied">Скопировано</string>
     <string name="error_shortcut_unavailable">Не удалось добавить ярлык в этом лаунчере</string>
@@ -64,6 +68,12 @@
     <string name="alias_done">Готово</string>
     <string name="typo_tolerance">Допуск опечаток</string>
     <string name="search_history">История поиска</string>
+    <string name="search_history_description">Сохранять на устройстве запросы и открытые результаты. До ввода запроса недавние приложения будут выше в списке.</string>
+    <string name="usage_ranking">Учитывать частоту запусков</string>
+    <string name="usage_ranking_description">Запоминать, как часто и когда вы открываете приложения из поиска, чтобы показывать их выше в результатах.</string>
+    <string name="clear_activity">Очистить историю и статистику запусков</string>
+    <string name="clear_activity_message">Удалить сохранённые запросы, сведения об открытых результатах и статистику запусков приложений? Настройки сохранятся. Отменить удаление нельзя.</string>
+    <string name="clear_activity_confirm">Очистить</string>
     <string name="system_languages">Языки системы</string>
     <string name="android_app_permissions">Разрешения приложения</string>
     <string name="manage_or_revoke_calendar_and_contacts_access">Изменить или отозвать доступ к календарю и контактам</string>
@@ -74,7 +84,6 @@
     <string name="file_folders">Управление папками</string>
     <string name="folder_list_title">Выбранные папки</string>
     <string name="folder_list_empty">Здесь появятся папки, которые используются для поиска.</string>
-    <string name="folder_list_refresh">Обновить список</string>
     <string name="add_a_folder">Добавить папку</string>
     <string name="remove_folder_access">Убрать доступ к папке</string>
     <string name="remove_folder_access_confirm">Отозвать доступ</string>

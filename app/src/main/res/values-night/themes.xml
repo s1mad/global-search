@@ -2,10 +2,10 @@
     <!-- Base application theme. -->
     <style name="Theme.GlobalSearch" parent="@android:style/Theme.Material.NoActionBar">
         <!-- Primary brand color. -->
-        <item name="android:colorPrimary">@color/purple_200</item>
-        <item name="android:colorPrimaryDark">@color/purple_700</item>
+        <item name="android:colorPrimary">@color/search_window_primary</item>
+        <item name="android:colorPrimaryDark">@color/search_window_primary_dark</item>
         <!-- Secondary brand color. -->
-        <item name="android:colorAccent">@color/teal_200</item>
+        <item name="android:colorAccent">?android:attr/colorPrimary</item>
         <!-- Status bar color. -->
         <item name="android:statusBarColor">?android:attr/colorPrimaryDark</item>
         <!-- Customize your theme here. -->

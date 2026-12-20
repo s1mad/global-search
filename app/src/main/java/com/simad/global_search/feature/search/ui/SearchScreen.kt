@@ -261,7 +261,6 @@ internal fun SearchScreen(
     }
     viewport.FollowLayout(
         entries = entries,
-        results = results,
         expanded = layout.sections.filter { it.expanded }.mapTo(mutableSetOf()) { it.source },
     )
 }

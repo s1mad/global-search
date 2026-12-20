@@ -79,10 +79,6 @@ class AndroidDeviceDataRepository
             }
         }
 
-        override suspend fun refreshFiles() {
-            files.refresh(force = true)
-        }
-
         internal fun readPermissions() = DevicePermissions(
             contacts = contacts.hasPermission(),
             calendar = calendar.hasPermission(),

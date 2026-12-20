@@ -650,7 +650,7 @@ class SearchFeaturesTest {
     fun additionalExpressionsKeepIndependentAnswersAndAllowEightFields() {
         val search = "2+3"
         compose.onNode(hasSetTextAction()).performTextReplacement(search)
-        val grid = compose.onNode(hasScrollAction())
+        val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val expression = hasSetTextAction() and hasContentDescription("Expression")
         val adding = hasContentDescription("Add calculation")
         val add = compose.onNode(adding)
@@ -722,8 +722,8 @@ class SearchFeaturesTest {
         val bounds = initial.boundsInRoot
         for (next in listOf(query + "a", query + "ab", query)) {
             input.performTextReplacement(next)
-            val shown = notice.assertIsDisplayed().fetchSemanticsNode()
-            org.junit.Assert.assertEquals(initial.id, shown.id)
+            compose.waitUntil(5000) { notice.isDisplayed() }
+            val shown = notice.fetchSemanticsNode()
             org.junit.Assert.assertEquals(bounds, shown.boundsInRoot)
         }
     }

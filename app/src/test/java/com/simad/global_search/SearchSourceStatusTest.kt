@@ -37,12 +37,12 @@ import org.junit.Test
 
 class SearchSourceStatusTest {
     @Test
-    fun confirmedEmptyResultsStayVisibleAcrossPendingEditsInTheSameFilter() {
+    fun pendingEditsReplaceEmptyResultsUntilTheCurrentSearchFinishes() {
         val empty = state(apps).filtered(apps).copy(input = SearchInput("apps: xx"), displayReady = true).prepareSections()
         val pending = empty.copy(input = SearchInput("apps: xxx"), resultsCurrent = false)
-        assertNull(pending.prepareSections().sections.emptyMessage)
+        assertEquals(R.string.search_in_progress, pending.prepareSections().sections.emptyMessage)
         val retained = pending.prepareSections(previous = empty)
-        assertEquals(R.string.search_no_matches, retained.sections.emptyMessage)
+        assertEquals(R.string.search_in_progress, retained.sections.emptyMessage)
         assertTrue(retained.sections.showLoading)
         assertEquals(
             R.string.search_no_matches,
@@ -57,7 +57,8 @@ class SearchSourceStatusTest {
                 .prepareSections(retained)
                 .sections.emptyMessage,
         )
-        assertNull(
+        assertEquals(
+            R.string.search_in_progress,
             pending
                 .copy(input = SearchInput("xxx"), results = pending.results.copy(sourceFilter = null))
                 .prepareSections(empty)
@@ -250,7 +251,7 @@ class SearchSourceStatusTest {
         )
         assertNull(waiting.sources.getValue(calendar).visible)
         assertFalse(waiting.hasCurrentResults(calendar))
-        assertNull(waiting.layout().emptyMessage)
+        assertEquals(R.string.search_in_progress, waiting.layout().emptyMessage)
 
         val matching = original.copy(displayed = emptyList(), indexGeneration = 2)
         val empty = waiting.copy(results = waiting.results.copy(providers = mapOf(calendar to matching)))
@@ -357,7 +358,7 @@ class SearchSourceStatusTest {
         val search = state(files)
         val scanning = search.copy(device = search.device.copy(status = SourceStatus(appsLoading = false, filesLoading = true)))
         assertTrue(scanning.layout().showLoading)
-        assertNull(scanning.layout().emptyMessage)
+        assertEquals(R.string.search_in_progress, scanning.layout().emptyMessage)
         assertEquals(R.string.search_no_matches, search.layout().emptyMessage)
     }
 

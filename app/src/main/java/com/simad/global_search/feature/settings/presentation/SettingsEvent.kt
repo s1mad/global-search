@@ -37,8 +37,6 @@ sealed interface SettingsEvent {
 
     data object SettingsImportResultShown : SettingsEvent
 
-    data object RefreshFiles : SettingsEvent
-
     sealed interface PreferenceChange : SettingsEvent
 
     data class LeftHanded(val enabled: Boolean) : PreferenceChange
@@ -74,6 +72,10 @@ sealed interface SettingsEvent {
     data class CalendarWidget(val enabled: Boolean) : PreferenceChange
 
     data class History(val enabled: Boolean) : PreferenceChange
+
+    data class UsageRanking(val enabled: Boolean) : PreferenceChange
+
+    data object ClearActivity : SettingsEvent
 
     data class PrioritizeCalculations(val enabled: Boolean) : PreferenceChange
 

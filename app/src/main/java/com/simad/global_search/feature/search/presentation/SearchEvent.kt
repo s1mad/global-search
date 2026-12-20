@@ -12,6 +12,4 @@ sealed interface SearchEvent {
     ) : SearchEvent
 
     data class MessageShown(val message: SearchMessage) : SearchEvent
-
-    data object RefreshFiles : SearchEvent
 }

@@ -139,6 +139,19 @@ class SettingsElementUiTest {
     }
 
     @Test
+    fun clearingHistoryRequiresConfirmation() {
+        val events = mutableListOf<SettingsEvent>()
+        displaySettings(page = SettingsSection.SEARCH, targetSetting = SettingsSlot.ClearActivity.name, onEvent = { events += it })
+        val clear = compose.onNodeWithText("Clear history and launch statistics")
+        clear.performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertTrue(events.isEmpty()) }
+        clear.performClick()
+        compose.onNodeWithText("Clear").performClick()
+        compose.runOnIdle { assertEquals(listOf(SettingsEvent.ClearActivity), events) }
+    }
+
+    @Test
     fun currencyMenuRetainsItsActionOnASearchTargetRow() {
         displaySettings(page = SettingsSection.MATH, targetSetting = SettingsSlot.QuickCurrencyFrom.name, onEvent = {})
         compose.onNodeWithText("Primary currency").performTouchInput { click() }

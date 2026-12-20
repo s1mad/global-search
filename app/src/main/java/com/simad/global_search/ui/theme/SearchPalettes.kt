@@ -23,10 +23,10 @@ internal fun searchPalette(
 
 internal fun paletteHue(palette: ThemePalette): Float = when (palette) {
     ThemePalette.SYSTEM,
-    ThemePalette.PURPLE,
-    -> 270f
+    ThemePalette.BLUE,
+    -> 215f
 
-    ThemePalette.BLUE -> 215f
+    ThemePalette.PURPLE -> 270f
 
     ThemePalette.GREEN -> 155f
 

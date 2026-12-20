@@ -157,6 +157,30 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun editingAnEmptySearchImmediatelyInvalidatesThePreviousNotice() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val provider = object : SearchProvider {
+            override val source = SearchSource.APPS
+
+            override fun search(request: SearchRequest) = flow<List<SearchResult>> {
+                if (request.query == "xxx") gate.await()
+                emit(emptyList())
+                awaitCancellation()
+            }
+        }
+        device.state.value = device.state.value.copy(status = SourceStatus(appsLoading = false))
+        val model = model(providers = setOf(provider), initialQuery = "apps: xx")
+        assertEquals(R.string.search_no_matches, model.uiState.value.sections.emptyMessage)
+        model.editQuery("apps: xxx")
+        assertEquals(R.string.search_in_progress, model.uiState.value.sections.emptyMessage)
+        runCurrent()
+        assertEquals(R.string.search_in_progress, model.uiState.value.sections.emptyMessage)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(R.string.search_no_matches, model.uiState.value.sections.emptyMessage)
+    }
+
+    @Test
     fun editorUpdatesWhileThePreviousResultsRemainVisibleUntilTheNewResultsArrive() = runTest {
         val gate = CompletableDeferred<Unit>()
         val model = model(initialQuery = "old")
@@ -395,6 +419,35 @@ class SearchViewModelTest {
                 .getValue(SearchSource.APPS)
                 .single()
                 .title,
+        )
+    }
+
+    @Test
+    fun disablingCalculatorReleasesDraftFocusAndKeepsTheDraft() = runTest {
+        val handle = SavedStateHandle()
+        val model = model(savedState = handle, initialQuery = "2+3")
+        val draft = requireNotNull(model.addDraft())
+        model.editDraft(draft, "7+8")
+        assertEquals(draft, model.uiState.value.calculation.focusedDraftId)
+
+        preferences.update { it.copy(enabled = it.enabled - SearchSource.CALCULATOR) }
+        runCurrent()
+        assertFalse(model.uiState.value.calculation.workspaceVisible)
+        assertNull(model.uiState.value.calculation.focusedDraftId)
+        assertEquals("2+3", model.uiState.value.input.text)
+
+        preferences.update { it.copy(enabled = it.enabled + SearchSource.CALCULATOR) }
+        runCurrent()
+        assertTrue(model.uiState.value.calculation.workspaceVisible)
+        assertNull(model.uiState.value.calculation.focusedDraftId)
+        model.viewModelScope.cancel()
+        val restored = model(savedState = handle, initialQuery = "2+3").uiState.value.calculation
+        assertNull(restored.focusedDraftId)
+        assertEquals(
+            "7+8",
+            restored.drafts.drafts
+                .single()
+                .text,
         )
     }
 
@@ -1378,16 +1431,5 @@ class SearchViewModelTest {
         model.onEvent(SearchEvent.QueryChanged("clock"))
         runCurrent()
         assertNull(model.uiState.value.message)
-    }
-
-    @Test
-    fun fileRefreshReachesTheDataRepository() = runTest {
-        val model = model()
-        model.onEvent(SearchEvent.RefreshFiles)
-        runCurrent()
-        assertEquals(
-            1,
-            device.fileRefreshes,
-        )
     }
 }

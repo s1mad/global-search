@@ -117,6 +117,7 @@ import com.simad.global_search.feature.search.presentation.collapseSection
 import com.simad.global_search.feature.search.presentation.expandSection
 import com.simad.global_search.feature.search.presentation.normalizeCalculation
 import com.simad.global_search.feature.search.ui.SearchScreen
+import com.simad.global_search.feature.search.ui.elements.SearchEmptyNotice
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
 import com.simad.global_search.feature.search.ui.layout.SearchCollapseTarget
@@ -147,6 +148,40 @@ import java.util.concurrent.atomic.AtomicBoolean
 @OptIn(ExperimentalTestApi::class)
 class SearchResultsGridMotionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun aSlowSearchReplacesTheEmptyNoticeInPlaceAndAQuickAnswerCancelsTheIndicator() {
+        val message = mutableStateOf<Int?>(R.string.search_no_matches)
+        compose.setContent { SearchEmptyNotice(message.value) }
+        val empty = compose.onNodeWithText("Nothing found")
+        val progress = compose.onNodeWithText("Searching")
+        val center = empty.fetchSemanticsNode().boundsInRoot.center
+        compose.mainClock.autoAdvance = false
+        message.value = R.string.search_in_progress
+        compose.mainClock.advanceTimeBy(64)
+        empty.assertDoesNotExist()
+        progress.assertDoesNotExist()
+        message.value = R.string.search_no_matches
+        compose.mainClock.advanceTimeBy(160)
+        progress.assertDoesNotExist()
+        assertEquals(center, empty.fetchSemanticsNode().boundsInRoot.center)
+
+        message.value = R.string.search_in_progress
+        compose.mainClock.advanceTimeBy(420)
+        empty.assertDoesNotExist()
+        progress.assertIsDisplayed()
+        val searching = progress.fetchSemanticsNode().boundsInRoot.center
+        assertEquals(center.x, searching.x, 1f)
+        assertEquals(center.y, searching.y, 1f)
+        message.value = R.string.search_no_matches
+        compose.mainClock.advanceTimeBy(64)
+        progress.assertDoesNotExist()
+        assertEquals(center, empty.fetchSemanticsNode().boundsInRoot.center)
+        message.value = null
+        compose.mainClock.advanceTimeBy(300)
+        empty.assertDoesNotExist()
+        progress.assertDoesNotExist()
+    }
 
     @Test
     fun moreStaysAvailableUntilTheLastAppIsVisible() {
@@ -995,7 +1030,7 @@ class SearchResultsGridMotionTest {
                     Text("Draft ${draft.id}", modifier = Modifier.height(64.dp))
                 }
             }
-            state.FollowLayout(entries, emptyList())
+            state.FollowLayout(entries)
         }
         compose.runOnIdle { viewport.scrollToKey(targetKey) }
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
@@ -1060,6 +1095,33 @@ class SearchResultsGridMotionTest {
         field.performKeyInput { pressKey(Key.Enter) }
 
         compose.runOnIdle { assertEquals(listOf(selected.id), opened.map { it.id }) }
+    }
+
+    @Test
+    fun missingKeyboardSelectionBlocksSubmitUntilTheQueryChanges() {
+        val first = app(1)
+        val results = mutableStateOf(listOf(first, app(2)))
+        val query = mutableStateOf("App")
+        val opened = mutableListOf<SearchResult>()
+        showSearch(
+            results = results,
+            query = query.value,
+            currentQuery = { query.value },
+            onEvent = { if (it is SearchEvent.QueryChanged) query.value = it.query },
+            active = true,
+            onExecute = { opened += it },
+        )
+        val field = compose.onNode(hasSetTextAction())
+        field.performKeyInput { pressKey(Key.DirectionUp) }
+        compose.runOnIdle { results.value = listOf(first) }
+
+        field.performKeyInput { pressKey(Key.Enter) }
+        field.performImeAction()
+        compose.runOnIdle { assertTrue(opened.isEmpty()) }
+
+        field.performTextInput(" 1")
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(first), opened) }
     }
 
     @Test

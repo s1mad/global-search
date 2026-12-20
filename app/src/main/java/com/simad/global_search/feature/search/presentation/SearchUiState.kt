@@ -46,9 +46,6 @@ internal data class SearchUiState(
                 ?.items
                 .orEmpty(),
             expandedResults = expansion?.counts.orEmpty(),
-            retainEmptyMessage = previous?.sections?.emptyMessage != null && previous.sourceFilter == sourceFilter &&
-                previous.input.parsed.query
-                    .isNotBlank() && input.parsed.query.isNotBlank(),
         ),
     )
 

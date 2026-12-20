@@ -36,7 +36,6 @@ import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.components.gridShape
 import com.simad.global_search.ui.theme.AppDimensions
-import com.simad.global_search.ui.theme.fixedPalette
 import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchPalette
 
@@ -84,13 +83,6 @@ internal fun AppearanceColors(
     choose: (ThemePalette) -> Unit,
 ) {
     val context = LocalContext.current
-    val wallpaper = remember(context, LocalConfiguration.current) {
-        searchPalette(
-            context = context,
-            palette = ThemePalette.SYSTEM,
-            dark = false,
-        )
-    }
     Column(
         verticalArrangement = Arrangement.spacedBy(AppDimensions.PaletteTitleGap),
     ) {
@@ -116,7 +108,7 @@ internal fun AppearanceColors(
                             row = rowIndex,
                             rows = (options.size + 2) / 3,
                             column = index,
-                            columns = 3,
+                            columns = row.size,
                             onClick = { choose(palette) },
                             modifier = Modifier.weight(1f),
                         ) {
@@ -128,13 +120,8 @@ internal fun AppearanceColors(
                                     Alignment.CenterVertically,
                                 ),
                             ) {
-                                val scheme = if (palette == ThemePalette.SYSTEM) {
-                                    wallpaper
-                                } else {
-                                    fixedPalette(
-                                        palette = palette,
-                                        dark = false,
-                                    )
+                                val scheme = remember(context, LocalConfiguration.current, palette) {
+                                    searchPalette(context = context, palette = palette, dark = false)
                                 }
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(AppDimensions.PaletteSwatchGap),

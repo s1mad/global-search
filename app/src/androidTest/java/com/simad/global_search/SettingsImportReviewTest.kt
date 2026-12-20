@@ -13,6 +13,7 @@ import com.simad.global_search.data.files.AndroidFolderPermissions
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.data.preferences.PreferencesStore
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.SettingsTransfer
 import com.simad.global_search.data.web.WebsiteArtwork
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
@@ -31,7 +32,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,8 +65,6 @@ class SettingsImportReviewTest {
                 override val state = MutableStateFlow(DeviceData())
 
                 override suspend fun refreshAccess() = Unit
-
-                override suspend fun refreshFiles() = Unit
             }
             val folders = IndexedFolders(preferences, AndroidFolderPermissions(target), preferences, scope, Dispatchers.IO)
             val viewModel = withContext(Dispatchers.Main) {
@@ -83,21 +81,22 @@ class SettingsImportReviewTest {
             val exported = file.readText()
             val previousFormat = JSONObject(exported).put("schemaVersion", 1)
             val incomplete = JSONObject(exported).apply { getJSONObject("calendarDisplay").remove("countdownHours") }
-            for (invalid in listOf(previousFormat, incomplete)) {
+            assertTrue(file.delete())
+            viewModel.reviewSettingsImport(uri)
+            withTimeout(5000) { viewModel.uiState.first { it.editor.pendingImport == SettingsImport.Unavailable } }
+            assertEquals(previous, preferences.state.value)
+            assertEquals(original, storage.getString("data", null))
+            for ((invalid, expected) in listOf(previousFormat to SettingsImport.UnsupportedSchema, incomplete to SettingsImport.Invalid)) {
                 file.writeText(invalid.toString())
-                assertFalse(viewModel.reviewSettingsImport(uri))
-                assertNull(
-                    viewModel.uiState
-                        .first()
-                        .editor.pendingImport,
-                )
+                viewModel.reviewSettingsImport(uri)
+                withTimeout(5000) { viewModel.uiState.first { it.editor.pendingImport == expected } }
                 assertEquals(previous, preferences.state.value)
                 assertEquals(original, storage.getString("data", null))
             }
 
             file.writeText(exported)
-            assertTrue(viewModel.reviewSettingsImport(uri))
-            withTimeout(5000) { viewModel.uiState.first { it.editor.pendingImport == imported } }
+            viewModel.reviewSettingsImport(uri)
+            withTimeout(5000) { viewModel.uiState.first { it.editor.pendingImport == SettingsImport.Ready(imported) } }
             assertEquals(previous, preferences.state.value)
             assertEquals(original, storage.getString("data", null))
 
@@ -106,10 +105,10 @@ class SettingsImportReviewTest {
             assertEquals(previous, preferences.state.value)
             assertEquals(original, storage.getString("data", null))
 
-            assertTrue(viewModel.reviewSettingsImport(uri))
+            viewModel.reviewSettingsImport(uri)
             val reviewed = withTimeout(5000) { viewModel.uiState.first { it.editor.pendingImport != null } }.editor.pendingImport!!
-            assertEquals(imported, reviewed)
-            withContext(Dispatchers.Main) { viewModel.onEvent(SettingsEvent.ImportSettings(reviewed)) }
+            assertEquals(SettingsImport.Ready(imported), reviewed)
+            withContext(Dispatchers.Main) { viewModel.onEvent(SettingsEvent.ImportSettings((reviewed as SettingsImport.Ready).settings)) }
             withTimeout(5000) {
                 while (preferences.state.value != imported || PreferencesCodec.decodeSettings(storage.getString("data", null)) != imported) {
                     delay(10)

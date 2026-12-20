@@ -127,13 +127,29 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
             help = R.string.search_fuzzy_help,
             subtitle = { stringResource(preferences.fuzzy.title) },
         )
+    }
+    settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.SEARCH_HISTORY.id),
+            subtitle = { stringResource(R.string.search_history_description) },
             action = {
                 SettingsElementAction.Switch(preferences.historyEnabled) { enabled ->
                     onEvent(SettingsEvent.History(enabled))
                 }
             },
+        )
+        this += SettingsRow(
+            item = SettingsCatalog.item(SettingId.USAGE_RANKING.id),
+            subtitle = { stringResource(R.string.usage_ranking_description) },
+            action = {
+                SettingsElementAction.Switch(preferences.usageRanking) { enabled ->
+                    onEvent(SettingsEvent.UsageRanking(enabled))
+                }
+            },
+        )
+        this += SettingsRow(
+            item = SettingsCatalog.item(SettingsSlot.ClearActivity.name),
+            action = { SettingsElementAction.Chevron(onClick = onClearActivityClick) },
         )
     }
 }

@@ -16,6 +16,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.SettingsSection
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsSystemAction
@@ -71,13 +72,14 @@ internal fun SettingsRoute(
     }
     val importSettings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            scope.launch {
-                if (!viewModel.reviewSettingsImport(uri)) {
-                    Toast.makeText(context, R.string.settings_import_failed, Toast.LENGTH_LONG).show()
-                }
-            }
+            scope.launch { viewModel.reviewSettingsImport(uri) }
         }
     }
+
+    fun chooseFile() {
+        importSettings.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+    }
+
     SettingsNavigation(
         state = state,
         onEvent = { event ->
@@ -95,7 +97,7 @@ internal fun SettingsRoute(
                 }
 
                 SettingsSystemAction.Import -> {
-                    importSettings.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                    chooseFile()
                 }
             }
         },
@@ -104,12 +106,24 @@ internal fun SettingsRoute(
         targetSetting = targetSetting,
     )
     state.editor.pendingImport?.let { imported ->
+        val message = when (imported) {
+            is SettingsImport.Ready -> R.string.settings_import_confirm
+            SettingsImport.Unavailable -> R.string.settings_import_unavailable
+            SettingsImport.Invalid -> R.string.settings_import_invalid
+            SettingsImport.UnsupportedSchema -> R.string.settings_import_unsupported
+        }
         InfoDialog(
             title = stringResource(R.string.import_settings),
-            text = stringResource(R.string.settings_import_confirm),
+            text = stringResource(message),
             dismiss = { viewModel.onEvent(SettingsEvent.DismissSettingsImport) },
-            confirmLabel = stringResource(R.string.settings_import_replace),
-            confirm = { viewModel.onEvent(SettingsEvent.ImportSettings(imported)) },
+            confirmLabel = stringResource(if (imported is SettingsImport.Ready) R.string.settings_import_replace else R.string.settings_import_choose_file),
+            confirm = {
+                if (imported is SettingsImport.Ready) {
+                    viewModel.onEvent(SettingsEvent.ImportSettings(imported.settings))
+                } else {
+                    chooseFile()
+                }
+            },
         )
     }
 }

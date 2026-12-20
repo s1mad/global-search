@@ -24,6 +24,7 @@ import com.simad.global_search.data.preferences.FolderSelectionEffect
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.data.preferences.PreferencesStore
 import com.simad.global_search.data.preferences.SearchActivityHistory
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.SettingsTransfer
 import kotlinx.coroutines.*
 import kotlinx.coroutines.Dispatchers
@@ -98,17 +99,17 @@ class PreferencesPersistenceTest {
             assertFalse(json.has("history"))
             assertFalse(json.has("usage"))
             assertEquals(preferences, PreferencesCodec.decodeSettings(exported))
-            assertEquals(preferences, transfer.read(source = Uri.fromFile(file)))
+            assertEquals(SettingsImport.Ready(preferences), transfer.read(source = Uri.fromFile(file)))
 
             listOf(
-                exported.dropLast(1),
-                JSONObject(exported).apply { put("schemaVersion", 1) }.toString(),
-                JSONObject(exported).apply { put("schemaVersion", 3) }.toString(),
-                JSONObject(exported).apply { remove("aliases") }.toString(),
-                JSONObject(exported).apply { put("palette", "invalid") }.toString(),
-            ).forEach { invalid ->
+                exported.dropLast(1) to SettingsImport.Invalid,
+                JSONObject(exported).apply { put("schemaVersion", 1) }.toString() to SettingsImport.UnsupportedSchema,
+                JSONObject(exported).apply { put("schemaVersion", 3) }.toString() to SettingsImport.UnsupportedSchema,
+                JSONObject(exported).apply { remove("aliases") }.toString() to SettingsImport.Invalid,
+                JSONObject(exported).apply { put("palette", "invalid") }.toString() to SettingsImport.Invalid,
+            ).forEach { (invalid, expected) ->
                 file.writeText(invalid)
-                assertNull(transfer.read(source = Uri.fromFile(file)))
+                assertEquals(expected, transfer.read(source = Uri.fromFile(file)))
             }
         } finally {
             file.delete()
@@ -267,6 +268,37 @@ class PreferencesPersistenceTest {
             awaitWrite { storage.getString("data", null)?.contains("\"iconSize\":72") == true }
             assertEquals(original, storage.getString("data_recovery", null))
             assertEquals(store.state.value, PreferencesCodec.decodeSettings(storage.getString("data", null)))
+        }
+    }
+
+    @Test
+    fun clearingActivityErasesStoredHistoryAndUsageWithoutChangingSettings() = runBlocking {
+        val settings = SearchPreferences(historyEnabled = false, leftHanded = true)
+        withStoredSettings(PreferencesCodec.encodeSettings(settings)) { store ->
+            store.record("camera", "Camera", SearchSource.APPS, "cam")
+            assertTrue(
+                store.activity.value.history
+                    .isEmpty(),
+            )
+            assertEquals(
+                1,
+                store.activity.value.usage
+                    .getValue("camera")
+                    .count,
+            )
+
+            val updated = settings.copy(historyEnabled = true, usageRanking = false)
+            store.update { updated }
+            store.record("maps", "Maps", SearchSource.APPS, "map")
+            val recorded = store.activity.value
+            assertEquals("maps", recorded.history.single().id)
+            assertEquals(setOf("camera"), recorded.usage.keys)
+            awaitWrite { PreferencesCodec.decodeActivity(storage.getString("activity", null)) == recorded }
+
+            store.clearActivity()
+            assertEquals(SearchActivityHistory(), store.activity.value)
+            awaitWrite { storage.getString("activity", null) == PreferencesCodec.encodeActivity(SearchActivityHistory()) }
+            assertEquals(updated, PreferencesCodec.decodeSettings(storage.getString("data", null)))
         }
     }
 

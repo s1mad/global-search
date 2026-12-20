@@ -59,10 +59,9 @@ class SettingsViewModel
             return transfer.write(uri, snapshot)
         }
 
-        internal suspend fun reviewSettingsImport(uri: Uri): Boolean {
-            val imported = transfer.read(uri) ?: return false
+        internal suspend fun reviewSettingsImport(uri: Uri) {
+            val imported = transfer.read(uri)
             editor.update { it.copy(pendingImport = imported) }
-            return true
         }
 
         fun onEvent(event: SettingsEvent) {
@@ -149,8 +148,8 @@ class SettingsViewModel
                     editor.update { it.copy(importNeedsFolderAccess = null) }
                 }
 
-                SettingsEvent.RefreshFiles -> {
-                    viewModelScope.launch { device.refreshFiles() }
+                SettingsEvent.ClearActivity -> {
+                    preferences.clearActivity()
                 }
 
                 is SettingsEvent.FolderRemoved -> {

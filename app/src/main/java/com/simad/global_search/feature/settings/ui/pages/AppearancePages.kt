@@ -6,7 +6,6 @@ import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.IconCorners
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
-import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.catalog.SettingsSlot
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
@@ -24,11 +23,9 @@ internal fun appearancePage(): SettingsPage = listPage(SettingsSection.APPEARANC
     settingsBlock(key = SettingsSlot.ThemeMode.name, targets = themes.values.toList()) {
         ThemeChoices(options = themes, selected = preferences.appearance) { onEvent(SettingsEvent.Theme(it)) }
     }
-    val palettes = ThemePalette.entries.associateWith { palette ->
-        SettingsCatalog.item(SettingsSlot.ThemeColors.option(palette))
-    }
+    val palettes = SettingsCatalog.palettes
     settingsBlock(key = SettingsSlot.ThemeColors.name, separated = true, targets = palettes.values.toList()) {
-        AppearanceColors(options = palettes, selected = preferences.palette) { onEvent(SettingsEvent.Palette(it)) }
+        AppearanceColors(options = palettes, selected = preferences.palette.effective()) { onEvent(SettingsEvent.Palette(it)) }
     }
     settingsBlock(key = SettingsSlot.IconPreview.name, separated = true) {
         SettingsIconPreview(iconSize = state.iconSize.toInt(), cornerRadius = state.iconCornerRadius)

@@ -70,6 +70,10 @@ internal object SettingsCatalog {
         SettingsSection.CALENDAR_SOON -> R.string.calendar_soon
     }
 
+    val palettes = ThemePalette.available().associateWith { palette ->
+        SettingsItem(SettingsSlot.ThemeColors.option(palette), settingsText(palette.title), context = settingsText(R.string.color_palette))
+    }
+
     private val pages: Map<SettingsSection, List<SettingsItem>> by lazy {
         linkedMapOf(
             SettingsSection.MAIN to buildList {
@@ -140,7 +144,7 @@ internal object SettingsCatalog {
             SettingsSection.ALIASES to emptyList(),
             SettingsSection.APPEARANCE to buildList {
                 Appearance.entries.forEach { mode -> add(SettingsItem(SettingsSlot.ThemeMode.option(mode), settingsText(mode.title), context = settingsText(R.string.settings_appearance))) }
-                ThemePalette.entries.forEach { palette -> add(SettingsItem(SettingsSlot.ThemeColors.option(palette), settingsText(palette.title), context = settingsText(R.string.color_palette))) }
+                addAll(palettes.values)
                 add(SettingsItem(SettingId.ICON_SIZE.id, settingsText(R.string.icon_size)))
                 add(SettingsItem(SettingId.ICON_CORNERS.id, settingsText(R.string.icon_corners)))
                 add(SettingsItem(SettingsSlot.ResetIcons.name, settingsText(R.string.reset_icons)))
@@ -185,6 +189,8 @@ internal object SettingsCatalog {
                 add(SettingsItem(SettingId.LANGUAGES.id, settingsText(R.string.search_languages), destination = SettingsSection.LANGUAGES))
                 add(SettingsItem(SettingId.FUZZY.id, settingsText(R.string.typo_tolerance), destination = SettingsSection.FUZZY))
                 add(SettingsItem(SettingId.SEARCH_HISTORY.id, settingsText(R.string.search_history)))
+                add(SettingsItem(SettingId.USAGE_RANKING.id, settingsText(R.string.usage_ranking)))
+                add(SettingsItem(SettingsSlot.ClearActivity.name, settingsText(R.string.clear_activity)))
             },
             SettingsSection.EXPANDED_RESULTS to buildList {
                 val choiceContext = settingsText(title(SettingsSection.EXPANDED_RESULTS))
@@ -222,8 +228,7 @@ internal object SettingsCatalog {
                 add(SettingsItem(FileAccessMode.SHARED_STORAGE.name, settingsText(R.string.file_access_shared), context = choiceContext, requiresSharedStorage = true))
             },
             SettingsSection.FILE_FOLDERS to buildList {
-                add(SettingsItem("AddFolder:secondary", settingsText(R.string.add_a_folder)))
-                add(SettingsItem("AddFolder:primary", settingsText(R.string.folder_list_refresh)))
+                add(SettingsItem("AddFolder:primary", settingsText(R.string.add_a_folder)))
             },
             SettingsSection.MESSENGERS to buildList {
                 ContactMessenger.entries.forEach { messenger -> add(SettingsItem("messenger:${messenger.name}", settingsText(messenger.title))) }

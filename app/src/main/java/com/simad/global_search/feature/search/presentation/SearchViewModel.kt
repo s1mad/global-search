@@ -74,7 +74,7 @@ class SearchViewModel
                 expansion = if (isNewLaunch) null else savedState.get<ArrayList<String>>(KEY_EXPANSION)?.let(SearchExpansion::restore),
             ).let { initial ->
                 val state = initial.copy(results = initial.session().emptyState())
-                state.copy(calculation = state.calculation.prepare(state)).prepareSections()
+                state.copy(calculation = state.prepareCalculation()).prepareSections()
             },
         )
         internal val uiState = _uiState.asStateFlow()
@@ -250,6 +250,14 @@ class SearchViewModel
             }
         }
 
+        private fun SearchUiState.prepareCalculation(): SearchCalculation {
+            val prepared = calculation.prepare(this)
+            if (prepared.workspaceVisible || prepared.focusedDraftId == null) return prepared
+            val drafts = prepared.drafts.copy(focusedId = null)
+            savedState[KEY_DRAFTS] = drafts.save()
+            return prepared.copy(drafts = drafts)
+        }
+
         private fun setCalculation(calculation: SearchCalculation) {
             savedState[KEY_DRAFTS] = calculation.drafts.save()
             savedState[KEY_NUMERIC_KEYBOARD] = calculation.numericKeyboard
@@ -302,10 +310,6 @@ class SearchViewModel
                 is SearchEvent.MessageShown -> {
                     publish(_uiState.value.copy(message = event.message))
                 }
-
-                SearchEvent.RefreshFiles -> {
-                    viewModelScope.launch { device.refreshFiles() }
-                }
             }
         }
 
@@ -330,7 +334,7 @@ class SearchViewModel
                 .copy(
                     displayReady = candidate.displayReady || candidate.appsReadyForInitialDisplay,
                     expansion = expansion,
-                    calculation = candidate.calculation.prepare(candidate),
+                    calculation = candidate.prepareCalculation(),
                 ).prepareSections(previous = _uiState.value)
             _uiState.value = if (session != sessions.value && !prepared.sections.showLoading) {
                 prepared.copy(sections = prepared.sections.copy(showLoading = true))
@@ -365,6 +369,7 @@ class SearchViewModel
             next: SearchInput,
             state: SearchUiState,
         ): Boolean {
+            if (state.sections.sections.isEmpty()) return false
             val (query, source) = next.parsed
             if (query.isBlank() || source != previous.parsed.source || state.calculation.calculatorMode) return false
             if (source == SearchSource.CALCULATOR || source == SearchSource.CONVERTER) return false

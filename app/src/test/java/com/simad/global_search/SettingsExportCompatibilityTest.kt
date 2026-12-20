@@ -12,6 +12,7 @@ import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.data.preferences.PreferencesCodec
 import com.simad.global_search.data.preferences.SettingsFormat
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.StoredSettings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -21,7 +22,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SettingsExportCompatibilityTest {
@@ -35,10 +35,13 @@ class SettingsExportCompatibilityTest {
         val missingField = JsonObject(full - "webRows")
 
         assertEquals(JsonPrimitive(2), full["schemaVersion"])
-        assertEquals(configured, PreferencesCodec.decodeImportedSettings(full.toString()))
-        assertNull(PreferencesCodec.decodeImportedSettings(missingField.toString()))
+        assertEquals(SettingsImport.Ready(configured), PreferencesCodec.decodeImportedSettings(full.toString()))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(missingField.toString()))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(full.toString().dropLast(1)))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings("""{"schemaVersion":"1"}"""))
+        assertEquals(SettingsImport.UnsupportedSchema, PreferencesCodec.decodeImportedSettings(versionOne.toString()))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(unversioned.toString()))
         for (old in listOf(versionOne, unversioned)) {
-            assertNull(PreferencesCodec.decodeImportedSettings(old.toString()))
             assertEquals(StoredSettings(defaults, SettingsFormat.Recover(old.toString())), PreferencesCodec.readSettings(old.toString()))
         }
     }
@@ -55,7 +58,7 @@ class SettingsExportCompatibilityTest {
         }
         assertEquals(enabled.copy(fileContents = false), PreferencesCodec.decodeSettings(JsonObject(full - "fileContents").toString()))
         assertEquals(enabled, PreferencesCodec.decodeSettings(full.toString()))
-        assertNull(PreferencesCodec.decodeImportedSettings(JsonObject(full + ("fileContents" to JsonObject(emptyMap()))).toString()))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(JsonObject(full + ("fileContents" to JsonObject(emptyMap()))).toString()))
     }
 
     @Test
@@ -65,7 +68,7 @@ class SettingsExportCompatibilityTest {
         val damaged = JsonObject(full - "fileContents")
 
         assertEquals(configured.copy(fileContents = false), PreferencesCodec.decodeSettings(damaged.toString()))
-        assertNull(PreferencesCodec.decodeImportedSettings(damaged.toString()))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(damaged.toString()))
         assertEquals(configured, PreferencesCodec.decodeSettings(full.toString()))
     }
 
@@ -100,7 +103,7 @@ class SettingsExportCompatibilityTest {
     fun importRejectsUnknownSourceValues() {
         val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(PreferencesCodec.decodeSettings(null))).jsonObject
         val invalid = JsonObject(full + ("enabled" to JsonArray(listOf(JsonPrimitive("UNKNOWN_SOURCE")))))
-        assertNull(PreferencesCodec.decodeImportedSettings(invalid.toString()))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(invalid.toString()))
     }
 
     @Test
@@ -116,11 +119,11 @@ class SettingsExportCompatibilityTest {
             contactMessengers = setOf(ContactMessenger.TELEGRAM, ContactMessenger.MAX),
             calendarDisplay = CalendarDisplay(allToday = true, pastMinutes = 4320, showCalendarName = true, countdownHours = 12),
         )
-        assertEquals(configured, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(configured)))
+        assertEquals(SettingsImport.Ready(configured), PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(configured)))
         val exported = PreferencesCodec.encodeSettings(configured)
         assertEquals(false, exported.contains("showProgress"))
         val empty = configured.copy(suggestedCurrencies = emptySet())
-        assertEquals(empty, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(empty)))
+        assertEquals(SettingsImport.Ready(empty), PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(empty)))
     }
 
     @Test
@@ -131,9 +134,9 @@ class SettingsExportCompatibilityTest {
         val archived = one.copy(id = "archived", title = "Archived", enabled = false)
         val configured = defaults.copy(searchServices = listOf(two, one), previousSearchServices = listOf(archived), webRows = 5)
         val backup = PreferencesCodec.encodeSettings(configured)
-        assertEquals(configured, PreferencesCodec.decodeImportedSettings(backup))
+        assertEquals(SettingsImport.Ready(configured), PreferencesCodec.decodeImportedSettings(backup))
         assertEquals(configured, PreferencesCodec.decodeSettings(backup))
-        assertNull(PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(configured.copy(previousSearchServices = listOf(one)))))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(PreferencesCodec.encodeSettings(configured.copy(previousSearchServices = listOf(one)))))
     }
 
     @Test
@@ -152,14 +155,14 @@ class SettingsExportCompatibilityTest {
         )
         val exported = PreferencesCodec.encodeSettings(preferences)
         assertEquals(preferences, PreferencesCodec.decodeSettings(exported))
-        assertEquals(preferences, PreferencesCodec.decodeImportedSettings(exported))
+        assertEquals(SettingsImport.Ready(preferences), PreferencesCodec.decodeImportedSettings(exported))
 
         val fields = Json.parseToJsonElement(exported).jsonObject
         val animation = fields.getValue("animation").jsonObject
         val replaced = JsonObject(fields + ("animation" to JsonObject(animation + ("batteryThreshold" to JsonPrimitive(37)))))
         val expected = preferences.copy(animation = preferences.animation.copy(batteryThreshold = 35))
         assertEquals(expected, PreferencesCodec.decodeSettings(replaced.toString()))
-        assertEquals(expected, PreferencesCodec.decodeImportedSettings(replaced.toString()))
+        assertEquals(SettingsImport.Ready(expected), PreferencesCodec.decodeImportedSettings(replaced.toString()))
     }
 
     @Test
@@ -170,24 +173,24 @@ class SettingsExportCompatibilityTest {
         val configured = defaults.copy(calendarDisplay = defaults.calendarDisplay.copy(countdownHours = 24))
         val backup = PreferencesCodec.encodeSettings(configured)
         assertEquals(24, PreferencesCodec.decodeSettings(backup).calendarDisplay.countdownHours)
-        assertEquals(configured, PreferencesCodec.decodeImportedSettings(backup))
+        assertEquals(SettingsImport.Ready(configured), PreferencesCodec.decodeImportedSettings(backup))
 
         val stored = Json.parseToJsonElement(backup).jsonObject
         val calendar = stored.getValue("calendarDisplay").jsonObject
         val incomplete = JsonObject(stored + ("calendarDisplay" to JsonObject(calendar - "countdownHours")))
         assertEquals(1, PreferencesCodec.decodeSettings(incomplete.toString()).calendarDisplay.countdownHours)
-        assertNull(PreferencesCodec.decodeImportedSettings(incomplete.toString()))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(incomplete.toString()))
     }
 
     @Test
     fun rejectsExportsMissingRequiredNestedOptions() {
         val configured = PreferencesCodec.decodeSettings(null).copy(aliases = mapOf("example.app" to listOf("Work", "Example")))
         val full = Json.parseToJsonElement(PreferencesCodec.encodeSettings(configured)).jsonObject
-        assertEquals(configured, PreferencesCodec.decodeImportedSettings(full.toString()))
+        assertEquals(SettingsImport.Ready(configured), PreferencesCodec.decodeImportedSettings(full.toString()))
 
         for ((key, missingField) in listOf("animation" to "batteryThreshold", "resultColumns" to "sms", "quickCurrencyPair" to "to")) {
             val incomplete = JsonObject(full + (key to JsonObject(full.getValue(key).jsonObject - missingField)))
-            assertNull("$key.$missingField", PreferencesCodec.decodeImportedSettings(incomplete.toString()))
+            assertEquals("$key.$missingField", SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(incomplete.toString()))
         }
     }
 
@@ -206,7 +209,7 @@ class SettingsExportCompatibilityTest {
                 .single()
                 .jsonObject
             val incomplete = JsonObject(full + (key to JsonArray(listOf(JsonObject(record - missingField)))))
-            assertNull("$key.$missingField", PreferencesCodec.decodeImportedSettings(incomplete.toString()))
+            assertEquals("$key.$missingField", SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(incomplete.toString()))
         }
 
         val fieldsWithoutOptionalData = full.toMutableMap()
@@ -219,7 +222,7 @@ class SettingsExportCompatibilityTest {
             val optional = if (key == "searchServices") setOf("badge", "localizedTitles", "appComponent") else setOf("badge", "localizedTitles", "appComponent", "template")
             fieldsWithoutOptionalData[key] = JsonArray(listOf(JsonObject(record - optional)))
         }
-        assertEquals(configured, PreferencesCodec.decodeImportedSettings(JsonObject(fieldsWithoutOptionalData).toString()))
+        assertEquals(SettingsImport.Ready(configured), PreferencesCodec.decodeImportedSettings(JsonObject(fieldsWithoutOptionalData).toString()))
     }
 
     @Test
@@ -233,9 +236,9 @@ class SettingsExportCompatibilityTest {
                 mapOf("schemaVersion" to JsonPrimitive(3), "futureOption" to JsonPrimitive(true)),
         )
 
-        assertNull(PreferencesCodec.decodeImportedSettings(brokenCalendar.toString()))
-        assertNull(PreferencesCodec.decodeImportedSettings(brokenCount.toString()))
-        assertNull(PreferencesCodec.decodeImportedSettings(future.toString()))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(brokenCalendar.toString()))
+        assertEquals(SettingsImport.Invalid, PreferencesCodec.decodeImportedSettings(brokenCount.toString()))
+        assertEquals(SettingsImport.UnsupportedSchema, PreferencesCodec.decodeImportedSettings(future.toString()))
         val stored = PreferencesCodec.readSettings(future.toString())
         assertEquals(defaults, stored.preferences)
         assertEquals(SettingsFormat.Patch(future), stored.format)
@@ -253,7 +256,7 @@ class SettingsExportCompatibilityTest {
         val legacyCalendar = JsonObject(mapOf("pastHours" to JsonPrimitive(5), "allToday" to JsonPrimitive(false)))
         val legacy = JsonObject(stored + mapOf("schemaVersion" to JsonPrimitive(1), "calendarDisplay" to legacyCalendar))
         assertEquals(defaults, PreferencesCodec.decodeSettings(legacy.toString()))
-        assertNull(PreferencesCodec.decodeImportedSettings(legacy.toString()))
+        assertEquals(SettingsImport.UnsupportedSchema, PreferencesCodec.decodeImportedSettings(legacy.toString()))
     }
 
     @Test
@@ -264,7 +267,7 @@ class SettingsExportCompatibilityTest {
             calendarDisplay = defaults.calendarDisplay.copy(countdownHours = 2, soonMinutes = 20),
         )
         val backup = PreferencesCodec.encodeSettings(saved)
-        val imported = checkNotNull(PreferencesCodec.decodeImportedSettings(backup))
+        val imported = (PreferencesCodec.decodeImportedSettings(backup) as SettingsImport.Ready).settings
         assertEquals(saved, imported)
         assertEquals(saved, PreferencesCodec.decodeSettings(PreferencesCodec.encodeSettings(imported)))
     }
@@ -277,6 +280,6 @@ class SettingsExportCompatibilityTest {
         val backup = PreferencesCodec.encodeSettings(previous)
         val expected = previous.copy(resultColumns = ResultColumns(contacts = 2, files = 1, settings = 2, actions = 2))
         assertEquals(expected, PreferencesCodec.decodeSettings(backup))
-        assertEquals(expected, PreferencesCodec.decodeImportedSettings(backup))
+        assertEquals(SettingsImport.Ready(expected), PreferencesCodec.decodeImportedSettings(backup))
     }
 }

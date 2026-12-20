@@ -1,7 +1,6 @@
 package com.simad.global_search.feature.search.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -215,61 +214,50 @@ internal fun SearchScreen(
             selectedId = primary?.id,
         )
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                SearchResultsGrid(
-                    viewport = viewport,
-                    sections = sections,
-                    entries = entries,
-                    motion = motion,
-                    active = active,
-                    keyboardDismissal = keyboardDismissal,
-                    fieldOverlap = if (calculation.showControls) 0 else editor.height,
-                    emptyMessage = layout.emptyMessage,
-                    onOpenSettings = onOpenSettings,
-                    onConfigureAccess = onConfigureAccess,
-                    onAddDraft = { inputActions.addDraft()?.let { viewport.scrollToKey(SearchGridItem.Draft(it).key()) } },
-                    onExpandSection = onExpandSection,
-                    onCollapseSection = onCollapseSection,
-                    modifier = Modifier.fillMaxSize(),
-                ) { entry, modifier ->
-                    SearchGridContent(
-                        entry = entry,
-                        resultQuery = entry.result?.source?.let { uiState.sources[it]?.origin?.query },
-                        selected = entry.result?.id == primary?.id && primary != null,
-                        actions = resultActions,
-                        calculationResultEnabled = entry.result?.source?.let(uiState::hasCurrentResults) == true,
-                        onQueryReplacement = { text ->
-                            editQueryField(TextFieldValue(text = text, selection = TextRange(text.length)), inputActions.replaceQuery)
-                        },
-                        draftContent = { item, draftModifier ->
-                            val draft = item.draft
-                            CalculationDraftSearchElement(
-                                input = editor.drafts.value(draft),
-                                response = draft.response(uiState.copiedResult, inputActions.copyDraft),
-                                requestFocus = active && focusedDraft?.id == draft.id,
-                                numericKeyboard = calculation.numericKeyboard,
-                                onFocus = { inputActions.focusDraft(draft.id) },
-                                onInput = { editor.editDraft(draft.id, it, inputActions) },
-                                onRemove = {
-                                    if (focusedDraft?.id == draft.id) editor.focus.requestFocus()
-                                    viewport.cancelReveal(item.key())
-                                    editor.drafts.remove(draft.id)
-                                    inputActions.removeDraft(draft.id)
-                                },
-                                modifier = draftModifier,
-                            )
-                        },
-                        modifier = modifier,
-                    )
-                }
-                SearchResultStatus(
-                    message = uiState.message,
-                    sequence = uiState.messageSequence,
-                    onDismissed = onMessageDismissed,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(horizontal = AppDimensions.SearchSideInset)
-                        .padding(top = AppDimensions.CardInset),
+            SearchResultsGrid(
+                viewport = viewport,
+                sections = sections,
+                entries = entries,
+                motion = motion,
+                active = active,
+                keyboardDismissal = keyboardDismissal,
+                fieldOverlap = if (calculation.showControls) 0 else editor.height,
+                emptyMessage = layout.emptyMessage,
+                onOpenSettings = onOpenSettings,
+                onConfigureAccess = onConfigureAccess,
+                onAddDraft = { inputActions.addDraft()?.let { viewport.scrollToKey(SearchGridItem.Draft(it).key()) } },
+                onExpandSection = onExpandSection,
+                onCollapseSection = onCollapseSection,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) { entry, modifier ->
+                SearchGridContent(
+                    entry = entry,
+                    resultQuery = entry.result?.source?.let { uiState.sources[it]?.origin?.query },
+                    selected = entry.result?.id == primary?.id && primary != null,
+                    actions = resultActions,
+                    calculationResultEnabled = entry.result?.source?.let(uiState::hasCurrentResults) == true,
+                    onQueryReplacement = { text ->
+                        editQueryField(TextFieldValue(text = text, selection = TextRange(text.length)), inputActions.replaceQuery)
+                    },
+                    draftContent = { item, draftModifier ->
+                        val draft = item.draft
+                        CalculationDraftSearchElement(
+                            input = editor.drafts.value(draft),
+                            response = draft.response(uiState.copiedResult, inputActions.copyDraft),
+                            requestFocus = active && focusedDraft?.id == draft.id,
+                            numericKeyboard = calculation.numericKeyboard,
+                            onFocus = { inputActions.focusDraft(draft.id) },
+                            onInput = { editor.editDraft(draft.id, it, inputActions) },
+                            onRemove = {
+                                if (focusedDraft?.id == draft.id) editor.focus.requestFocus()
+                                viewport.cancelReveal(item.key())
+                                editor.drafts.remove(draft.id)
+                                inputActions.removeDraft(draft.id)
+                            },
+                            modifier = draftModifier,
+                        )
+                    },
+                    modifier = modifier,
                 )
             }
             SearchEditor(
@@ -287,6 +275,15 @@ internal fun SearchScreen(
                 onKeyboardAction = ::performKeyboardAction,
             )
         }
+        SearchResultStatus(
+            message = uiState.message,
+            sequence = uiState.messageSequence,
+            onDismissed = onMessageDismissed,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(horizontal = AppDimensions.SearchSideInset)
+                .padding(top = AppDimensions.CardInset),
+        )
     }
     viewport.FollowLayout(
         entries = entries,

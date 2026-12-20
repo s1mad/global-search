@@ -175,6 +175,35 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
+    fun repeatedFailuresRestartTheTimeoutAndLeavingSearchClearsTheNotice() {
+        var visible by mutableStateOf(true)
+        var sequence by mutableStateOf(1L)
+        var message by mutableStateOf<SearchMessage?>(SearchMessage.NO_BROWSER)
+        showSearch(
+            results = mutableStateOf(listOf(app(1))),
+            message = { message },
+            messageSequence = { sequence },
+            onMessageDismissed = { if (sequence == it) message = null },
+            visible = { visible },
+        )
+        val error = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.error_no_browser)
+        val field = bounds(hasSetTextAction())
+        compose.onNodeWithText(error).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(3000)
+        compose.runOnIdle { sequence++ }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2000)
+        compose.onNodeWithText(error).assertIsDisplayed()
+        assertEquals(field, bounds(hasSetTextAction()))
+        compose.runOnIdle { visible = false }
+        compose.runOnIdle {
+            assertNull(message)
+            visible = true
+        }
+        compose.onNodeWithText(error).assertDoesNotExist()
+    }
+
+    @Test
     fun aSlowSearchReplacesTheEmptyNoticeInPlaceAndAQuickAnswerCancelsTheIndicator() {
         val message = mutableStateOf<Int?>(R.string.search_no_matches)
         compose.setContent { SearchEmptyNotice(message.value) }
@@ -4203,6 +4232,9 @@ class SearchResultsGridMotionTest {
         backgroundColor: Color = lightColorScheme().background,
         onEvent: (SearchEvent) -> Unit = {},
         message: () -> SearchMessage? = { null },
+        messageSequence: () -> Long = { 0L },
+        onMessageDismissed: (Long) -> Unit = {},
+        visible: () -> Boolean = { true },
         onExecute: (SearchResult) -> Unit = {},
         onChoice: (SearchResultSelection) -> Unit = {},
         resolveBrowsers: (String) -> List<SearchBrowser> = { emptyList() },
@@ -4224,6 +4256,7 @@ class SearchResultsGridMotionTest {
         editorInput: MutableStateFlow<SearchInput>? = null,
     ) {
         compose.setContent {
+            if (!visible()) return@setContent
             val queryEvents = remember { Channel<SearchEvent.QueryChanged>(Channel.UNLIMITED) }
             val handleEvent by rememberUpdatedState(onEvent)
             LaunchedEffect(queryEvents) {
@@ -4272,6 +4305,7 @@ class SearchResultsGridMotionTest {
             val state = SearchUiState(
                 input = searchInput,
                 message = message(),
+                messageSequence = messageSequence(),
                 results = shown.state,
                 preferences = preferences,
                 device = DeviceData(
@@ -4304,6 +4338,7 @@ class SearchResultsGridMotionTest {
 
                         SearchScreen(
                             uiState = state,
+                            onMessageDismissed = onMessageDismissed,
                             editorInput = editorInput,
                             inputActions = SearchInputActions(
                                 editQuery = { applyQueryEdit(state.calculation.edit(it)) },

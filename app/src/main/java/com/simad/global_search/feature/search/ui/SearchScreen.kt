@@ -292,8 +292,11 @@ private fun SearchResultStatus(
     val dismiss by rememberUpdatedState(onDismissed)
     LaunchedEffect(sequence, text) {
         if (text != null) {
-            host.showSnackbar(message = text, withDismissAction = true, duration = SnackbarDuration.Short)
-            dismiss(sequence)
+            try {
+                host.showSnackbar(message = text, withDismissAction = true, duration = SnackbarDuration.Short)
+            } finally {
+                dismiss(sequence)
+            }
         }
     }
     SnackbarHost(hostState = host, modifier = modifier)

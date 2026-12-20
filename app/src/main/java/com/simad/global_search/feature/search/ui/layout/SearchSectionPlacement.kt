@@ -38,7 +38,7 @@ internal class SearchSectionLayout(
                     addResultRows(results, section.columns, rankStartsAtStart)
                 }
                 section.calculationProblem?.let { add(SearchGridItem.Problem(it)) }
-                section.drafts.forEach { add(SearchGridItem.Draft(it)) }
+                section.drafts.forEachIndexed { index, draft -> add(SearchGridItem.Draft(draft, index + 1)) }
                 add(header)
             },
         )

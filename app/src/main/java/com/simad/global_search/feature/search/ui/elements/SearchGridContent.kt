@@ -38,6 +38,7 @@ internal fun SearchGridContent(
     if (calculation != null || problem != null) {
         CalculationSearchElement(
             answer = calculation?.answer,
+            resultNumber = result?.takeIf { it.rowCount > 1 }?.let { it.row + 1 },
             problem = problem?.let { calculationProblemText(it) },
             shape = animatedGroupedRowShape(shape = (result?.shape ?: SearchElementShape.Single).toComposeShape()),
             selected = selected,

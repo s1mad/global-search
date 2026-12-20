@@ -191,6 +191,9 @@
     <string name="fuzzy_normal">Обычный</string>
     <string name="error_folder_limit">Можно добавить до 8 папок. Удалите одну, чтобы добавить другую.</string>
     <string name="copy_result">Скопировать результат</string>
+    <string name="copy_numbered_result">Скопировать результат %1$d</string>
+    <string name="copy_draft_result">Скопировать результат для расчёта %1$d</string>
+    <string name="copy_draft_answer">Скопировать результат %1$d для расчёта %2$d</string>
     <string name="choose_phone_number">Выбрать номер</string>
     <string name="android_settings_path">Настройки Android</string>
     <string name="quick_currency">Конвертировать число без валюты</string>
@@ -202,8 +205,8 @@
     <string name="swap_currencies">Поменять валюты местами</string>
     <string name="swap_units">Поменять единицы измерения местами</string>
     <string name="conversion_choose_currency">Выбрать валюту</string>
-    <string name="add_calculation">Добавить расчёт</string>
-    <string name="remove_calculation">Удалить расчёт</string>
+    <string name="add_calculation">Ещё. Добавить расчёт</string>
+    <string name="remove_calculation">Удалить расчёт %1$d</string>
     <string name="calculation_expression">Выражение</string>
     <string name="math_plus">Плюс</string>
     <string name="math_minus">Минус</string>

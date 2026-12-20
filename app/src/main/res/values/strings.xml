@@ -191,6 +191,9 @@
     <string name="fuzzy_normal">Normal</string>
     <string name="error_folder_limit">You can add up to 8 folders. Remove one before adding another.</string>
     <string name="copy_result">Copy result</string>
+    <string name="copy_numbered_result">Copy result %1$d</string>
+    <string name="copy_draft_result">Copy result for calculation %1$d</string>
+    <string name="copy_draft_answer">Copy result %1$d for calculation %2$d</string>
     <string name="choose_phone_number">Choose a number</string>
     <string name="android_settings_path">Android settings</string>
     <string name="quick_currency">Convert a number without a currency</string>
@@ -202,8 +205,8 @@
     <string name="swap_currencies">Swap currencies</string>
     <string name="swap_units">Swap units</string>
     <string name="conversion_choose_currency">Choose currency</string>
-    <string name="add_calculation">Add calculation</string>
-    <string name="remove_calculation">Remove calculation</string>
+    <string name="add_calculation">More. Add calculation</string>
+    <string name="remove_calculation">Remove calculation %1$d</string>
     <string name="calculation_expression">Expression</string>
     <string name="math_plus">Plus</string>
     <string name="math_minus">Minus</string>

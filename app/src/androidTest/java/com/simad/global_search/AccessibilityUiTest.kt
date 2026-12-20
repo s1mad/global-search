@@ -3,6 +3,8 @@ package com.simad.global_search
 import android.view.KeyEvent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,9 +18,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
+import com.simad.global_search.feature.search.presentation.CalculationAnswerDisplay
 import com.simad.global_search.feature.search.presentation.SearchCardText
 import com.simad.global_search.feature.search.presentation.SearchRowBadge
 import com.simad.global_search.feature.search.presentation.SearchRowCard
+import com.simad.global_search.feature.search.ui.elements.CalculationResponse
+import com.simad.global_search.feature.search.ui.elements.CalculationResponseSurface
 import com.simad.global_search.feature.search.ui.elements.SearchElementVariant
 import com.simad.global_search.feature.search.ui.elements.SearchEmptyNotice
 import com.simad.global_search.feature.search.ui.elements.SearchRowResult
@@ -38,6 +43,30 @@ class AccessibilityUiTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+
+    @Test
+    fun copyButtonsIdentifyEachAnswerWithoutHidingItsText() {
+        var copiedIndex = -1
+        val answers = listOf("127", "458").map { title ->
+            CalculationAnswerDisplay(title, fraction = null, scientific = null, subtitle = null, monospaced = false, copied = false)
+        }
+        compose.setContent {
+            MaterialTheme {
+                CalculationResponseSurface(
+                    shape = RectangleShape,
+                    response = CalculationResponse(answers, problem = null),
+                    alignment = Alignment.TopStart,
+                    draftNumber = 3,
+                    onCopy = { index -> { copiedIndex = index } },
+                )
+            }
+        }
+        answers.forEachIndexed { index, answer ->
+            compose.onNodeWithText(answer.title).assertHasNoClickAction()
+            compose.onNodeWithContentDescription(context.getString(R.string.copy_draft_answer, index + 1, 3)).performClick()
+            compose.runOnIdle { assertEquals(index, copiedIndex) }
+        }
+    }
 
     @Test
     fun settingsExposePageTitleAndNoActionOnPreview() {

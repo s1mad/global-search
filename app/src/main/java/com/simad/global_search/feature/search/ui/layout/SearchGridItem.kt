@@ -55,7 +55,10 @@ internal sealed interface SearchGridItem {
         val sectionGapAbove: Boolean,
     ) : SearchGridItem
 
-    data class Draft(val draft: SearchDraft) : SearchGridItem {
+    data class Draft(
+        val draft: SearchDraft,
+        val number: Int = 1,
+    ) : SearchGridItem {
         constructor(id: Int) : this(SearchDraft(id))
 
         val id get() = draft.id

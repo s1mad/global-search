@@ -3,6 +3,7 @@ package com.simad.global_search.feature.search.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,14 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,10 +76,10 @@ import com.simad.global_search.feature.search.ui.layout.rememberSearchSectionLay
 import com.simad.global_search.feature.search.ui.presentation.calculationProblemText
 import com.simad.global_search.feature.search.ui.state.SearchScreenState
 import com.simad.global_search.feature.search.ui.state.rememberSearchGridGeneration
-import com.simad.global_search.ui.components.gridShape
 import com.simad.global_search.ui.components.inputBottomInsets
 import com.simad.global_search.ui.components.rankStartsAtLayoutStart
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
+import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.MotionBox
 import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.channels.Channel
@@ -292,7 +295,7 @@ internal fun SearchScreen(
 }
 
 @Composable
-private fun SearchResultStatus(
+internal fun SearchResultStatus(
     message: SearchMessage?,
     sequence: Long,
     onDismissed: (Long) -> Unit,
@@ -311,21 +314,32 @@ private fun SearchResultStatus(
         }
     }
     SnackbarHost(hostState = host, modifier = modifier) { data ->
-        Snackbar(
-            shape = gridShape(0, 1, 0, 1),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            dismissActionContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            dismissAction = {
-                IconButton(onClick = data::dismiss) {
+        val style = MaterialTheme.typography.bodyMedium
+        val scale = with(LocalDensity.current) { style.fontSize.toDp().value / style.fontSize.value }
+        val iconSize = AppDimensions.MenuActionIconSize * scale
+        val actionSize = (iconSize + AppDimensions.CardInset * 2).coerceAtLeast(AppDimensions.ActionMinHeight)
+        Surface(
+            shape = RoundedCornerShape(actionSize / 2),
+            color = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    data.visuals.message,
+                    style = style,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = actionSize / 3, end = AppDimensions.IconTileGap)
+                        .padding(vertical = AppDimensions.CardInset),
+                )
+                IconButton(onClick = data::dismiss, modifier = Modifier.size(actionSize)) {
                     Icon(
                         painter = painterResource(R.drawable.symbol_close),
                         contentDescription = stringResource(R.string.close_help),
+                        modifier = Modifier.size(iconSize),
                     )
                 }
-            },
-        ) {
-            Text(data.visuals.message, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }

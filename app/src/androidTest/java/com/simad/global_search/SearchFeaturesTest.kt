@@ -1030,17 +1030,17 @@ class SearchFeaturesTest {
                 field(zeta).fetchSemanticsNode().boundsInRoot.top,
         )
 
-        fun removeName(value: String) {
+        fun removeName(value: String, position: Int) {
             compose
                 .onNode(
-                    hasContentDescription("Remove field") and hasAnyAncestor(fieldMatcher(value)),
+                    hasContentDescription("Remove field $position") and hasAnyAncestor(fieldMatcher(value)),
                     useUnmergedTree = true,
                 ).performTouchInput { click() }
         }
         field("").assertIsFocused()
         val selection = TextRange(2, 4)
         field(alpha).performTouchInput { click() }.performTextInputSelection(selection)
-        removeName("Existing name")
+        removeName("Existing name", 1)
         field("Existing name").assertDoesNotExist()
         field(alpha).assertIsFocused().assert(
             SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, selection),
@@ -1064,7 +1064,7 @@ class SearchFeaturesTest {
             val bottom = root.fetchSemanticsNode().boundsInRoot.bottom - bottomInset - spacing
             kotlin.math.abs(done.fetchSemanticsNode().boundsInRoot.bottom - bottom) <= 1f
         }
-        removeName("")
+        removeName("", 3)
         field("").assertDoesNotExist()
         field(alpha).assertIsFocused().assert(
             SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, caret),

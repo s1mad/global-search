@@ -6,8 +6,8 @@ import android.content.pm.PackageManager
 import android.provider.Telephony.Sms
 import androidx.core.content.ContextCompat
 import com.simad.global_search.data.index.IndexIssue
-import com.simad.global_search.data.index.cancellableProviderQuery
 import com.simad.global_search.data.index.providerChanges
+import com.simad.global_search.data.index.readProvider
 import com.simad.global_search.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -75,33 +75,29 @@ internal class SmsRepository
             if (!hasPermission()) return SmsSearchResults()
             val contacts = if (context.canReadSmsContacts()) names else SmsContactNames.Empty
             return try {
-                val results = cancellableProviderQuery { signal ->
+                val results = resolver.readProvider(
+                    Sms.CONTENT_URI,
+                    arrayOf(Sms._ID, Sms.ADDRESS, Sms.BODY, Sms.DATE),
+                    "${Sms.TYPE} IN (?, ?)",
+                    arrayOf(Sms.MESSAGE_TYPE_INBOX.toString(), Sms.MESSAGE_TYPE_SENT.toString()),
+                    "${Sms.DATE} DESC, ${Sms._ID} DESC",
+                ) { cursor, signal ->
                     val matches = mutableListOf<SmsMatch>()
                     val namesByAddress = mutableMapOf<String, String?>()
-                    val cursor = resolver.query(
-                        Sms.CONTENT_URI,
-                        arrayOf(Sms._ID, Sms.ADDRESS, Sms.BODY, Sms.DATE),
-                        "${Sms.TYPE} IN (?, ?)",
-                        arrayOf(Sms.MESSAGE_TYPE_INBOX.toString(), Sms.MESSAGE_TYPE_SENT.toString()),
-                        "${Sms.DATE} DESC, ${Sms._ID} DESC",
-                        signal,
-                    ) ?: return@cancellableProviderQuery SmsSearchResults(issue = IndexIssue.Unavailable)
-                    cursor.use {
-                        val id = it.getColumnIndexOrThrow(Sms._ID)
-                        val address = it.getColumnIndexOrThrow(Sms.ADDRESS)
-                        val body = it.getColumnIndexOrThrow(Sms.BODY)
-                        val date = it.getColumnIndexOrThrow(Sms.DATE)
-                        while (matches.size < MAX_RESULTS && it.moveToNext()) {
-                            signal.throwIfCanceled()
-                            val participant = it.getString(address).orEmpty().trim()
-                            if (!contacts.isEmpty && participant !in namesByAddress) namesByAddress[participant] = contacts[participant]
-                            val name = namesByAddress[participant]
-                            val excerpt = search.excerpt(it.getString(body).orEmpty(), participant, name) ?: continue
-                            matches += SmsMatch(it.getLong(id), participant, it.getLong(date), name, excerpt.text, excerpt.matches)
-                        }
+                    val id = cursor.getColumnIndexOrThrow(Sms._ID)
+                    val address = cursor.getColumnIndexOrThrow(Sms.ADDRESS)
+                    val body = cursor.getColumnIndexOrThrow(Sms.BODY)
+                    val date = cursor.getColumnIndexOrThrow(Sms.DATE)
+                    while (matches.size < MAX_RESULTS && cursor.moveToNext()) {
+                        signal.throwIfCanceled()
+                        val participant = cursor.getString(address).orEmpty().trim()
+                        if (!contacts.isEmpty && participant !in namesByAddress) namesByAddress[participant] = contacts[participant]
+                        val name = namesByAddress[participant]
+                        val excerpt = search.excerpt(cursor.getString(body).orEmpty(), participant, name) ?: continue
+                        matches += SmsMatch(cursor.getLong(id), participant, cursor.getLong(date), name, excerpt.text, excerpt.matches)
                     }
                     SmsSearchResults(matches)
-                }
+                } ?: SmsSearchResults(issue = IndexIssue.Unavailable)
                 when {
                     !hasPermission() -> SmsSearchResults()
                     !contacts.isEmpty && !context.canReadSmsContacts() -> read(search, SmsContactNames.Empty)

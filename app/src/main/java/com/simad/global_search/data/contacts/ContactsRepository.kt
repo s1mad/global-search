@@ -13,6 +13,7 @@ import com.simad.global_search.core.search.SearchDocument
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.data.contacts.IndexedContact
 import com.simad.global_search.data.index.IndexIssue
+import com.simad.global_search.data.index.readProvider
 import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.di.ApplicationScope
 import com.simad.global_search.di.IoDispatcher
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -91,7 +93,7 @@ class ContactsRepository
                     }
                     val results = mutableListOf<IndexedContact>()
                     context.contentResolver
-                        .query(
+                        .readProvider(
                             Phone.CONTENT_URI,
                             arrayOf(
                                 Phone.CONTACT_ID,
@@ -99,16 +101,14 @@ class ContactsRepository
                                 Phone.NUMBER,
                                 Phone.NORMALIZED_NUMBER,
                             ),
-                            null,
-                            null,
-                            Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC",
-                        )?.use { cursor ->
+                            sortOrder = Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC",
+                        ) { cursor, signal ->
                             val idColumn = cursor.getColumnIndexOrThrow(Phone.CONTACT_ID)
                             val nameColumn = cursor.getColumnIndexOrThrow(Phone.DISPLAY_NAME)
                             val numberColumn = cursor.getColumnIndexOrThrow(Phone.NUMBER)
                             val normalizedColumn = cursor.getColumnIndex(Phone.NORMALIZED_NUMBER)
                             while (cursor.moveToNext() && results.size < 10_000) {
-                                currentCoroutineContext().ensureActive()
+                                signal.throwIfCanceled()
                                 val name = cursor.getString(nameColumn).orEmpty()
                                 val number = cursor.getString(numberColumn).orEmpty()
                                 if (name.isNotBlank() && number.isNotBlank()) {
@@ -128,7 +128,7 @@ class ContactsRepository
                                     )
                                 }
                             }
-                        }
+                        } ?: throw IOException("Contacts query returned no cursor")
                     _index.value = ContactIndexSnapshot(
                         entries = results.distinctBy { it.id },
                         issue = if (results.size >= 10_000) IndexIssue.Limited else null,

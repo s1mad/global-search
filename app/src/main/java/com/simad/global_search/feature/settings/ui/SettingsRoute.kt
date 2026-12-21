@@ -2,6 +2,7 @@ package com.simad.global_search.feature.settings.ui
 
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,7 +109,8 @@ internal fun SettingsRoute(
                     if (requestedFolder == null) {
                         requestedFolder = action.uri
                         try {
-                            importFolder.launch(Uri.parse(action.uri))
+                            val tree = Uri.parse(action.uri)
+                            importFolder.launch(DocumentsContract.buildDocumentUri(tree.authority, DocumentsContract.getTreeDocumentId(tree)))
                         } catch (_: ActivityNotFoundException) {
                             requestedFolder = null
                             Toast.makeText(context, R.string.import_picker_missing, Toast.LENGTH_SHORT).show()

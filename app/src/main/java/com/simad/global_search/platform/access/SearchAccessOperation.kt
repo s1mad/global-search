@@ -16,7 +16,10 @@ internal enum class AccessAction {
 }
 
 internal sealed interface AccessStage {
-    data class Prompt(val message: Int? = null) : AccessStage
+    data class Prompt(
+        val message: Int? = null,
+        val settingsRequired: Boolean = false,
+    ) : AccessStage
 
     data class Accepted(
         val action: AccessAction,
@@ -24,7 +27,10 @@ internal sealed interface AccessStage {
         val prompt: Prompt = Prompt(),
     ) : AccessStage
 
-    data class Dispatched(val action: AccessAction) : AccessStage
+    data class Dispatched(
+        val action: AccessAction,
+        val rationaleBeforeRequest: Boolean = false,
+    ) : AccessStage
 
     data object SavingFolder : AccessStage
 }
@@ -41,6 +47,8 @@ internal data class SearchAccessOperation(
         "initialFolder" to request.initialFolder,
         "accepted" to (stage as? AccessStage.Accepted)?.action?.name,
         "step" to (stage as? AccessStage.Dispatched)?.action?.name,
+        "rationaleBeforeRequest" to ((stage as? AccessStage.Dispatched)?.rationaleBeforeRequest == true),
+        "settingsRequired" to ((stage as? AccessStage.Prompt)?.settingsRequired == true),
         "savingFolder" to (stage == AccessStage.SavingFolder),
         "message" to ((stage as? AccessStage.Prompt)?.message ?: 0),
     )
@@ -54,9 +62,9 @@ internal data class SearchAccessOperation(
             val dispatched = AccessAction.entries.firstOrNull { it.name == saved.getString("step") }
             val stage = when {
                 accepted != null -> AccessStage.Accepted(accepted, waitingForAnimation = false)
-                dispatched != null -> AccessStage.Dispatched(dispatched)
+                dispatched != null -> AccessStage.Dispatched(dispatched, saved.getBoolean("rationaleBeforeRequest"))
                 saved.getBoolean("savingFolder") -> AccessStage.SavingFolder
-                else -> AccessStage.Prompt(saved.getInt("message").takeUnless { it == 0 })
+                else -> AccessStage.Prompt(saved.getInt("message").takeUnless { it == 0 }, saved.getBoolean("settingsRequired"))
             }
             return SearchAccessOperation(
                 request = SearchAccessRequest(source, purpose, saved.getString("initialFolder")),

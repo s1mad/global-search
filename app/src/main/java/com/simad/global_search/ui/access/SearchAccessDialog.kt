@@ -15,9 +15,8 @@ import com.simad.global_search.ui.components.InfoDialogAction
 @Composable
 internal fun SearchAccessDialogHost(coordinator: SearchAccessCoordinator) {
     val flow by coordinator.operations.collectAsStateWithLifecycle()
-    val decisions by coordinator.decisions.collectAsStateWithLifecycle()
     val current = flow ?: return
-    val data = coordinator.dialogData(current, decisions) ?: return
+    val data = coordinator.dialogData(current) ?: return
     SearchAccessDialog(
         id = current.id,
         data = data,

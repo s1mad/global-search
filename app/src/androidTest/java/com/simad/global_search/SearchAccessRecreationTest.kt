@@ -23,7 +23,6 @@ import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.data.device.AndroidDeviceDataRepository
-import com.simad.global_search.data.device.SearchAccessHistory
 import com.simad.global_search.data.files.FolderPermissions
 import com.simad.global_search.data.files.FolderSelectionState
 import com.simad.global_search.data.files.IndexedFolders
@@ -31,8 +30,11 @@ import com.simad.global_search.data.preferences.FolderSelection
 import com.simad.global_search.data.preferences.FolderSelectionStore
 import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.data.preferences.SearchActivityHistory
+import com.simad.global_search.platform.access.AccessAction
 import com.simad.global_search.platform.access.AccessPurpose
+import com.simad.global_search.platform.access.AccessStage
 import com.simad.global_search.platform.access.SearchAccessCoordinator
+import com.simad.global_search.platform.access.SearchAccessOperation
 import com.simad.global_search.platform.access.SearchAccessRequest
 import com.simad.global_search.ui.access.SearchAccessDialogHost
 import kotlinx.coroutines.CompletableDeferred
@@ -49,6 +51,33 @@ import org.junit.Test
 @SdkSuppress(minSdkVersion = 29)
 class SearchAccessRecreationTest {
     @get:Rule val compose = createEmptyComposeRule()
+
+    @Test
+    fun systemPermissionHintsNeverShowGroupIdentifiers() = withAccessScreen { screen, scenario ->
+        scenario.onActivity { activity ->
+            for (source in listOf(SearchSource.CONTACTS, SearchSource.CALENDAR, SearchSource.SMS)) {
+                val operation = SearchAccessOperation(SearchAccessRequest(source, AccessPurpose.Search), AccessStage.Prompt(settingsRequired = true))
+                val data = requireNotNull(screen.coordinator.dialogData(operation))
+                assertTrue(data.settingsHint)
+                val label = data.permissionGroup ?: activity.getString(source.title)
+                assertTrue(label.isNotBlank())
+                assertFalse(label.contains("android.permission-group."))
+            }
+        }
+    }
+
+    @Test
+    fun restoringAPermissionRequestPreservesItsInFlightStage() {
+        val request = SearchAccessRequest(SearchSource.CONTACTS, AccessPurpose.Search)
+        for (stage in listOf(
+            AccessStage.Dispatched(AccessAction.Permission, rationaleBeforeRequest = true),
+            AccessStage.Dispatched(AccessAction.Permission, rationaleBeforeRequest = false),
+            AccessStage.Prompt(settingsRequired = true),
+        )) {
+            val operation = SearchAccessOperation(request, stage)
+            assertEquals(operation, SearchAccessOperation.restore(operation.save()))
+        }
+    }
 
     @Test
     fun recreatingAfterTapLaunchesOnceWithoutWaitingForTheAnimation() = withAccessScreen { screen, scenario ->
@@ -130,14 +159,12 @@ class SearchAccessRecreationTest {
     private fun withAccessScreen(test: (AccessScreen, ActivityScenario<ComponentActivity>) -> Unit) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
         lateinit var device: AndroidDeviceDataRepository
-        lateinit var history: SearchAccessHistory
         ActivityScenario.launch(SearchWindowActivity::class.java).use { scenario ->
             scenario.onActivity {
                 device = it.device
-                history = it.accessHistory
             }
         }
-        val screen = AccessScreen(device, history)
+        val screen = AccessScreen(device)
         app.registerActivityLifecycleCallbacks(screen)
         try {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario -> test(screen, scenario) }
@@ -150,7 +177,6 @@ class SearchAccessRecreationTest {
 
     private class AccessScreen(
         private val device: AndroidDeviceDataRepository,
-        private val history: SearchAccessHistory,
     ) : Application.ActivityLifecycleCallbacks {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val preferences = AccessPreferences()
@@ -169,7 +195,8 @@ class SearchAccessRecreationTest {
             Dispatchers.IO,
         )
         val launches = mutableListOf<Int>()
-        private lateinit var coordinator: SearchAccessCoordinator
+        lateinit var coordinator: SearchAccessCoordinator
+            private set
         private lateinit var registry: ActivityResultRegistry
 
         fun request(scenario: ActivityScenario<ComponentActivity>) {
@@ -210,7 +237,7 @@ class SearchAccessRecreationTest {
             }.apply {
                 onRestoreInstanceState(savedInstanceState?.getBundle("picker"))
             }
-            coordinator = SearchAccessCoordinator(host, preferences, device, history, folders, registry)
+            coordinator = SearchAccessCoordinator(host, preferences, device, folders, registry)
             host.setContent {
                 MaterialTheme { SearchAccessDialogHost(coordinator) }
             }

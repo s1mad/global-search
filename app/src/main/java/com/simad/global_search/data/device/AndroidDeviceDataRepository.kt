@@ -8,7 +8,6 @@ import com.simad.global_search.data.device.DevicePermissions
 import com.simad.global_search.data.device.SourceStatus
 import com.simad.global_search.data.files.FilesRepository
 import com.simad.global_search.data.files.SharedStorageAccess
-import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.data.sms.SmsRepository
 import com.simad.global_search.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
@@ -30,8 +29,6 @@ class AndroidDeviceDataRepository
         private val calendar: CalendarRepository,
         private val files: FilesRepository,
         private val sms: SmsRepository,
-        private val preferences: PreferencesRepository,
-        private val history: SearchAccessHistory,
         @ApplicationScope scope: CoroutineScope,
     ) : DeviceDataRepository {
         private val permissions = MutableStateFlow(readPermissions())
@@ -39,11 +36,10 @@ class AndroidDeviceDataRepository
             combine(apps.index, contacts.index, ::Pair),
             calendar.index,
             files.index,
-            combine(permissions, history.state, ::Pair),
+            permissions,
             calendar.clock,
-        ) { (appsIndex, contactsIndex), calendarIndex, filesIndex, (access, decisions), now ->
+        ) { (appsIndex, contactsIndex), calendarIndex, filesIndex, access, now ->
             DeviceData(
-                accessDecisions = decisions,
                 apps = appsIndex.entries,
                 calendars = calendarIndex.calendars,
                 permissions = access,
@@ -64,12 +60,11 @@ class AndroidDeviceDataRepository
         }.stateIn(
             scope,
             SharingStarted.WhileSubscribed(5000),
-            DeviceData(permissions = permissions.value, accessDecisions = history.state.value),
+            DeviceData(permissions = permissions.value),
         )
 
         override suspend fun refreshAccess() {
             val current = readPermissions()
-            history.observe(current, preferences.state.value)
             permissions.value = current
             sms.refreshAccess(smsGranted = current.sms, contactsGranted = current.contacts)
             supervisorScope {

@@ -38,8 +38,3 @@ internal fun DevicePermissions.fileSearchMode(preferences: SearchPreferences): F
         roots = preferences.folders.filterTo(linkedSetOf()) { it in readableFolders },
         readContents = preferences.fileContents,
     ).mode
-
-internal fun runtimePermissionNeedsSettings(
-    decision: SearchAccessDecision?,
-    showRationale: Boolean,
-): Boolean = decision == SearchAccessDecision.Denied && !showRationale

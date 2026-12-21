@@ -22,6 +22,40 @@ internal data class AccessDialogData(
     val permissionGroup: String?,
 )
 
+internal fun initialAccessStage(
+    purpose: AccessPurpose,
+    granted: Boolean,
+): AccessStage? = when {
+    purpose == AccessPurpose.ManageAppPermissions || (purpose == AccessPurpose.ManagePermission && granted) -> {
+        AccessStage.Accepted(AccessAction.Management, waitingForAnimation = false)
+    }
+
+    purpose == AccessPurpose.AddFolder || purpose == AccessPurpose.RecoverResult || !granted -> {
+        AccessStage.Prompt()
+    }
+
+    else -> {
+        null
+    }
+}
+
+internal fun permissionFallback(
+    denied: Boolean,
+    rationaleBeforeRequest: Boolean,
+    rationaleAfterRequest: Boolean,
+): AccessStage.Prompt? = if (denied && !rationaleBeforeRequest && !rationaleAfterRequest) {
+    AccessStage.Prompt(settingsRequired = true)
+} else {
+    null
+}
+
+internal fun permissionGroupLabel(
+    group: String,
+    label: String,
+): String? = label.trim().takeUnless {
+    group == "android.permission-group.UNDEFINED" || it.isEmpty() || it == group || it.startsWith("android.permission-group.")
+}
+
 internal fun accessDialogData(
     request: SearchAccessRequest,
     message: Int?,

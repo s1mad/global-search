@@ -4,6 +4,7 @@ import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.data.calendar.CalendarIndexSnapshot
 import com.simad.global_search.data.files.FileIndexScope
 import com.simad.global_search.data.files.FileIndexSnapshot
+import com.simad.global_search.data.files.IndexedFile
 import com.simad.global_search.data.index.IndexIssue
 import com.simad.global_search.data.preferences.CalendarIndexOptions
 import org.junit.Assert.*
@@ -69,6 +70,31 @@ class SearchIndexSnapshotTest {
         assertSame(refreshed, refreshed.fromScan(first.scan) { it.copy(loading = false) })
         val contentsEnabled = refreshed.start(scope.copy(readContents = true))
         assertNotEquals(refreshed.generation, contentsEnabled.generation)
+    }
+
+    @Test
+    fun returnsDuringOneScanCoalesceIntoExactlyOneFollowUp() {
+        val scope = FileIndexScope(FileAccessMode.SHARED_STORAGE)
+        val active = FileIndexSnapshot().start(scope)
+        val pending = active.start(scope, queueIfBusy = true)
+        assertSame(pending, pending.start(scope, queueIfBusy = true))
+        assertEquals(active.scan, pending.scan)
+        val entries = listOf(emptyList<IndexedFile>())
+        val next = pending.finish(entries, IndexIssue.Limited)
+        assertTrue(next.loading)
+        assertEquals(active.scan + 1, next.scan)
+        assertEquals(active.generation, next.generation)
+        assertEquals(entries, next.batches)
+        assertFalse(next.refreshPending)
+        assertSame(next, next.fromScan(active.scan) { it.finish(emptyList(), null) })
+        val done = next.finish(entries, IndexIssue.Limited)
+        assertFalse(done.loading)
+        assertEquals(next.scan, done.scan)
+        assertEquals(IndexIssue.Limited, done.issue)
+        val revoked = pending.start(FileIndexScope())
+        assertFalse(revoked.loading)
+        assertFalse(revoked.refreshPending)
+        assertSame(revoked, revoked.fromScan(active.scan) { it.finish(entries, null) })
     }
 
     @Test

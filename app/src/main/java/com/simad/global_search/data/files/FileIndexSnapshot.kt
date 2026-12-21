@@ -34,10 +34,16 @@ internal data class FileIndexSnapshot(
     val batches: List<List<IndexedFile>> = emptyList(),
     val loading: Boolean = false,
     val issue: IndexIssue? = null,
+    val refreshPending: Boolean = false,
 ) {
-    fun start(scope: FileIndexScope): FileIndexSnapshot {
+    fun start(
+        scope: FileIndexScope,
+        queueIfBusy: Boolean = false,
+    ): FileIndexSnapshot {
         val sameScope = access == scope
-        if (sameScope && loading && scope.mode != null) return this
+        if (sameScope && loading && scope.mode != null) {
+            return if (queueIfBusy && !refreshPending) copy(refreshPending = true) else this
+        }
         return FileIndexSnapshot(
             access = scope,
             generation = if (sameScope) generation else generation + 1,
@@ -45,6 +51,14 @@ internal data class FileIndexSnapshot(
             batches = batches.takeIf { sameScope }.orEmpty(),
             loading = scope.mode != null,
         )
+    }
+
+    fun finish(
+        entries: List<List<IndexedFile>>,
+        error: IndexIssue?,
+    ): FileIndexSnapshot {
+        val completed = copy(batches = entries, loading = false, issue = error, refreshPending = false)
+        return if (refreshPending) completed.start(access) else completed
     }
 
     fun fromScan(

@@ -26,6 +26,7 @@ import com.simad.global_search.feature.search.presentation.SearchSectionAction
 import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.collapseSection
 import com.simad.global_search.feature.search.presentation.expandSection
+import com.simad.global_search.feature.search.presentation.resultForKeyboardSelection
 import com.simad.global_search.feature.search.presentation.searchSections
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.search.ui.layout.sectionLayouts
@@ -73,11 +74,19 @@ class SearchSourceStatusTest {
     fun successfulEmptySearchAndIndexProblemsHaveDifferentPresentation() {
         val search = state(contacts)
         assertEquals(R.string.search_no_matches, search.layout().emptyMessage)
-        for (issue in IndexIssue.entries) {
-            val failure = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = issue)))
-            assertNull(failure.layout().emptyMessage)
-            assertEquals(issue, failure.headers().getValue(contacts).issue)
-        }
+        val limited = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = IndexIssue.Limited)))
+        assertEquals(R.string.search_no_matches, limited.layout().emptyMessage)
+        assertFalse(contacts in limited.headers())
+        assertNull(
+            limited
+                .withResult(contacts)
+                .headers()
+                .getValue(contacts)
+                .issue,
+        )
+        val failure = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = IndexIssue.Unavailable)))
+        assertNull(failure.layout().emptyMessage)
+        assertEquals(IndexIssue.Unavailable, failure.headers().getValue(contacts).issue)
     }
 
     @Test
@@ -226,12 +235,18 @@ class SearchSourceStatusTest {
         val matching = original.copy(displayed = emptyList(), indexGeneration = 2)
         val empty = waiting.copy(results = waiting.results.copy(providers = mapOf(calendar to matching)))
         assertEquals(R.string.search_no_matches, empty.layout().emptyMessage)
-        for (issue in IndexIssue.entries) {
-            val result = matching.copy(indexIssue = issue)
-            val warning = empty.copy(results = empty.results.copy(providers = mapOf(calendar to result)))
-            assertEquals(issue, warning.headers().getValue(calendar).issue)
-            assertNull(warning.layout().emptyMessage)
-        }
+        val limited = matching.copy(indexIssue = IndexIssue.Limited)
+        val noMatches = empty.copy(results = empty.results.copy(providers = mapOf(calendar to limited)))
+        assertEquals(R.string.search_no_matches, noMatches.layout().emptyMessage)
+        assertFalse(calendar in noMatches.headers())
+        val found = limited.copy(displayed = listOf(result(calendar)))
+        val ready = empty.copy(results = empty.results.copy(providers = mapOf(calendar to found)))
+        assertNull(ready.headers().getValue(calendar).issue)
+        assertTrue(ready.hasCurrentResults(calendar))
+        val failed = matching.copy(indexIssue = IndexIssue.Unavailable)
+        val warning = empty.copy(results = empty.results.copy(providers = mapOf(calendar to failed)))
+        assertEquals(IndexIssue.Unavailable, warning.headers().getValue(calendar).issue)
+        assertNull(warning.layout().emptyMessage)
     }
 
     @Test
@@ -321,6 +336,75 @@ class SearchSourceStatusTest {
         val completedSection = completed.sections.sections.single { it.source == source }
         assertEquals(settings.take(4), completedSection.items.map { it.result })
         assertEquals(SearchSectionAction.More(enabled = true, canCollapse = false), completedSection.action)
+    }
+
+    @Test
+    fun visibleFilesSupportEnterAndMoreWhileTheIndexRefreshes() {
+        val results = List(8) { id ->
+            result(files).copy(id = "$id", action = ResultAction.OpenSharedFile("/storage/$id.txt", "text/plain"))
+        }
+        val provider = SearchProviderSnapshot(SearchProviderPhase.Ready, results, indexGeneration = 7)
+        val status = SourceStatus(appsLoading = false, filesLoading = true, fileIndexGeneration = 7)
+        val search = state(files)
+            .copy(
+                preferences = SearchPreferences(enabled = setOf(files), fileAccessMode = FileAccessMode.SHARED_STORAGE),
+                results = SearchState(query = "query", providers = mapOf(files to provider)),
+                device = DeviceData(permissions = DevicePermissions(sharedStorage = true), status = status),
+                displayReady = true,
+            ).prepareSections()
+
+        assertTrue(search.hasCurrentResults(files))
+        assertEquals(results.first(), resultForKeyboardSelection(search, search, results.first()))
+        assertEquals(
+            SearchSectionAction.More(enabled = true, canCollapse = false),
+            search.sections.sections
+                .single()
+                .action,
+        )
+        assertNotNull(search.expandSection(files))
+
+        val stale = listOf(
+            search.withoutAccess(),
+            search.copy(resultsCurrent = false),
+            search.copy(device = search.device.copy(status = status.copy(fileIndexGeneration = 8))),
+            search.copy(results = search.results.copy(providers = mapOf(files to provider.copy(phase = SearchProviderPhase.Pending)))),
+        )
+        for (latest in stale) {
+            assertFalse(latest.hasCurrentResults(files))
+            assertNull(resultForKeyboardSelection(search, latest, results.first()))
+            assertNull(latest.prepareSections().expandSection(files))
+        }
+    }
+
+    @Test
+    fun fileLimitsKeepNormalResultsAndEmptyStateWhileSourceFailuresRemainVisible() {
+        val search = state(files)
+        val limited = search.copy(device = search.device.copy(status = search.device.status.copy(filesError = IndexIssue.Limited)))
+        val unavailable = search.copy(device = search.device.copy(status = search.device.status.copy(filesError = IndexIssue.Unavailable)))
+        for (empty in listOf(limited, limited.filtered(files))) {
+            assertEquals(R.string.search_no_matches, empty.layout().emptyMessage)
+            assertFalse(files in empty.headers())
+            val found = empty.withResult(files)
+            assertNull(found.headers().getValue(files).issue)
+            assertTrue(found.hasCurrentResults(files))
+        }
+        assertEquals(IndexIssue.Unavailable, unavailable.headers().getValue(files).issue)
+        assertEquals(
+            IndexIssue.Unavailable,
+            unavailable
+                .withResult(files)
+                .headers()
+                .getValue(files)
+                .issue,
+        )
+        assertEquals(
+            SearchAccessAction.Configure,
+            limited
+                .withoutAccess()
+                .headers()
+                .getValue(files)
+                .accessAction,
+        )
     }
 
     @Test

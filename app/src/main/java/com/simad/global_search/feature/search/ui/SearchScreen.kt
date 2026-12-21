@@ -135,7 +135,7 @@ internal fun SearchScreen(
     val sections = rememberSearchSectionLayouts(layout, rankAtStart)
     val entries = remember(sections) { sections.gridItems() }
     val results = remember(sections) { sections.flatMap { it.keyboardResults } }
-    val primary = if (focusedDraft == null) viewport.selectedResult(results) else null
+    val primary = viewport.rememberSelectedResult(results).takeIf { focusedDraft == null }
     val density = LocalDensity.current
     val placement = remember(sections, entries, density) {
         searchPlacementLayout(sections, entries, density, SearchGridItem::key)

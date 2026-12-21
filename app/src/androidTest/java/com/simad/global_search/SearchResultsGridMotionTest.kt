@@ -1345,9 +1345,9 @@ class SearchResultsGridMotionTest {
         field.performKeyInput { pressKey(Key.Tab) }
         april.assertIsSelected()
         compose.runOnIdle { results.value = listOf(first) }
-        march.assertIsNotSelected()
+        march.assertIsSelected()
         field.performKeyInput { pressKey(Key.Enter) }
-        compose.runOnIdle { assertTrue(opened.isEmpty()) }
+        compose.runOnIdle { assertEquals(listOf(first), opened) }
     }
 
     @Test
@@ -1367,7 +1367,7 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
-    fun missingKeyboardSelectionBlocksSubmitUntilTheQueryChanges() {
+    fun missingKeyboardSelectionReturnsToThePreviousResultUntilTheQueryChanges() {
         val first = app(1)
         val results = mutableStateOf(listOf(first, app(2)))
         val query = mutableStateOf("App")
@@ -1382,15 +1382,40 @@ class SearchResultsGridMotionTest {
         )
         val field = compose.onNode(hasSetTextAction())
         field.performKeyInput { pressKey(Key.DirectionUp) }
-        compose.runOnIdle { results.value = listOf(first) }
-
+        val inserted = app(3)
+        compose.runOnIdle { results.value = listOf(inserted, first) }
+        compose.onNodeWithText(first.title).assertIsSelected()
         field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { results.value = listOf(inserted, app(2), first) }
         field.performImeAction()
-        compose.runOnIdle { assertTrue(opened.isEmpty()) }
+        compose.runOnIdle { assertEquals(listOf(first, first), opened) }
 
-        field.performTextInput(" 1")
+        field.performTextInput(" 3")
+        compose.onNodeWithText(inserted.title).assertIsSelected()
         field.performKeyInput { pressKey(Key.Enter) }
-        compose.runOnIdle { assertEquals(listOf(first), opened) }
+        compose.runOnIdle { assertEquals(listOf(first, first, inserted), opened) }
+    }
+
+    @Test
+    fun missingFirstSelectionUsesTheNextSurvivorAndClearsOnEmptyHome() {
+        val first = app(1)
+        val second = app(2)
+        val third = app(3)
+        val results = mutableStateOf(listOf(first, second, third))
+        val opened = mutableListOf<SearchResult>()
+        showSearch(results, query = "", active = true, onExecute = { opened += it })
+        val field = compose.onNode(hasSetTextAction())
+        field.performKeyInput { pressKey(Key.Tab) }
+        compose.onNodeWithText(first.title).assertIsSelected()
+        compose.runOnIdle { results.value = listOf(third, second) }
+        compose.onNodeWithText(second.title).assertIsSelected()
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { results.value = emptyList() }
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { results.value = listOf(second, third) }
+        compose.onNodeWithText(second.title).assertIsNotSelected()
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(second), opened) }
     }
 
     @Test

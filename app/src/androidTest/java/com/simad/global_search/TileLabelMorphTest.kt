@@ -2,6 +2,7 @@ package com.simad.global_search
 
 import android.graphics.Rect
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
@@ -10,10 +11,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -21,6 +25,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.TileSearchElement
+import com.simad.global_search.ui.theme.AppMotion
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +37,43 @@ import kotlin.math.floor
 @OptIn(ExperimentalTestApi::class)
 class TileLabelMorphTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun selectionAnimatesTheLabelInBothDirectionsWithoutResizingTheTile() {
+        val selected = mutableStateOf(false)
+        val title = "Long application name"
+        compose.setContent {
+            Box(Modifier.width(90.dp)) {
+                TileSearchElement(title, selected.value, onClick = {}, icon = {})
+            }
+        }
+        val tile = compose.onNodeWithText(title)
+        val bounds = tile.fetchSemanticsNode().boundsInRoot
+
+        fun weight(): Int {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(title, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(bounds, tile.fetchSemanticsNode().boundsInRoot)
+            return checkNotNull(
+                layouts
+                    .single()
+                    .layoutInput.style.fontWeight,
+            ).weight
+        }
+        assertEquals(500, weight())
+        compose.mainClock.autoAdvance = false
+        try {
+            for (value in listOf(true, false)) {
+                compose.runOnIdle { selected.value = value }
+                compose.mainClock.advanceTimeBy(AppMotion.SPATIAL_DURATION / 2L)
+                assertTrue(weight() in 501..599)
+                compose.mainClock.advanceTimeBy(AppMotion.SPATIAL_DURATION.toLong())
+                assertEquals(if (value) 600 else 500, weight())
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
 
     @Test
     fun capitalRingShrinksIntoFirstLowercaseRingWithoutJoiningItsNeighbor() {

@@ -21,6 +21,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -100,6 +103,7 @@ internal fun LazyGridScope.SearchElementsSection(
     section: SearchElementsSectionContent,
     motion: SearchSectionMotion,
     measurements: SearchItemMeasurements,
+    onResultHover: ((String) -> Unit)?,
     content: @Composable (SearchGridItem, Modifier) -> Unit,
 ) {
     items(
@@ -110,6 +114,7 @@ internal fun LazyGridScope.SearchElementsSection(
     ) { entry ->
         val geometry = entry.geometry()
         val spacing = with(measurements) { Modifier.measureSearchItem(entry, entry.key(), geometry) }
+            .resultHover(entry.result?.id, onResultHover)
         when (entry) {
             is SearchGridItem.EmptyCells -> {
                 Spacer(modifier = Modifier.height(0.dp))
@@ -132,7 +137,8 @@ internal fun LazyGridScope.SearchElementsSection(
                         layer = if (app) SearchMotionLayer.APP_TILE else SearchMotionLayer.RESULT,
                         appEdge = result != null && result.value.id == section.appEdgeId,
                     ).then(spacing)
-                Box(modifier = if (tile && result != null) modifier.searchTileInset(result.column) else modifier) {
+                val cell = if (tile && result != null) modifier.searchTileInset(result.column) else modifier
+                Box(modifier = cell) {
                     if (tile) {
                         CompositionLocalProvider(LocalSearchTileReplacement provides { motion.pulseTileReplacement(entry.key()) }) {
                             content(entry, Modifier)
@@ -174,6 +180,24 @@ internal fun LazyGridScope.SearchElementsSection(
 
             else -> {
                 content(entry, Modifier.searchSectionMotion(motion, this, entry).then(spacing))
+            }
+        }
+    }
+}
+
+private fun Modifier.resultHover(
+    id: String?,
+    onHover: ((String) -> Unit)?,
+): Modifier {
+    if (id == null || onHover == null) return this
+    return pointerInput(id, onHover) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type != PointerEventType.Enter && event.type != PointerEventType.Move) continue
+                if (event.changes.any { it.type == PointerType.Mouse && !it.pressed && (event.type == PointerEventType.Enter || it.position != it.previousPosition) }) {
+                    onHover(id)
+                }
             }
         }
     }

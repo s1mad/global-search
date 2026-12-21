@@ -53,6 +53,7 @@ internal fun SearchResultsGrid(
     motion: SearchSectionMotion,
     active: Boolean,
     keyboardDismissal: SearchImeDismissal,
+    onResultHover: ((String) -> Unit)?,
     fieldOverlap: Int,
     @StringRes emptyMessage: Int?,
     onOpenSettings: () -> Unit,
@@ -141,7 +142,9 @@ internal fun SearchResultsGrid(
                 item(key = SearchGridItem.Bottom.key(), span = { GridItemSpan(maxLineSpan) }) {
                     if (indicator != null) indicator() else Spacer(modifier = Modifier.height(0.dp))
                 }
-                renderedSections.forEach { section -> SearchElementsSection(section, motion, measurements, content) }
+                renderedSections.forEach { section ->
+                    SearchElementsSection(section, motion, measurements, onResultHover, content)
+                }
             }
             SearchEmptyNotice(message = emptyMessage, modifier = Modifier.align(Alignment.Center))
         }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ internal sealed interface SearchScrollRequest {
     data class Selection(
         override val query: String,
         val id: String,
+        val onlyIfHidden: Boolean = false,
     ) : SearchScrollRequest
 }
 
@@ -52,6 +54,25 @@ internal data class PendingSearchCollapse(
     val motion: SearchPlacementMotion?,
     val target: (List<SearchGridItem>) -> SearchCollapseTarget?,
 )
+
+internal fun retainedSelection(
+    id: String,
+    previous: List<SearchResult>,
+    current: List<SearchResult>,
+): String? {
+    if (current.isEmpty()) return id.takeIf { previous.isEmpty() }
+    if (current.any { it.id == id }) return id
+    val position = previous.indexOfFirst { it.id == id }
+    if (position < 0) return null
+    val available = current.mapTo(hashSetOf()) { it.id }
+    for (index in position - 1 downTo 0) {
+        if (previous[index].id in available) return previous[index].id
+    }
+    for (index in position + 1 until previous.size) {
+        if (previous[index].id in available) return previous[index].id
+    }
+    return null
+}
 
 @Stable
 internal class SearchViewportState(
@@ -63,6 +84,7 @@ internal class SearchViewportState(
 ) {
     var selectedId by selectedState
         private set
+    private var previousResults = emptyList<SearchResult>()
     private var pendingCollapse by collapseState
     val collapseMotion: SearchPlacementMotion? get() = pendingCollapse?.motion
     private var scrollRequest by scrollState
@@ -74,23 +96,55 @@ internal class SearchViewportState(
             .takeIf { grid.firstVisibleItemIndex != 0 || grid.firstVisibleItemScrollOffset != 0 }
     }
 
-    fun selectedResult(results: List<SearchResult>): SearchResult? {
-        val id = selectedId ?: return results.firstOrNull()
-        return results.firstOrNull { it.id == id }
+    private fun selectedIndex(
+        results: List<SearchResult>,
+        id: String? = selectedId,
+    ): Int = when {
+        id != null -> results.indexOfFirst { it.id == id }
+        query.isBlank() -> -1
+        else -> 0
     }
+
+    @Composable
+    fun rememberSelectedResult(results: List<SearchResult>): SearchResult? {
+        val id = selectedId
+        val next = if (id == null || results === previousResults) id else retainedSelection(id, previousResults, results)
+        SideEffect {
+            previousResults = results
+            if (next != id && selectedId == id) {
+                selectedId = next
+                if (scrollRequest is SearchScrollRequest.Selection) scrollRequest = null
+                if (next != null && pendingCollapse == null && scrollRequest == null) {
+                    scrollRequest = SearchScrollRequest.Selection(query, next, onlyIfHidden = true)
+                }
+            }
+        }
+        return results.getOrNull(selectedIndex(results, next))
+    }
+
+    fun selectedResult(results: List<SearchResult>): SearchResult? = results.getOrNull(selectedIndex(results))
 
     fun moveSelection(
         results: List<SearchResult>,
         up: Boolean,
-    ) {
-        if (results.isEmpty()) return
-        val selected = results.indexOfFirst { it.id == selectedId }
-        val next = if (up) (selected.coerceAtLeast(0) + 1).coerceAtMost(results.lastIndex) else (selected - 1).coerceAtLeast(0)
-        val id = results[next].id
-        if (selectedId != id) {
-            selectedId = id
-            scrollRequest = SearchScrollRequest.Selection(query, id)
+    ): Boolean {
+        if (results.isEmpty()) return false
+        val index = selectedIndex(results)
+        val next = when {
+            index < 0 -> if (up) 0 else results.lastIndex
+            up -> (index + 1).coerceAtMost(results.lastIndex)
+            else -> (index - 1).coerceAtLeast(0)
         }
+        if (next == index) return false
+        val id = results[next].id
+        selectedId = id
+        scrollRequest = SearchScrollRequest.Selection(query, id)
+        return true
+    }
+
+    fun hoverResult(id: String) {
+        selectedId = id
+        if (scrollRequest is SearchScrollRequest.Selection) scrollRequest = null
     }
 
     fun collapse(
@@ -187,7 +241,7 @@ internal class SearchViewportState(
 
                             is SearchScrollRequest.Selection -> {
                                 val index = latestEntries.indexOfFirst { it.result?.id == request.id }
-                                if (index >= 0) {
+                                if (index >= 0 && (!request.onlyIfHidden || grid.layoutInfo.visibleItemsInfo.none { it.index == index })) {
                                     if (animated) grid.animateScrollToItem(index) else grid.scrollToItem(index)
                                 }
                             }

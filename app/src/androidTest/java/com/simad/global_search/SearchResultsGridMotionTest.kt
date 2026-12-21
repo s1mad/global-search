@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.provider.Settings
+import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -47,6 +49,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -64,6 +68,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -1170,6 +1175,182 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
+    fun homeNeedsAnExplicitSelectionBeforeSubmitting() {
+        val apps = listOf(app(1), app(2))
+        val opened = mutableListOf<SearchResult>()
+        showSearch(mutableStateOf(apps), query = "", active = true, onExecute = { opened += it })
+        val field = compose.onNode(hasSetTextAction())
+        val first = compose.onNodeWithText(apps.first().title)
+        val second = compose.onNodeWithText(apps.last().title)
+        first.assertIsNotSelected()
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertTrue(opened.isEmpty()) }
+
+        field.performKeyInput { pressKey(Key.DirectionUp) }
+        first.assertIsSelected()
+        field.performKeyInput {
+            pressKey(Key.Tab)
+            pressKey(Key.Enter)
+        }
+        second.assertIsSelected()
+        field.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        first.assertIsSelected()
+        field.assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(apps.last(), apps.first()), opened) }
+    }
+
+    @Test
+    fun horizontalHomeNavigationFollowsThePhysicalEdgeInBothLayoutDirections() {
+        val apps = listOf(app(1), app(2))
+        var leftHanded by mutableStateOf(false)
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        showSearch(mutableStateOf(apps), query = "", active = true, leftHanded = { leftHanded }, layoutDirection = { direction })
+        val field = compose.onNode(hasSetTextAction())
+        field.performKeyInput { pressKey(Key.Tab) }
+        for (layout in LayoutDirection.entries) {
+            for (left in listOf(false, true)) {
+                compose.runOnIdle {
+                    leftHanded = left
+                    direction = layout
+                }
+                field.performKeyInput { pressKey(if (left) Key.DirectionRight else Key.DirectionLeft) }
+                compose.onNodeWithText(apps.last().title).assertIsSelected()
+                field.performKeyInput { pressKey(if (left) Key.DirectionLeft else Key.DirectionRight) }
+                compose.onNodeWithText(apps.first().title).assertIsSelected()
+            }
+        }
+    }
+
+    @Test
+    fun mouseAndKeyboardShareTheResultWithoutTakingFocusFromTheField() {
+        val apps = listOf(app(1), app(2), app(3))
+        val opened = mutableListOf<SearchResult>()
+        showSearch(mutableStateOf(apps), active = true, onExecute = { opened += it })
+        val field = compose.onNode(hasSetTextAction())
+        val first = compose.onNodeWithText(apps.first().title)
+        val last = compose.onNodeWithText(apps.last().title)
+        first.assertIsSelected()
+        field.performKeyInput { pressKey(Key.DirectionLeft) }
+        first.assertIsSelected()
+        assertEquals(TextRange(3), field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        field.performKeyInput { pressKey(Key.Tab) }
+        compose.onNodeWithText(apps[1].title).assertIsSelected()
+        last.performMouseInput {
+            enter(center)
+            moveTo(center + Offset(2f, 0f))
+        }
+        last.assertIsSelected()
+        field.assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        field.performKeyInput { pressKey(Key.DirectionDown) }
+        field.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        first.assertIsSelected()
+        last.assertIsNotSelected()
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(apps.last(), apps.first()), opened) }
+    }
+
+    @Test
+    fun settingsShortcutsWorkWithTheSettingsSourceHiddenAndPreserveInput() {
+        var opened = 0
+        val query = "clock"
+        showSearch(
+            results = mutableStateOf(emptyList()),
+            active = true,
+            query = query,
+            settingsHidden = true,
+            onOpenSettings = { opened++ },
+        )
+        val field = compose.onNode(hasSetTextAction()).assertIsFocused()
+        field.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Comma) } }
+        compose.runOnIdle { assertEquals(1, opened) }
+        field.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Comma) } }
+        compose.runOnIdle { assertEquals(2, opened) }
+        assertEquals(query, field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        field.performKeyInput { pressKey(Key.Comma) }
+        compose.runOnIdle { assertEquals(2, opened) }
+        assertEquals("$query,", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test
+    fun tabLeavesTheLastResultAndEnterClearsTheQueryWhenTheButtonIsFocused() {
+        val opened = mutableListOf<SearchResult>()
+        val queries = mutableListOf<String>()
+        showSearch(
+            results = mutableStateOf(listOf(app(1))),
+            active = true,
+            onExecute = { opened += it },
+            onEvent = { if (it is SearchEvent.QueryChanged) queries += it.query },
+        )
+        val field = compose.onNode(hasSetTextAction())
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val clear = compose.onNodeWithContentDescription(instrumentation.targetContext.getString(R.string.clear_query))
+        field.assertIsFocused()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+        field.assertIsNotFocused()
+        for (step in 1..6) {
+            if (clear.fetchSemanticsNode().config[SemanticsProperties.Focused]) break
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+        }
+        clear.assertIsFocused()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+        compose.runOnIdle {
+            assertEquals(listOf(""), queries)
+            assertTrue(opened.isEmpty())
+        }
+    }
+
+    @Test
+    fun automaticSelectionFollowsTheFirstFileAtTheChosenEdgeUntilTheUserMovesIt() {
+        val first = fixtureFile("March.txt")
+        val second = fixtureFile("April.txt")
+        val results = mutableStateOf(listOf(first, second))
+        var leftHanded by mutableStateOf(false)
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        val opened = mutableListOf<SearchResult>()
+        showSearch(
+            results = results,
+            query = "txt",
+            resultColumns = { ResultColumns(files = 2) },
+            active = true,
+            leftHanded = { leftHanded },
+            layoutDirection = { direction },
+            onExecute = { opened += it },
+        )
+        val field = compose.onNode(hasSetTextAction())
+        val march = compose.onNode(hasText(first.title) and hasClickAction())
+        val april = compose.onNode(hasText(second.title) and hasClickAction())
+        for (layout in LayoutDirection.entries) {
+            for (left in listOf(false, true)) {
+                compose.runOnIdle {
+                    leftHanded = left
+                    direction = layout
+                    results.value = listOf(first, second)
+                }
+                march.assertIsSelected()
+                april.assertIsNotSelected()
+                val edge = bounds(first).center.x
+                assertEquals(left, edge < bounds(second).center.x)
+                compose.runOnIdle { results.value = listOf(second) }
+                april.assertIsSelected()
+                assertEquals(edge, bounds(second).center.x, 1f)
+                field.performKeyInput { pressKey(Key.Enter) }
+                compose.runOnIdle {
+                    assertEquals(listOf(second), opened)
+                    opened.clear()
+                }
+            }
+        }
+        compose.runOnIdle { results.value = listOf(first, second) }
+        march.assertIsSelected()
+        field.performKeyInput { pressKey(Key.Tab) }
+        april.assertIsSelected()
+        compose.runOnIdle { results.value = listOf(first) }
+        march.assertIsSelected()
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(first), opened) }
+    }
+
+    @Test
     fun keyboardSelectionSurvivesAResultInsertedAheadOfIt() {
         val first = app(1)
         val selected = app(2)
@@ -1186,7 +1367,7 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
-    fun missingKeyboardSelectionBlocksSubmitUntilTheQueryChanges() {
+    fun missingKeyboardSelectionReturnsToThePreviousResultUntilTheQueryChanges() {
         val first = app(1)
         val results = mutableStateOf(listOf(first, app(2)))
         val query = mutableStateOf("App")
@@ -1201,15 +1382,40 @@ class SearchResultsGridMotionTest {
         )
         val field = compose.onNode(hasSetTextAction())
         field.performKeyInput { pressKey(Key.DirectionUp) }
-        compose.runOnIdle { results.value = listOf(first) }
-
+        val inserted = app(3)
+        compose.runOnIdle { results.value = listOf(inserted, first) }
+        compose.onNodeWithText(first.title).assertIsSelected()
         field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { results.value = listOf(inserted, app(2), first) }
         field.performImeAction()
-        compose.runOnIdle { assertTrue(opened.isEmpty()) }
+        compose.runOnIdle { assertEquals(listOf(first, first), opened) }
 
-        field.performTextInput(" 1")
+        field.performTextInput(" 3")
+        compose.onNode(hasText(inserted.title) and !hasSetTextAction()).assertIsSelected()
         field.performKeyInput { pressKey(Key.Enter) }
-        compose.runOnIdle { assertEquals(listOf(first), opened) }
+        compose.runOnIdle { assertEquals(listOf(first, first, inserted), opened) }
+    }
+
+    @Test
+    fun missingFirstSelectionUsesTheNextSurvivorAndClearsOnEmptyHome() {
+        val first = app(1)
+        val second = app(2)
+        val third = app(3)
+        val results = mutableStateOf(listOf(first, second, third))
+        val opened = mutableListOf<SearchResult>()
+        showSearch(results, query = "", active = true, onExecute = { opened += it })
+        val field = compose.onNode(hasSetTextAction())
+        field.performKeyInput { pressKey(Key.Tab) }
+        compose.onNodeWithText(first.title).assertIsSelected()
+        compose.runOnIdle { results.value = listOf(third, second) }
+        compose.onNodeWithText(second.title).assertIsSelected()
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { results.value = emptyList() }
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { results.value = listOf(second, third) }
+        compose.onNodeWithText(second.title).assertIsNotSelected()
+        field.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(second), opened) }
     }
 
     @Test
@@ -4275,6 +4481,8 @@ class SearchResultsGridMotionTest {
         showMessage: (SearchMessage) -> Unit = {},
         onAppInfo: (ComponentName) -> Unit = {},
         onRequestCalendar: () -> Unit = {},
+        settingsHidden: Boolean = false,
+        onOpenSettings: () -> Unit = {},
         viewportHeight: Dp = Dp.Unspecified,
         sourceOrder: () -> List<SearchSource> = { SearchSource.entries.toList() },
         upcomingCount: Int = 5,
@@ -4304,6 +4512,7 @@ class SearchResultsGridMotionTest {
             }
             val preferences = SearchPreferences(
                 order = sourceOrder(),
+                hideSettingsButton = settingsHidden,
                 leftHanded = leftHanded(),
                 upcomingCount = upcomingCount,
                 resultColumns = resultColumns(),
@@ -4313,6 +4522,7 @@ class SearchResultsGridMotionTest {
                     addAll(setOf(SearchSource.APPS, SearchSource.SETTINGS, SearchSource.WEB, SearchSource.CONTACTS, SearchSource.FILES, SearchSource.ACTIONS))
                     if (withCalendar || currentSource() == SearchSource.CALENDAR) add(SearchSource.CALENDAR)
                     addAll(extraSources)
+                    if (settingsHidden) remove(SearchSource.SETTINGS)
                 },
             )
             val previousUpdate = remember { arrayOfNulls<SearchUpdate>(1) }
@@ -4405,7 +4615,7 @@ class SearchResultsGridMotionTest {
                                 aliases = {},
                             ),
                             onSubmitResult = onExecute,
-                            onOpenSettings = {},
+                            onOpenSettings = onOpenSettings,
                             onConfigureAccess = { if (it == SearchSource.CALENDAR) onRequestCalendar() },
                         )
                     }

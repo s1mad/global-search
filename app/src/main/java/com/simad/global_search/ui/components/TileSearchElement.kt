@@ -1,5 +1,6 @@
 package com.simad.global_search.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -21,10 +23,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.LocalIconSize
+import com.simad.global_search.ui.theme.animationsEnabled
 import androidx.compose.ui.semantics.selected as semanticsSelected
+import androidx.compose.ui.text.font.lerp as lerpWeight
 
 internal val IconTileLabelLineHeight = 16.sp
 
@@ -74,6 +80,12 @@ internal fun TileSearchElement(
             verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap, Alignment.Top),
         ) {
             icon(size)
+            val target = if (selected) 1f else 0f
+            val selection = if (animationsEnabled(AnimationType.SEARCH_RESULTS)) {
+                animateFloatAsState(target, AppMotion.spatial(), label = "tile selection").value
+            } else {
+                target
+            }
             AnimatedText(
                 text = title,
                 crossfadeKey = titleCrossfadeKey,
@@ -81,10 +93,10 @@ internal fun TileSearchElement(
                 style = MaterialTheme.typography.labelMedium.copy(
                     lineHeight = IconTileLabelLineHeight,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = lerpWeight(FontWeight.Medium, FontWeight.SemiBold, selection),
                     letterSpacing = 0.sp,
                 ),
-                color = if (selected) colors.primary else colors.onSurface,
+                color = lerp(colors.onSurface, colors.primary, selection),
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -7,6 +7,7 @@ import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.IconCorners
 import com.simad.global_search.data.device.DeviceDataRepository
 import com.simad.global_search.data.files.IndexedFolders
+import com.simad.global_search.data.files.MAX_INDEXED_FOLDERS
 import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.SettingsTransfer
@@ -71,6 +72,30 @@ class SettingsViewModel
                 imported
             }
             editor.update { it.copy(pendingImport = review) }
+        }
+
+        internal fun reviewImportFolder(
+            requested: String,
+            selected: String?,
+        ) {
+            if (selected == null) return
+            editor.update { state ->
+                val review = state.pendingImport as? SettingsImport.Ready ?: return@update state
+                val available = review.availableFolders
+                if (requested !in review.settings.folders || requested in available || available.size >= MAX_INDEXED_FOLDERS) return@update state
+                val next = if (requested == selected) {
+                    review.copy(
+                        availableFolders = review.settings.folders
+                            .distinct()
+                            .filter { it in available || it == selected },
+                        selectedFolders = review.selectedFolders + selected,
+                        mismatchedFolder = null,
+                    )
+                } else {
+                    review.copy(mismatchedFolder = requested)
+                }
+                state.copy(pendingImport = next)
+            }
         }
 
         fun onEvent(event: SettingsEvent) {
@@ -143,10 +168,10 @@ class SettingsViewModel
                     viewModelScope.launch {
                         val review = event.review
                         if (review != editor.value.pendingImport) return@launch
-                        val needsFolderAccess = folders.restoreSettings(review.settings, review.availableFolders)
+                        val needsFolderAccess = folders.restoreSettings(review.settings, review.availableFolders, review.selectedFolders)
                         if (needsFolderAccess == null) {
                             val available = folders.previewFolders(review.settings)
-                            editor.update { if (it.pendingImport == review) it.copy(pendingImport = review.copy(availableFolders = available, revision = review.revision + 1)) else it }
+                            editor.update { if (it.pendingImport == review) it.copy(pendingImport = SettingsImport.Ready(review.settings, available, review.revision + 1)) else it }
                             return@launch
                         }
                         editor.update {

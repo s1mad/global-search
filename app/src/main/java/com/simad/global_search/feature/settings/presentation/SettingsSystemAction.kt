@@ -7,5 +7,7 @@ internal sealed interface SettingsSystemAction {
 
     data object Export : SettingsSystemAction
 
+    data class SelectImportFolder(val uri: String) : SettingsSystemAction
+
     data object Import : SettingsSystemAction
 }

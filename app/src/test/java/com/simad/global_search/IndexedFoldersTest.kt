@@ -183,11 +183,12 @@ class IndexedFoldersTest {
 internal class TestFolderPermissions : FolderPermissions {
     val grants = mutableSetOf<String>()
     val grantRequests = mutableListOf<String>()
+    var deniedFolder: String? = null
     var denyAccess = false
 
     override fun retain(folder: String): Boolean {
         grantRequests.add(folder)
-        if (denyAccess) return false
+        if (denyAccess || deniedFolder == folder) return false
         grants.add(folder)
         return true
     }

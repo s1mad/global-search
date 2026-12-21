@@ -24,7 +24,14 @@
     <string name="import_comparison">Сейчас: %1$s\nСтанет: %2$s</string>
     <string name="import_access_changed">Доступ к папкам изменился. Настройки не применены. Проверьте обновлённый список.</string>
     <string name="import_released">Приложение отзовёт отдельные разрешения на эти папки. Доступ через родительскую папку или всю память может сохраниться.\n%1$s</string>
-    <string name="import_skipped">Эти папки не добавятся. Проверьте доступ на устройстве и ограничение в восемь папок.\n%1$s</string>
+    <string name="import_skipped">Папки с некорректными адресами не добавятся.\n%1$s</string>
+    <string name="import_folder_limit">Можно добавить до восьми папок. Эти папки не добавятся.\n%1$s</string>
+    <string name="import_select_folder">Чтобы добавить эту папку, выберите её в системном окне.\n%1$s</string>
+    <string name="import_wrong_folder">Выбрана другая папка. Выберите папку из файла.\n%1$s</string>
+    <string name="import_choose_folder">Выбрать папку</string>
+    <string name="import_no_access">Нет доступа</string>
+    <string name="import_read_access">Доступ на чтение</string>
+    <string name="import_picker_missing">На устройстве нет приложения для выбора папок</string>
     <string name="import_on">Включено</string>
     <string name="import_off">Выключено</string>
     <string name="import_none">Нет</string>

@@ -75,6 +75,7 @@ internal fun SettingsNavigation(
                         state = state,
                         review = visibleReview,
                         onBack = animatedBack,
+                        onSelectFolder = { onSystemAction(SettingsSystemAction.SelectImportFolder(it)) },
                         onApply = { if (review != null) onEvent(SettingsEvent.ImportSettings(review)) },
                     )
                 }

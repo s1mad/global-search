@@ -13,6 +13,7 @@ import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.feature.settings.presentation.SettingsEditorState
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
+import com.simad.global_search.feature.settings.presentation.SettingsSystemAction
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.feature.settings.presentation.importSummary
 import com.simad.global_search.feature.settings.ui.SettingsNavigation
@@ -26,6 +27,7 @@ class SettingsImportPageTest {
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val original = SearchPreferences(palette = ThemePalette.BLUE)
+    private val actions = mutableListOf<SettingsSystemAction>()
     private val events = mutableListOf<SettingsEvent>()
     private val root = "content://com.android.externalstorage.documents/tree/primary%3A"
 
@@ -42,7 +44,7 @@ class SettingsImportPageTest {
                         events += it
                         editor.value = SettingsEditorState()
                     },
-                    onSystemAction = {},
+                    onSystemAction = { actions += it },
                     onDismiss = {},
                 )
             }
@@ -82,6 +84,29 @@ class SettingsImportPageTest {
     }
 
     @Test
+    fun missingFolderCanBeSelectedEvenWhenEverythingElseMatches() {
+        val folder = root + "Pictures"
+        show(original, SettingsImport.Ready(original.copy(folders = listOf(folder)), emptyList()))
+        compose.onNodeWithText(context.getString(R.string.import_no_changes)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.settings_import_replace)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.import_choose_folder)).performClick()
+        assertEquals(listOf(SettingsSystemAction.SelectImportFolder(folder)), actions)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun aFullListAndInvalidAddressesNeverOfferThePicker() {
+        val eight = (1..8).map { root + it }
+        val state = SettingsUiState(original)
+        val full = state.importSummary(context, SettingsImport.Ready(original.copy(folders = eight + (root + "Pictures")), eight))
+        assertTrue(full.requests.isEmpty())
+        assertEquals(listOf(context.getString(R.string.import_folder_limit, "Pictures")), full.warnings)
+        val invalid = state.importSummary(context, SettingsImport.Ready(original.copy(folders = listOf("file:///data")), emptyList()))
+        assertTrue(invalid.requests.isEmpty())
+        assertEquals(1, invalid.warnings.size)
+    }
+
+    @Test
     fun unchangedFileHasNoApplyAction() {
         show(original, SettingsImport.Ready(original))
         compose.onNodeWithText(context.getString(R.string.import_no_changes)).assertIsDisplayed()
@@ -103,7 +128,8 @@ class SettingsImportPageTest {
         )
         val summary = SettingsUiState(current).importSummary(context, SettingsImport.Ready(replacement, current.folders))
         assertEquals(4, summary.changes.size)
-        assertEquals(listOf(context.getString(R.string.import_skipped, "Documents")), summary.warnings)
+        assertTrue(summary.warnings.isEmpty())
+        assertEquals(root + "Documents", summary.requests.single().uri)
         assertTrue(summary.changes.all { it.current != it.replacement })
     }
 

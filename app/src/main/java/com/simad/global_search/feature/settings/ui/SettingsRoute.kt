@@ -1,5 +1,7 @@
 package com.simad.global_search.feature.settings.ui
 
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,6 +78,12 @@ internal fun SettingsRoute(
         }
     }
 
+    var requestedFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    val importFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { result ->
+        requestedFolder?.let { viewModel.reviewImportFolder(it, result?.toString()) }
+        requestedFolder = null
+    }
+
     fun chooseFile() {
         importSettings.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
     }
@@ -94,6 +102,18 @@ internal fun SettingsRoute(
 
                 SettingsSystemAction.Export -> {
                     exportSettings.launch(exportFilename)
+                }
+
+                is SettingsSystemAction.SelectImportFolder -> {
+                    if (requestedFolder == null) {
+                        requestedFolder = action.uri
+                        try {
+                            importFolder.launch(Uri.parse(action.uri))
+                        } catch (_: ActivityNotFoundException) {
+                            requestedFolder = null
+                            Toast.makeText(context, R.string.import_picker_missing, Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
 
                 SettingsSystemAction.Import -> {

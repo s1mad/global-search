@@ -59,6 +59,8 @@ sealed interface SettingsImport {
         val settings: SearchPreferences,
         val availableFolders: List<String> = settings.folders,
         val revision: Int = 0,
+        val selectedFolders: Set<String> = emptySet(),
+        val mismatchedFolder: String? = null,
     ) : SettingsImport
 
     data object Unavailable : SettingsImport

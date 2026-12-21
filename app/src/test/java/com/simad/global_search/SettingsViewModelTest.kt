@@ -228,4 +228,63 @@ class SettingsViewModelTest {
         assertTrue(permissions.grantRequests.isEmpty())
         assertEquals(true, model.uiState.value.editor.importNeedsFolderAccess)
     }
+
+    @Test
+    fun pickerCancellationMismatchAndLeavingTheReviewKeepExistingPermissions() = runTest {
+        val model = start()
+        val before = preferences.state.value
+        val review = SettingsImport.Ready(before.copy(folders = listOf("folder:one", "folder:two")), emptyList())
+        model.reviewSettingsImport(review)
+        model.reviewImportFolder("folder:one", null)
+        model.reviewImportFolder("folder:foreign", "folder:foreign")
+        runCurrent()
+        assertEquals(review, model.uiState.value.editor.pendingImport)
+        model.reviewImportFolder("folder:one", "folder:two")
+        runCurrent()
+        assertEquals(review.copy(mismatchedFolder = "folder:one"), model.uiState.value.editor.pendingImport)
+        model.reviewImportFolder("folder:one", "folder:one")
+        model.onEvent(SettingsEvent.DismissSettingsImport)
+        model.reviewImportFolder("folder:two", "folder:two")
+        runCurrent()
+        assertNull(model.uiState.value.editor.pendingImport)
+        assertTrue(permissions.grantRequests.isEmpty())
+        assertEquals(before, preferences.state.value)
+    }
+
+    @Test
+    fun onlyExplicitlySelectedFoldersAreRetainedWhenApplying() = runTest {
+        val model = start()
+        permissions.grants += "folder:old"
+        val before = preferences.state.value
+        val imported = before.copy(folders = listOf("folder:new", "folder:old", "folder:skipped"))
+        model.reviewSettingsImport(SettingsImport.Ready(imported))
+        model.reviewImportFolder("folder:new", "folder:new")
+        runCurrent()
+        val review = model.uiState.value.editor.pendingImport as SettingsImport.Ready
+        assertEquals(listOf("folder:new", "folder:old"), review.availableFolders)
+        assertTrue(permissions.grantRequests.isEmpty())
+        assertEquals(before, preferences.state.value)
+        model.onEvent(SettingsEvent.ImportSettings(review))
+        runCurrent()
+        assertEquals(listOf("folder:new"), permissions.grantRequests)
+        assertEquals(imported.copy(folders = review.availableFolders), preferences.state.value)
+    }
+
+    @Test
+    fun failedGrantRollsBackEarlierGrantsAndRequiresAnotherReview() = runTest {
+        val model = start()
+        val before = preferences.state.value
+        val imported = before.copy(folders = listOf("folder:first", "folder:denied"))
+        model.reviewSettingsImport(SettingsImport.Ready(imported))
+        imported.folders.forEach { model.reviewImportFolder(it, it) }
+        runCurrent()
+        val review = model.uiState.value.editor.pendingImport as SettingsImport.Ready
+        permissions.deniedFolder = "folder:denied"
+        model.onEvent(SettingsEvent.ImportSettings(review))
+        runCurrent()
+        assertEquals(before, preferences.state.value)
+        assertEquals(imported.folders, permissions.grantRequests)
+        assertTrue(permissions.grants.isEmpty())
+        assertEquals(SettingsImport.Ready(imported, emptyList(), revision = 1), model.uiState.value.editor.pendingImport)
+    }
 }

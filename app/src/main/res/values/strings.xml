@@ -26,7 +26,14 @@
     <string name="import_comparison">Now: %1$s\nAfter import: %2$s</string>
     <string name="import_access_changed">Folder access changed. Nothing was imported. Review the updated list.</string>
     <string name="import_released">The app will release the individual permissions below. A parent folder or access to all files may still allow access.\n%1$s</string>
-    <string name="import_skipped">These folders cannot be added. Check access on this device and the eight-folder limit.\n%1$s</string>
+    <string name="import_skipped">Invalid folder addresses will be skipped.\n%1$s</string>
+    <string name="import_folder_limit">Only eight folders can be imported. These folders will be skipped.\n%1$s</string>
+    <string name="import_select_folder">To include this folder, select it in Android.\n%1$s</string>
+    <string name="import_wrong_folder">You selected a different folder. Select this one instead.\n%1$s</string>
+    <string name="import_choose_folder">Select folder</string>
+    <string name="import_no_access">No access</string>
+    <string name="import_read_access">Read access</string>
+    <string name="import_picker_missing">No folder picker available</string>
     <string name="import_on">On</string>
     <string name="import_off">Off</string>
     <string name="import_none">None</string>

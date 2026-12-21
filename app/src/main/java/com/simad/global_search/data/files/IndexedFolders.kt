@@ -114,25 +114,35 @@ class IndexedFolders
             }
         }
 
-        private fun availableFolders(imported: SearchPreferences): List<String> {
-            val granted = permissions.readableFolders()
-            return imported.folders
-                .distinct()
-                .filter { it in granted }
-                .take(MAX_INDEXED_FOLDERS)
-        }
+        private fun availableFolders(
+            imported: SearchPreferences,
+            granted: Set<String>,
+        ): List<String> = imported.folders
+            .distinct()
+            .filter { it in granted }
+            .take(MAX_INDEXED_FOLDERS)
 
         internal suspend fun previewFolders(imported: SearchPreferences): List<String> = withContext(dispatcher) {
-            changes.withLock { availableFolders(imported) }
+            changes.withLock { availableFolders(imported, permissions.readableFolders()) }
         }
 
         suspend fun restoreSettings(
             imported: SearchPreferences,
-            reviewedFolders: List<String>? = null,
+            reviewedFolders: List<String>,
+            selectedFolders: Set<String>,
         ): Boolean? = withContext(dispatcher) {
             changes.withLock {
-                val available = availableFolders(imported)
-                if (reviewedFolders != null && reviewedFolders != available) return@withLock null
+                val granted = permissions.readableFolders()
+                val available = availableFolders(imported, granted + selectedFolders)
+                if (reviewedFolders != available) return@withLock null
+                val retained = mutableListOf<String>()
+                for (folder in available - granted) {
+                    if (!permissions.retain(folder)) {
+                        retained.forEach(permissions::release)
+                        return@withLock null
+                    }
+                    retained.add(folder)
+                }
                 val previous = preferences.state.value.folders
                 preferences.update { imported.copy(folders = available) }
                 (previous.toSet() - available.toSet()).forEach(permissions::release)

@@ -24,6 +24,7 @@ import com.simad.global_search.feature.settings.ui.components.SettingsElement
 import com.simad.global_search.feature.settings.ui.components.SettingsElementShape
 import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.feature.settings.ui.components.editorFooterModifier
+import com.simad.global_search.ui.components.AdviceAction
 import com.simad.global_search.ui.components.AdviceCard
 import com.simad.global_search.ui.components.SettingsActions
 import com.simad.global_search.ui.theme.AppDimensions
@@ -34,6 +35,7 @@ internal fun SettingsImportPage(
     review: SettingsImport.Ready,
     onBack: () -> Unit,
     onApply: () -> Unit,
+    onSelectFolder: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val summary = remember(context, state.preferences, state.device.calendars, review) { state.importSummary(context, review) }
@@ -57,11 +59,18 @@ internal fun SettingsImportPage(
                     )
                 }
             }
-            if (unchanged && summary.warnings.isEmpty()) {
+            if (unchanged && summary.warnings.isEmpty() && summary.requests.isEmpty()) {
                 item { AdviceCard(text = stringResource(R.string.import_no_changes)) }
             }
             itemsIndexed(summary.warnings) { _, warning ->
                 AdviceCard(text = warning, modifier = Modifier.padding(bottom = AppDimensions.SettingsGroupGap))
+            }
+            itemsIndexed(summary.requests, key = { _, request -> request.uri }) { _, request ->
+                AdviceCard(
+                    text = request.message,
+                    primary = AdviceAction(stringResource(R.string.import_choose_folder)) { onSelectFolder(request.uri) },
+                    modifier = Modifier.padding(bottom = AppDimensions.SettingsGroupGap),
+                )
             }
             itemsIndexed(summary.changes) { index, change ->
                 SettingsElement(

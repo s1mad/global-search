@@ -32,12 +32,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -110,6 +117,8 @@ internal fun SearchScreen(
     }
     val viewport = screenState.viewport
     val editor = rememberSearchEditor(screenState.queryField)
+    val focusManager = LocalFocusManager.current
+    var fieldFocused by remember { mutableStateOf(false) }
     val queryResets = remember { Channel<String>(Channel.CONFLATED) }
     val latestViewport by rememberUpdatedState(viewport)
     LaunchedEffect(queryResets) {
@@ -126,8 +135,7 @@ internal fun SearchScreen(
     val sections = rememberSearchSectionLayouts(layout, rankAtStart)
     val entries = remember(sections) { sections.gridItems() }
     val results = remember(sections) { sections.flatMap { it.keyboardResults } }
-    val primary = if (uiState.input.text.isNotBlank() && focusedDraft == null) viewport.selectedResult(results) else null
-    val submit = primary?.takeIf { uiState.resultsCurrent && uiState.hasCurrentResults(it.source) }
+    val primary = if (focusedDraft == null) viewport.selectedResult(results) else null
     val density = LocalDensity.current
     val placement = remember(sections, entries, density) {
         searchPlacementLayout(sections, entries, density, SearchGridItem::key)
@@ -164,7 +172,9 @@ internal fun SearchScreen(
         if (editor.queryField.text.toString() != currentQuery) return
         when (inputActions.keyboardAction?.invoke() ?: calculation.keyboardAction) {
             SearchKeyboardAction.SubmitResult -> {
-                if (currentQuery == uiState.input.text) submit?.let(onSubmitResult)
+                if (currentQuery == uiState.input.text && uiState.resultsCurrent && focusedDraft == null) {
+                    viewport.selectedResult(results)?.takeIf { uiState.hasCurrentResults(it.source) }?.let(onSubmitResult)
+                }
             }
 
             SearchKeyboardAction.InsertLineBreak -> {
@@ -183,11 +193,36 @@ internal fun SearchScreen(
             .onPreviewKeyEvent { event ->
                 if (!active || focusedDraft != null || event.type != KeyEventType.KeyDown) {
                     false
+                } else if (!fieldFocused) {
+                    event.key == Key.Tab && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed &&
+                        focusManager.moveFocus(if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
                 } else {
                     when (event.key) {
-                        Key.DirectionUp, Key.DirectionDown -> {
-                            if (results.isNotEmpty()) viewport.moveSelection(results, up = event.key == Key.DirectionUp)
-                            results.isNotEmpty()
+                        Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Tab -> {
+                            val horizontal = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
+                            if ((results.isEmpty() && event.key != Key.Tab) || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed ||
+                                (event.isShiftPressed && event.key != Key.Tab) || (horizontal && currentQuery().isNotEmpty())
+                            ) {
+                                return@onPreviewKeyEvent false
+                            }
+                            val forward = when (event.key) {
+                                Key.Tab -> !event.isShiftPressed
+                                Key.DirectionLeft -> !uiState.preferences.leftHanded
+                                Key.DirectionRight -> uiState.preferences.leftHanded
+                                else -> event.key == Key.DirectionUp
+                            }
+                            if (!viewport.moveSelection(results, up = forward) && event.key == Key.Tab) {
+                                focusManager.moveFocus(if (forward) FocusDirection.Next else FocusDirection.Previous)
+                            }
+                            true
+                        }
+
+                        Key.Comma -> {
+                            if (event.isCtrlPressed == event.isMetaPressed || event.isShiftPressed || event.isAltPressed) {
+                                return@onPreviewKeyEvent false
+                            }
+                            if (event.nativeKeyEvent.repeatCount == 0) onOpenSettings()
+                            true
                         }
 
                         Key.Enter, Key.NumPadEnter -> {
@@ -221,6 +256,7 @@ internal fun SearchScreen(
                 motion = motion,
                 active = active,
                 keyboardDismissal = keyboardDismissal,
+                onResultHover = if (active && focusedDraft == null) viewport::hoverResult else null,
                 fieldOverlap = if (calculation.showControls) 0 else editor.height,
                 emptyMessage = layout.emptyMessage,
                 onOpenSettings = onOpenSettings,
@@ -265,7 +301,7 @@ internal fun SearchScreen(
                 state = editor,
                 displayedQuery = uiState.input.text,
                 editorInput = editorInput,
-                modifier = editorModifier,
+                modifier = editorModifier.onFocusChanged { fieldFocused = it.isFocused },
                 calculation = calculation,
                 focusedDraft = focusedDraft,
                 active = active,

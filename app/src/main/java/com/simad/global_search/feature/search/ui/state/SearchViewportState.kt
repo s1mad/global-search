@@ -74,23 +74,34 @@ internal class SearchViewportState(
             .takeIf { grid.firstVisibleItemIndex != 0 || grid.firstVisibleItemScrollOffset != 0 }
     }
 
-    fun selectedResult(results: List<SearchResult>): SearchResult? {
-        val id = selectedId ?: return results.firstOrNull()
-        return results.firstOrNull { it.id == id }
+    private fun selectedIndex(results: List<SearchResult>): Int {
+        val id = selectedId ?: return if (query.isBlank()) -1 else 0
+        return results.indexOfFirst { it.id == id }
     }
+
+    fun selectedResult(results: List<SearchResult>): SearchResult? = results.getOrNull(selectedIndex(results))
 
     fun moveSelection(
         results: List<SearchResult>,
         up: Boolean,
-    ) {
-        if (results.isEmpty()) return
-        val selected = results.indexOfFirst { it.id == selectedId }
-        val next = if (up) (selected.coerceAtLeast(0) + 1).coerceAtMost(results.lastIndex) else (selected - 1).coerceAtLeast(0)
-        val id = results[next].id
-        if (selectedId != id) {
-            selectedId = id
-            scrollRequest = SearchScrollRequest.Selection(query, id)
+    ): Boolean {
+        if (results.isEmpty()) return false
+        val index = selectedIndex(results)
+        val next = when {
+            index < 0 -> if (up) 0 else results.lastIndex
+            up -> (index + 1).coerceAtMost(results.lastIndex)
+            else -> (index - 1).coerceAtLeast(0)
         }
+        if (next == index) return false
+        val id = results[next].id
+        selectedId = id
+        scrollRequest = SearchScrollRequest.Selection(query, id)
+        return true
+    }
+
+    fun hoverResult(id: String) {
+        selectedId = id
+        if (scrollRequest is SearchScrollRequest.Selection) scrollRequest = null
     }
 
     fun collapse(

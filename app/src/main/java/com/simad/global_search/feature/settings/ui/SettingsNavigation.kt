@@ -4,13 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.rememberNavBackStack
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.SettingsSection
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.navigation.ServiceEditorDestination
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
@@ -26,6 +29,7 @@ import com.simad.global_search.feature.settings.ui.services.ServiceEditor
 import com.simad.global_search.feature.settings.ui.services.rememberServiceEditorEntry
 import com.simad.global_search.ui.navigation.AnimatedPageHost
 import com.simad.global_search.ui.navigation.LocalScreenActive
+import kotlinx.coroutines.flow.first
 
 @Composable
 internal fun SettingsNavigation(
@@ -40,6 +44,14 @@ internal fun SettingsNavigation(
         SettingsCatalog.pathTo(it.section).map(SettingsDestination::Page)
     } ?: listOf(initialDestination)
     val backStack = rememberNavBackStack(*path.toTypedArray())
+    val review = state.editor.pendingImport as? SettingsImport.Ready
+    LaunchedEffect(review != null) {
+        if (review != null) {
+            if (backStack.last() != SettingsDestination.ImportReview) backStack.add(SettingsDestination.ImportReview)
+            snapshotFlow { backStack.lastOrNull() }.first { it != SettingsDestination.ImportReview }
+            onEvent(SettingsEvent.DismissSettingsImport)
+        }
+    }
     val editorDestination = backStack.lastOrNull { it is ServiceEditorDestination } as? ServiceEditorDestination
     val editor = editorDestination?.let { rememberServiceEditorEntry(destination = it, state = state) }
     AnimatedPageHost(
@@ -52,6 +64,22 @@ internal fun SettingsNavigation(
         }
 
         when (val destination = route as SettingsDestination) {
+            SettingsDestination.ImportReview -> {
+                val initialReview = remember { review }
+                val visibleReview = review ?: initialReview
+                LaunchedEffect(review == null) {
+                    if (review == null && route == backStack.lastOrNull()) animatedBack()
+                }
+                if (visibleReview != null) {
+                    SettingsImportPage(
+                        state = state,
+                        review = visibleReview,
+                        onBack = animatedBack,
+                        onApply = { if (review != null) onEvent(SettingsEvent.ImportSettings(review)) },
+                    )
+                }
+            }
+
             is SettingsDestination.EditAliases -> {
                 AppAliasesPage(
                     destination = destination,

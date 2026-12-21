@@ -10,10 +10,10 @@ import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.CalendarColorSource
 import com.simad.global_search.core.settings.ContactMessenger
 import com.simad.global_search.core.settings.SearchLanguage
-import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.ThemePalette
+import com.simad.global_search.data.preferences.SettingsImport
 import java.util.UUID
 
 sealed interface SettingsEvent {
@@ -33,7 +33,7 @@ sealed interface SettingsEvent {
 
     data object DismissSettingsImport : SettingsEvent
 
-    data class ImportSettings(val settings: SearchPreferences) : SettingsEvent
+    data class ImportSettings(val review: SettingsImport.Ready) : SettingsEvent
 
     data object SettingsImportResultShown : SettingsEvent
 

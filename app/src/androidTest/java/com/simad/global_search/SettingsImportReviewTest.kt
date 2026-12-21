@@ -108,7 +108,7 @@ class SettingsImportReviewTest {
             viewModel.reviewSettingsImport(uri)
             val reviewed = withTimeout(5000) { viewModel.uiState.first { it.editor.pendingImport != null } }.editor.pendingImport!!
             assertEquals(SettingsImport.Ready(imported), reviewed)
-            withContext(Dispatchers.Main) { viewModel.onEvent(SettingsEvent.ImportSettings((reviewed as SettingsImport.Ready).settings)) }
+            withContext(Dispatchers.Main) { viewModel.onEvent(SettingsEvent.ImportSettings(reviewed as SettingsImport.Ready)) }
             withTimeout(5000) {
                 while (preferences.state.value != imported || PreferencesCodec.decodeSettings(storage.getString("data", null)) != imported) {
                     delay(10)

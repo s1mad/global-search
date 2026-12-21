@@ -114,15 +114,29 @@ class IndexedFolders
             }
         }
 
-        suspend fun restoreSettings(imported: SearchPreferences): Boolean = withContext(dispatcher) {
+        private fun availableFolders(imported: SearchPreferences): List<String> {
+            val granted = permissions.readableFolders()
+            return imported.folders
+                .distinct()
+                .filter { it in granted }
+                .take(MAX_INDEXED_FOLDERS)
+        }
+
+        internal suspend fun previewFolders(imported: SearchPreferences): List<String> = withContext(dispatcher) {
+            changes.withLock { availableFolders(imported) }
+        }
+
+        suspend fun restoreSettings(
+            imported: SearchPreferences,
+            reviewedFolders: List<String>? = null,
+        ): Boolean? = withContext(dispatcher) {
             changes.withLock {
-                val requested = imported.folders.distinct()
-                val granted = permissions.readableFolders()
-                val available = requested.filter { it in granted }.take(MAX_INDEXED_FOLDERS)
+                val available = availableFolders(imported)
+                if (reviewedFolders != null && reviewedFolders != available) return@withLock null
                 val previous = preferences.state.value.folders
                 preferences.update { imported.copy(folders = available) }
                 (previous.toSet() - available.toSet()).forEach(permissions::release)
-                available.size != requested.size
+                available.size != imported.folders.distinct().size
             }
         }
     }

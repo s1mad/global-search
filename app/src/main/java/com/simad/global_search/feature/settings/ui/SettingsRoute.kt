@@ -107,7 +107,7 @@ internal fun SettingsRoute(
     )
     state.editor.pendingImport?.let { imported ->
         val message = when (imported) {
-            is SettingsImport.Ready -> R.string.settings_import_confirm
+            is SettingsImport.Ready -> return@let
             SettingsImport.Unavailable -> R.string.settings_import_unavailable
             SettingsImport.Invalid -> R.string.settings_import_invalid
             SettingsImport.UnsupportedSchema -> R.string.settings_import_unsupported
@@ -116,14 +116,8 @@ internal fun SettingsRoute(
             title = stringResource(R.string.import_settings),
             text = stringResource(message),
             dismiss = { viewModel.onEvent(SettingsEvent.DismissSettingsImport) },
-            confirmLabel = stringResource(if (imported is SettingsImport.Ready) R.string.settings_import_replace else R.string.settings_import_choose_file),
-            confirm = {
-                if (imported is SettingsImport.Ready) {
-                    viewModel.onEvent(SettingsEvent.ImportSettings(imported.settings))
-                } else {
-                    chooseFile()
-                }
-            },
+            confirmLabel = stringResource(R.string.settings_import_choose_file),
+            confirm = ::chooseFile,
         )
     }
 }

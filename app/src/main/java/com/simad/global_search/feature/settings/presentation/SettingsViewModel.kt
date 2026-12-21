@@ -8,6 +8,7 @@ import com.simad.global_search.core.settings.IconCorners
 import com.simad.global_search.data.device.DeviceDataRepository
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.PreferencesRepository
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.SettingsTransfer
 import com.simad.global_search.data.web.WebsiteArtwork
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -60,8 +61,16 @@ class SettingsViewModel
         }
 
         internal suspend fun reviewSettingsImport(uri: Uri) {
-            val imported = transfer.read(uri)
-            editor.update { it.copy(pendingImport = imported) }
+            reviewSettingsImport(transfer.read(uri))
+        }
+
+        internal suspend fun reviewSettingsImport(imported: SettingsImport) {
+            val review = if (imported is SettingsImport.Ready) {
+                imported.copy(availableFolders = folders.previewFolders(imported.settings))
+            } else {
+                imported
+            }
+            editor.update { it.copy(pendingImport = review) }
         }
 
         fun onEvent(event: SettingsEvent) {
@@ -132,12 +141,20 @@ class SettingsViewModel
 
                 is SettingsEvent.ImportSettings -> {
                     viewModelScope.launch {
-                        val needsFolderAccess = folders.restoreSettings(event.settings)
+                        val review = event.review
+                        if (review != editor.value.pendingImport) return@launch
+                        val needsFolderAccess = folders.restoreSettings(review.settings, review.availableFolders)
+                        if (needsFolderAccess == null) {
+                            val available = folders.previewFolders(review.settings)
+                            editor.update { if (it.pendingImport == review) it.copy(pendingImport = review.copy(availableFolders = available, revision = review.revision + 1)) else it }
+                            return@launch
+                        }
                         editor.update {
                             it.copy(
                                 iconSize = null,
                                 iconCornerRadius = null,
                                 animationBatteryThreshold = null,
+                                pendingImport = null,
                                 importNeedsFolderAccess = needsFolderAccess,
                             )
                         }

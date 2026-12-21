@@ -10,6 +10,7 @@ import com.simad.global_search.core.settings.Usage
 import com.simad.global_search.data.calendar.DeviceCalendar
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.SearchActivityHistory
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.SettingsTransfer
 import com.simad.global_search.data.web.WebsiteArtwork
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
@@ -207,7 +208,19 @@ class SettingsViewModelTest {
             aliases = mapOf("example.app" to listOf("Work")),
             folders = listOf("folder:allowed", "folder:foreign"),
         )
-        model.onEvent(SettingsEvent.ImportSettings(imported))
+        permissions.grants += "folder:foreign"
+        val initial = SettingsImport.Ready(imported)
+        model.reviewSettingsImport(initial)
+        permissions.grants -= "folder:foreign"
+        model.onEvent(SettingsEvent.ImportSettings(initial))
+        runCurrent()
+        assertEquals(previous, preferences.state.value)
+        val revised = initial.copy(availableFolders = listOf("folder:allowed"), revision = 1)
+        assertEquals(revised, model.uiState.value.editor.pendingImport)
+        model.onEvent(SettingsEvent.ImportSettings(initial))
+        runCurrent()
+        assertEquals(previous, preferences.state.value)
+        model.onEvent(SettingsEvent.ImportSettings(revised))
         runCurrent()
         assertEquals(imported.copy(folders = listOf("folder:allowed")), preferences.state.value)
         assertEquals(history, preferences.activity.value)

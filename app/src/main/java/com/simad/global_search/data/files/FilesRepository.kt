@@ -141,19 +141,16 @@ class FilesRepository
             var unavailable = false
             var limited = folders.size > MAX_INDEXED_FOLDERS
             val contentBudget = FileContentBudget()
+            val providers = mutableMapOf<String, FolderTraversal>()
             for (folder in folders.take(MAX_INDEXED_FOLDERS)) {
                 currentCoroutineContext().ensureActive()
                 try {
                     val tree = folder.toUri()
-                    val queue = ArrayDeque<Pair<String, Int>>()
-                    queue.add(DocumentsContract.getTreeDocumentId(tree) to 0)
-                    val visited = mutableSetOf<String>()
-                    while (queue.isNotEmpty() && results.size < 5000 &&
-                        visited.size < 1000
-                    ) {
+                    val provider = providers.getOrPut(requireNotNull(tree.authority)) { FolderTraversal() }
+                    val directories = provider.Directories(DocumentsContract.getTreeDocumentId(tree))
+                    while (results.size < 5000) {
                         currentCoroutineContext().ensureActive()
-                        val (parent, depth) = queue.removeFirst()
-                        if (!visited.add(parent)) continue
+                        val parent = directories.next() ?: break
                         val children = DocumentsContract.buildChildDocumentsUriUsingTree(
                             tree,
                             parent,
@@ -177,12 +174,8 @@ class FilesRepository
                                     val name = cursor.getString(1) ?: continue
                                     val mime = cursor.getString(2) ?: "application/octet-stream"
                                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                        if (depth < 12) {
-                                            queue.add(id to depth + 1)
-                                        } else {
-                                            limited = true
-                                        }
-                                    } else {
+                                        directories.add(id)
+                                    } else if (provider.includeFile(id)) {
                                         val uri = DocumentsContract.buildDocumentUriUsingTree(
                                             tree,
                                             id,
@@ -206,9 +199,10 @@ class FilesRepository
                                         }
                                     }
                                 }
-                            }
+                                directories.complete(parent)
+                            } ?: run { unavailable = true }
                     }
-                    if (queue.isNotEmpty() || results.size >= 5000) limited = true
+                    if (directories.limited || results.size >= 5000) limited = true
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -220,7 +214,7 @@ class FilesRepository
                 limited || contentBudget.limited -> IndexIssue.Limited
                 else -> null
             }
-            return FolderIndexResult(results.distinctBy { it.uri }, issue)
+            return FolderIndexResult(results, issue)
         }
 
         fun allowedRoots(): Set<String> = permissions.readableFolders()

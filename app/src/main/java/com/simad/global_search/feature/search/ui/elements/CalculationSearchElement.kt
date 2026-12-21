@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -42,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
@@ -50,6 +48,7 @@ import com.simad.global_search.feature.search.presentation.CalculationAnswerDisp
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
 import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.MotionCrossfade
@@ -188,7 +187,7 @@ private fun CalculationProblemContent(
     ) {
         AnimatedText(
             text = message,
-            style = if (compact) typography.bodyMedium else typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            style = (if (compact) typography.bodyMedium else typography.bodyLarge.copy(fontWeight = FontWeight.Medium)).resultStyle(),
         )
     }
 }
@@ -202,11 +201,11 @@ private fun CalculationAnswerContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val titleStyle = typography.bodyLarge.copy(
+    val titleStyle = typography.bodyLarge.resultStyle().copy(
         fontFamily = if (answer.monospaced) CalculatorFontFamily else typography.bodyLarge.fontFamily,
         fontWeight = FontWeight.Medium,
     )
-    val detailStyle = if (answer.monospaced) typography.bodyMedium.copy(fontFamily = CalculatorFontFamily) else typography.bodyMedium
+    val detailStyle = (if (answer.monospaced) typography.bodyMedium.copy(fontFamily = CalculatorFontFamily) else typography.bodyMedium).resultStyle()
     val detailColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
     Row(
         modifier = Modifier
@@ -223,7 +222,7 @@ private fun CalculationAnswerContent(
     ) {
         Column(
             modifier = Modifier.weight(1f).heightIn(min = AppDimensions.BadgeSize),
-            verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(resultTextGap(), Alignment.CenterVertically),
         ) {
             CalculationAnswer(
                 title = answer.title,
@@ -250,10 +249,9 @@ private fun CalculationAnswerContent(
         if (answer.copied != null) {
             CopyFeedback(copyDescription = copyDescription, copied = answer.copied, selected = selected, onCopy = onClick)
         } else {
-            Icon(
+            AppSymbol(
                 painter = painterResource(R.drawable.symbol_arrow_forward),
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
                 tint = colors.onSurfaceVariant,
             )
         }
@@ -302,7 +300,7 @@ private fun CopyFeedback(
             animationSpec = tween(durationMillis = 180),
             label = "copyFeedback",
         ) { isCopied ->
-            Icon(
+            AppSymbol(
                 painter = painterResource(if (isCopied) R.drawable.symbol_check else R.drawable.symbol_content_copy),
                 contentDescription = null,
             )

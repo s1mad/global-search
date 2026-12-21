@@ -31,10 +31,12 @@ import com.simad.global_search.feature.search.ui.gestures.PullForSettings
 import com.simad.global_search.feature.search.ui.input.SearchImeDismissal
 import com.simad.global_search.feature.search.ui.layout.ResultRowSpacing
 import com.simad.global_search.feature.search.ui.layout.SearchCollapseViewport
+import com.simad.global_search.feature.search.ui.layout.SearchElementHeight
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.search.ui.layout.SearchItemMeasurements
 import com.simad.global_search.feature.search.ui.layout.SearchSectionLayout
 import com.simad.global_search.feature.search.ui.layout.key
+import com.simad.global_search.feature.search.ui.layout.resultRowHeight
 import com.simad.global_search.feature.search.ui.layout.searchReachPadding
 import com.simad.global_search.feature.search.ui.state.SearchViewportState
 import com.simad.global_search.ui.components.extendBottomViewport
@@ -91,7 +93,7 @@ internal fun SearchResultsGrid(
             val overlapPadding = with(density) { overlap.toDp() }
             val tileWidth = (maxWidth - AppDimensions.SearchSideInset * 2 - AppDimensions.IconTileGap * (AppGrid.COLUMNS - 1)) / AppGrid.COLUMNS
             val tileHeight = density.iconTileHeight(iconSize = iconTileSize(width = tileWidth, preferredSize = LocalIconSize.current.dp))
-            val measurements = remember(constraints.maxWidth, density) { SearchItemMeasurements() }
+            val measurements = remember(constraints.maxWidth, density) { SearchItemMeasurements(adaptiveRows = density.resultRowHeight() > SearchElementHeight) }
             SideEffect { measurements.retain(entries) }
             val collapseViewport = SearchCollapseViewport(
                 height = constraints.maxHeight,

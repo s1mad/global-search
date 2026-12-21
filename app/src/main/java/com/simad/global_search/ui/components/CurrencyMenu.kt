@@ -1,6 +1,5 @@
 package com.simad.global_search.ui.components
 
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,7 +25,7 @@ internal fun rememberCurrencyMenu(
         onDismiss = { expanded = false },
         titleLeading = {
             ContextMenuTitleIcon {
-                Icon(painter = painterResource(R.drawable.symbol_swap_horiz), contentDescription = null)
+                AppSymbol(painter = painterResource(R.drawable.symbol_swap_horiz), contentDescription = null)
             }
         },
         options = if (expanded) {

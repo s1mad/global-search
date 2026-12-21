@@ -20,10 +20,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import com.simad.global_search.R
 import com.simad.global_search.presentation.ServiceArtwork
 import com.simad.global_search.presentation.ServiceIcon
@@ -58,7 +59,7 @@ internal fun SearchServiceBadge(
     artwork = icon.artwork,
     modifier = modifier,
     websiteIcon = icon.websiteIcon,
-    size = AppDimensions.SearchServiceBadgeSize,
+    size = scaledIconSize(AppDimensions.SearchServiceBadgeSize, AppDimensions.BadgeSize),
     shape = RoundedCornerShape(AppDimensions.SearchServiceBadgeCorner),
     settingsBadge = true,
 )
@@ -112,7 +113,7 @@ private fun SearchServiceIcon(
                         label != null -> {
                             AnimatedText(
                                 text = label,
-                                style = MaterialTheme.typography.titleLarge.copy(fontSize = (size.value / 2).sp, fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.titleLarge.copy(fontSize = with(LocalDensity.current) { (size / 2).toSp() }, lineHeight = 1.2.em, fontWeight = FontWeight.SemiBold),
                             )
                         }
 

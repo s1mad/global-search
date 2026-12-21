@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.scaledIconSize
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.MotionCrossfade
@@ -76,7 +77,7 @@ private fun EmptyNoticeContent(
         Icon(
             painter = painterResource(if (message == R.string.search_in_progress) R.drawable.symbol_playlist_search else R.drawable.symbol_playlist_remove),
             contentDescription = null,
-            modifier = Modifier.size(AppDimensions.SearchEmptyIconSize),
+            modifier = Modifier.size(scaledIconSize(AppDimensions.SearchEmptyIconSize, AppDimensions.SearchEmptyHeight)),
             tint = colors.onSurfaceVariant,
         )
         AnimatedText(

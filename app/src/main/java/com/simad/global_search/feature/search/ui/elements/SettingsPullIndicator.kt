@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
 import com.simad.global_search.feature.search.ui.animations.SettingsPulseFrame
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.scaledIconSize
+import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.LocalIconSize
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -37,7 +39,7 @@ internal fun SettingsPullIndicator(
     frame: () -> SettingsPulseFrame,
     modifier: Modifier = Modifier,
 ) {
-    val iconSize = LocalIconSize.current.dp
+    val iconSize = scaledIconSize(LocalIconSize.current.dp, LocalIconSize.current.dp + AppDimensions.CardInset)
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier,

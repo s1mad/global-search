@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -196,7 +195,7 @@ private fun ContextMenuContent(
 internal fun ContextMenuTitleIcon(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.size(AppDimensions.MenuTitleIconSize),
+        modifier = Modifier.size(scaledIconSize(AppDimensions.MenuTitleIconSize, AppDimensions.BadgeSize)),
         shape = RoundedCornerShape(AppDimensions.MenuTitleIconCorner),
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
@@ -220,7 +219,7 @@ private fun ContextMenuRow(
     } else {
         {
             Surface(
-                modifier = Modifier.size(AppDimensions.MenuIconSize),
+                modifier = Modifier.size(scaledIconSize() + AppDimensions.MenuIconSize - AppDimensions.MenuActionIconSize),
                 shape = RoundedCornerShape(AppDimensions.GroupInnerCorner),
                 color = if (selected) colors.surfaceContainer else colors.primaryContainer,
                 contentColor = colors.onPrimaryContainer,
@@ -254,8 +253,8 @@ private fun ContextMenuRow(
                 .semantics { this.selected = selected },
         ) {
             if (selected) {
-                Box(modifier = Modifier.size(AppDimensions.MenuActionIconSize), contentAlignment = Alignment.Center) {
-                    Icon(painter = painterResource(R.drawable.symbol_check), contentDescription = null)
+                Box(modifier = Modifier.size(scaledIconSize()), contentAlignment = Alignment.Center) {
+                    AppSymbol(painter = painterResource(R.drawable.symbol_check), contentDescription = null)
                 }
             }
         }
@@ -317,7 +316,7 @@ internal data class ContextMenuOption(
         onClick: () -> Unit,
     ) : this(
         title = title,
-        leadingIcon = { Icon(painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(AppDimensions.MenuActionIconSize)) },
+        leadingIcon = { AppSymbol(painter = painterResource(icon), contentDescription = null) },
         onClick = onClick,
     )
 }

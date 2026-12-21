@@ -1,14 +1,18 @@
 package com.simad.global_search
 
 import android.content.ComponentName
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -41,9 +45,12 @@ import com.simad.global_search.feature.search.presentation.SearchRowCard
 import com.simad.global_search.feature.search.ui.elements.SearchElement
 import com.simad.global_search.feature.search.ui.elements.SearchElementVariant
 import com.simad.global_search.feature.search.ui.elements.SearchRowResult
+import com.simad.global_search.feature.search.ui.icons.FileSearchBadge
 import com.simad.global_search.feature.search.ui.layout.SearchElementShape
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.feature.settings.ui.components.InstalledAppPicker
+import com.simad.global_search.ui.components.TileSearchElement
+import com.simad.global_search.ui.theme.LocalIconSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -80,7 +87,134 @@ class SearchElementUiTest {
     }
 
     @Test
-    fun titleCanUseTwoLinesAndBadgeSizeStaysFixedAsFontScaleIncreases() {
+    fun tileIconFollowsItsSettingWhileTheLabelScalesWithText() {
+        val scale = mutableStateOf(1f)
+        val iconSize = mutableStateOf(40)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, scale.value),
+                LocalIconSize provides iconSize.value,
+            ) {
+                MaterialTheme {
+                    Box(Modifier.width(110.dp)) {
+                        TileSearchElement(title = "App", onClick = null) { size ->
+                            Box(Modifier.size(size).testTag("tile-icon"))
+                        }
+                    }
+                }
+            }
+        }
+
+        fun iconWidth() = compose
+            .onNodeWithTag("tile-icon")
+            .fetchSemanticsNode()
+            .boundsInRoot.width
+        val labelHeight = compose
+            .onNodeWithText("App")
+            .fetchSemanticsNode()
+            .boundsInRoot.height
+        assertEquals(with(compose.density) { 40.dp.toPx() }, iconWidth(), 1f)
+        compose.runOnIdle { scale.value = 2f }
+        assertEquals(with(compose.density) { 40.dp.toPx() }, iconWidth(), 1f)
+        assertTrue(
+            compose
+                .onNodeWithText("App")
+                .fetchSemanticsNode()
+                .boundsInRoot.height > labelHeight,
+        )
+        compose.runOnIdle { iconSize.value = 80 }
+        assertEquals(with(compose.density) { 80.dp.toPx() }, iconWidth(), 1f)
+    }
+
+    @Test
+    fun largeResultTextClosesTheGapWithoutClippingEitherLine() {
+        val scale = mutableStateOf(1f)
+        val variant = mutableStateOf(SearchElementVariant.Row)
+        val title = "Кира"
+        val number = "12345"
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale.value)) {
+                MaterialTheme {
+                    Box(Modifier.width(if (variant.value == SearchElementVariant.Grid) 190.dp else 320.dp)) {
+                        SearchElement(
+                            variant = variant.value,
+                            shape = SearchElementShape.Single,
+                            title = title,
+                            subtitle = number,
+                            shrinkSubtitleToFit = true,
+                            onClick = {},
+                            modifier = Modifier.testTag("contact"),
+                            leading = {},
+                        )
+                    }
+                }
+            }
+        }
+        for (layout in SearchElementVariant.entries) {
+            for (size in listOf(1f, 1.5f, 2f)) {
+                compose.runOnIdle {
+                    variant.value = layout
+                    scale.value = size
+                }
+                val card = compose.onNodeWithTag("contact").fetchSemanticsNode().boundsInRoot
+                val name = compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val phone = compose.onNodeWithText(number, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val gap = if (size == 1f) with(compose.density) { 2.dp.toPx() } else 0f
+                assertEquals(gap, phone.top - name.bottom, 1f)
+                assertEquals(name.top - card.top, card.bottom - phone.bottom, 1f)
+                assertTrue(name.top > card.top)
+                assertTrue(textLayout(title).getLineBottom(0) <= name.height + 1f)
+                assertTrue(textLayout(number).getLineBottom(0) <= phone.height + 1f)
+                if (size == 1f) assertEquals(with(compose.density) { 72.dp.toPx() }, card.height, 1f)
+            }
+        }
+    }
+
+    @Test
+    fun shortRowsStayCompactAndFollowTheTallerNeighbor() {
+        val long = "Quarterly report for operations and international distribution.pdf"
+        val neighbor = mutableStateOf<String?>(null)
+        val width = mutableStateOf(180.dp)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                MaterialTheme {
+                    Column(modifier = Modifier.width(width.value)) {
+                        for (title in listOfNotNull("Map", neighbor.value)) {
+                            SearchElement(
+                                modifier = Modifier.testTag(title),
+                                variant = SearchElementVariant.Grid,
+                                shape = SearchElementShape.Single,
+                                title = title,
+                                subtitle = null,
+                                neighborTitle = if (title == "Map") neighbor.value else "Map",
+                                onClick = {},
+                                leading = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        fun height(tag: String) = compose
+            .onNodeWithTag(tag)
+            .fetchSemanticsNode()
+            .boundsInRoot.height
+
+        val compact = with(compose.density) { 72.dp.toPx() }
+        assertEquals(compact, height("Map"), 1f)
+        compose.runOnIdle { neighbor.value = long }
+        assertTrue(height("Map") > compact)
+        assertEquals(height(long), height("Map"), 1f)
+        compose.runOnIdle { neighbor.value = "OK" }
+        assertEquals(compact, height("Map"), 1f)
+        compose.runOnIdle { width.value = 120.dp }
+        assertTrue(height("Map") > compact)
+        assertEquals(height("OK"), height("Map"), 1f)
+    }
+
+    @Test
+    fun titleCanUseTwoLinesAndBadgeInsetsStayEqualAsFontScaleIncreases() {
         val fontScale = mutableStateOf(1f)
         val file = "Quarterly report for operations and international distribution.pdf"
         val otherFile = "Quarterly report for operations and international distribution.txt"
@@ -97,7 +231,7 @@ class SearchElementUiTest {
                             title = file,
                             subtitle = null,
                             onClick = {},
-                            leading = { Box(Modifier.size(48.dp).testTag("leading")) },
+                            leading = { Box(Modifier.fillMaxSize().testTag("leading")) },
                         )
                         SearchElement(
                             modifier = Modifier.testTag("file-with-subtitle"),
@@ -113,25 +247,75 @@ class SearchElementUiTest {
             }
         }
 
-        for (scale in listOf(1f, 1.5f)) {
+        for (scale in listOf(1f, 1.5f, 2f)) {
             compose.runOnIdle { fontScale.value = scale }
             val badge = compose.onNodeWithTag("leading", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             val card = compose.onNodeWithTag("file-only").fetchSemanticsNode().boundsInRoot
             val cardWithSubtitle = compose.onNodeWithTag("file-with-subtitle").fetchSemanticsNode().boundsInRoot
-            assertEquals(with(compose.density) { 72.dp.toPx() }, card.height, 1f)
-            assertEquals(card.height, cardWithSubtitle.height, 1f)
+            assertTrue(card.height >= with(compose.density) { 72.dp.toPx() } - 1f)
+            val subtitleHeight = textLayout(otherFile).size.height + textLayout(subtitle).size.height
+            assertTrue(cardWithSubtitle.height >= subtitleHeight + with(compose.density) { 2.dp.toPx() } - 1f)
+            if (scale == 1f) assertEquals(card.height, cardWithSubtitle.height, 1f)
             assertEquals(with(compose.density) { 48.dp.toPx() }, badge.width, 1f)
-            assertEquals(badge.width, badge.height, 1f)
+            if (scale == 1f) assertEquals(badge.width, badge.height, 1f)
             assertEquals(badge.left - card.left, badge.top - card.top, 1f)
+            assertEquals(with(compose.density) { 12.dp.toPx() }, badge.left - card.left, 1f)
             assertEquals(badge.top - card.top, card.bottom - badge.bottom, 1f)
             val twoLines = textLayout(file)
             val oneLine = textLayout(otherFile)
-            assertEquals(2, twoLines.lineCount)
+            assertEquals("fontScale=$scale, card=$card, text=${twoLines.size}, lineHeight=${twoLines.getLineBottom(0)}", 2, twoLines.lineCount)
+            assertTrue(twoLines.getLineBottom(1) <= twoLines.size.height + 1f)
             assertEquals(1, oneLine.lineCount)
             assertTrue(twoLines.isLineEllipsized(1))
             assertTrue(oneLine.isLineEllipsized(0))
             assertTrue(oneLine.getLineEnd(0, visibleEnd = true) < otherFile.lastIndexOf('.'))
             assertEquals(1, textLayout(subtitle).lineCount)
+        }
+    }
+
+    @Test
+    fun fileExtensionStaysInsideItsPillAtLargeFontScales() {
+        val scale = mutableStateOf(1f)
+        val extension = mutableStateOf("PDF")
+        val height = mutableStateOf(48.dp)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale.value)) {
+                MaterialTheme(colorScheme = lightColorScheme(primary = Color.Blue, onPrimary = Color.White)) {
+                    Box(Modifier.size(48.dp, height.value).background(Color.Black).testTag("file-badge"), contentAlignment = Alignment.Center) {
+                        CompositionLocalProvider(LocalContentColor provides Color.Green) {
+                            FileSearchBadge(
+                                if (extension.value == "PDF") R.drawable.symbol_picture_as_pdf else R.drawable.symbol_description,
+                                extension.value,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        for (name in listOf("PDF", "XLSX")) {
+            for (size in listOf(1f, 1.5f, 2f)) {
+                for (badgeHeight in listOf(48.dp, 72.dp)) {
+                    compose.runOnIdle {
+                        scale.value = size
+                        extension.value = name
+                        height.value = badgeHeight
+                    }
+                    val pixels = compose.onNodeWithTag("file-badge").captureToImage().toPixelMap()
+                    val rows = 0 until pixels.height
+                    val icon = rows.filter { y -> (0 until pixels.width).any { x -> pixels[x, y].green > 0.8f && pixels[x, y].blue < 0.2f } }
+                    val pill = rows.filter { y -> (0 until pixels.width).any { x -> pixels[x, y] == Color.Blue } }
+                    val letters = rows.filter { y -> (0 until pixels.width).any { x -> pixels[x, y].red > 0.8f } }
+                    val bottom = pixels.height - 1 - pill.last()
+                    val minimumInset = with(compose.density) { 4.dp.roundToPx() }
+                    assertTrue(bottom >= minimumInset - 1)
+                    assertTrue(icon.first() >= minimumInset - 1)
+                    assertEquals(icon.first().toFloat(), bottom.toFloat(), with(compose.density) { 3.dp.toPx() })
+                    assertTrue(icon.last() < pill.first())
+                    assertTrue(letters.first() > pill.first())
+                    assertTrue(letters.last() < pill.last())
+                    assertEquals((pill.first() + pill.last()) / 2f, (letters.first() + letters.last()) / 2f, with(compose.density) { 2.dp.toPx() })
+                }
+            }
         }
     }
 

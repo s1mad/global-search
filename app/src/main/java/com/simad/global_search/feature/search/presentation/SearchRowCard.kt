@@ -47,7 +47,6 @@ internal sealed interface SearchRowBadge {
 
     data class Icon(
         @DrawableRes val id: Int,
-        val command: Boolean = false,
     ) : SearchRowBadge
 
     data class Text(val text: String) : SearchRowBadge
@@ -176,7 +175,7 @@ internal fun SearchResult.commandCard(): SearchRowCard {
         badge = if (setting != null) {
             SearchRowBadge.GlobalSearch
         } else {
-            SearchRowBadge.Icon(if (systemSetting) R.drawable.symbol_settings else R.drawable.symbol_arrow_forward, command = true)
+            SearchRowBadge.Icon(if (systemSetting) R.drawable.symbol_settings else R.drawable.symbol_arrow_forward)
         },
     )
 }

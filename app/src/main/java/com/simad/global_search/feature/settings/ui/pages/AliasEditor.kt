@@ -43,6 +43,7 @@ import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.feature.settings.ui.components.SettingsTextField
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.AppTileIcon
+import com.simad.global_search.ui.components.scaledIconSize
 import com.simad.global_search.ui.navigation.LocalScreenActive
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
 import com.simad.global_search.ui.theme.AppDimensions
@@ -113,7 +114,7 @@ private fun AliasEditor(
             horizontalArrangement = Arrangement.spacedBy(AppDimensions.ScreenInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppTileIcon(component = app.component, size = AppDimensions.BadgeSize)
+            AppTileIcon(component = app.component, size = scaledIconSize(AppDimensions.BadgeSize, AppDimensions.BadgeSize + AppDimensions.CardInset))
             AnimatedText(
                 text = app.label,
                 style = MaterialTheme.typography.titleLarge,

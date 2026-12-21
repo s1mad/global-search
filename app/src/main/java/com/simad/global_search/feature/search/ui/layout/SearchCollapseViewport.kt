@@ -52,6 +52,7 @@ internal class SearchCollapseViewport(
     ): Int? = with(density) {
         val content = when (val rule = geometry.height) {
             is SearchItemHeight.Fixed -> rule.value.roundToPx()
+            SearchItemHeight.Row -> if (resultRowHeight() == SearchElementHeight) SearchElementHeight.roundToPx() else measurements.heightOf(item) ?: return null
             SearchItemHeight.Tile -> tileHeight
             SearchItemHeight.Measured -> measurements.heightOf(item) ?: return null
         }

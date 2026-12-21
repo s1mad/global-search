@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,10 +22,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
 import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.gridShape
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
@@ -108,10 +107,9 @@ internal fun MathKeyboard(
                 onClick = { expanded = !expanded },
                 modifier = Modifier.weight(1f),
             ) {
-                Icon(
+                AppSymbol(
                     painter = painterResource(R.drawable.symbol_more_horiz),
                     contentDescription = stringResource(if (expanded) R.string.math_hide_operators else R.string.more_math_operators),
-                    modifier = Modifier.size(24.dp),
                 )
             }
         }

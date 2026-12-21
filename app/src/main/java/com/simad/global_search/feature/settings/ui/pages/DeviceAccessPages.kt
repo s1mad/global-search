@@ -1,7 +1,6 @@
 package com.simad.global_search.feature.settings.ui.pages
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -28,6 +27,7 @@ import com.simad.global_search.feature.settings.ui.components.settingsGroup
 import com.simad.global_search.platform.access.AccessPurpose
 import com.simad.global_search.platform.access.SearchAccessRequest
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.theme.AppDimensions
 
 internal fun accessPage(): SettingsPage = listPage(SettingsSection.ACCESS) {
@@ -121,7 +121,7 @@ internal fun fileFoldersPage(): SettingsPage = listPage(SettingsSection.FILE_FOL
                         },
                         help = {
                             IconButton(onClick = { onFolderRemoveClick(folder.uri) }) {
-                                Icon(
+                                AppSymbol(
                                     painter = painterResource(R.drawable.symbol_close),
                                     contentDescription = stringResource(R.string.folder_remove_label, label),
                                 )

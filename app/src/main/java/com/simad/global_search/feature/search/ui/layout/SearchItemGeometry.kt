@@ -3,18 +3,25 @@ package com.simad.global_search.feature.search.ui.layout
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.feature.search.presentation.SearchRowCard
 import com.simad.global_search.ui.theme.AppDimensions
 
 internal val SearchElementHeight = AppDimensions.BadgeSize + AppDimensions.CardInset * 2
+
+internal fun Density.resultRowHeight(): Dp = maxOf(SearchElementHeight, AppDimensions.ResultTitleLineHeight * fontScale * 2 + AppDimensions.CardInset)
+
 internal val ResultRowSpacing = AppDimensions.ItemGap
 internal val ExtraResultSectionGap = AppDimensions.SearchHeaderGap - AppDimensions.SearchResultGap
 internal val ResultHeaderHeight = AppDimensions.SectionHeaderHeight
 
 internal sealed interface SearchItemHeight {
     data class Fixed(val value: Dp) : SearchItemHeight
+
+    data object Row : SearchItemHeight
 
     data object Tile : SearchItemHeight
 
@@ -42,7 +49,7 @@ internal fun SearchGridItem.geometry(): SearchItemGeometry {
             }
 
             SearchSource.FILES, SearchSource.CONTACTS, SearchSource.SETTINGS, SearchSource.ACTIONS, SearchSource.SMS -> {
-                SearchItemHeight.Fixed(SearchElementHeight)
+                SearchItemHeight.Row
             }
 
             else -> {
@@ -80,7 +87,9 @@ internal fun SearchGridItem.geometry(): SearchItemGeometry {
     )
 }
 
-internal class SearchItemMeasurements {
+internal class SearchItemMeasurements(private val adaptiveRows: Boolean = false) {
+    private fun SearchItemHeight.needsMeasurement() = this == SearchItemHeight.Measured || (adaptiveRows && this == SearchItemHeight.Row)
+
     private val heights = mutableMapOf<MeasurementKey, Int?>()
     private var retainedEntries: List<SearchGridItem>? = null
 
@@ -90,7 +99,7 @@ internal class SearchItemMeasurements {
         geometry: SearchItemGeometry,
     ): Modifier {
         val padding = padding(top = geometry.top, bottom = geometry.bottom)
-        if (geometry.height != SearchItemHeight.Measured) return padding
+        if (!geometry.height.needsMeasurement()) return padding
         return padding.onSizeChanged { size -> record(entry, key, size.height) }
     }
 
@@ -99,7 +108,7 @@ internal class SearchItemMeasurements {
     fun retain(entries: List<SearchGridItem>) {
         if (retainedEntries === entries) return
         retainedEntries = entries
-        val measured = entries.filter { it.geometry().height == SearchItemHeight.Measured }
+        val measured = entries.filter { it.geometry().height.needsMeasurement() }
         val active = measured.mapTo(mutableSetOf()) { it.measurementKey(it.key()) }
         val headerSlots = measured.filterIsInstance<SearchGridItem.Header>().mapTo(mutableSetOf()) { it.key() }
         heights.keys.retainAll { key ->
@@ -123,11 +132,17 @@ internal class SearchItemMeasurements {
         slot = slot,
         content = when (this) {
             is SearchGridItem.Header -> copy(sectionGapAbove = false)
-            is SearchGridItem.Result -> value
+            is SearchGridItem.Result -> if (adaptiveRows && item.card is SearchRowCard) RowKey(item.card, neighbor, columns) else value
             is SearchGridItem.Draft -> draft
             is SearchGridItem.Problem -> value
             else -> Unit
         },
+    )
+
+    private data class RowKey(
+        val card: SearchRowCard,
+        val neighbor: SearchRowCard?,
+        val columns: Int,
     )
 
     private data class MeasurementKey(

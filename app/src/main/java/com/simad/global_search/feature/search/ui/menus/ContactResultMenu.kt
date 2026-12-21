@@ -1,13 +1,11 @@
 package com.simad.global_search.feature.search.ui.menus
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -15,10 +13,10 @@ import com.simad.global_search.R
 import com.simad.global_search.feature.search.execution.ContactMenuChoices
 import com.simad.global_search.feature.search.model.ContactChannel
 import com.simad.global_search.feature.search.model.ResultChoice
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.ContextMenuDialog
 import com.simad.global_search.ui.components.ContextMenuOption
 import com.simad.global_search.ui.components.ContextMenuTitleIcon
-import com.simad.global_search.ui.theme.AppDimensions
 
 @Composable
 internal fun ContactResultMenu(
@@ -40,7 +38,7 @@ internal fun ContactResultMenu(
             listOf(
                 ContextMenuOption(
                     title = backLabel,
-                    leadingIcon = { Icon(painter = painterResource(R.drawable.symbol_arrow_back), contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    leadingIcon = { AppSymbol(painter = painterResource(R.drawable.symbol_arrow_back), contentDescription = null, size = 20.dp) },
                     onClick = back,
                 ),
             ) + channels[channel].orEmpty().map { choice ->
@@ -86,7 +84,7 @@ internal fun ContactResultMenu(
         onDismiss = onDismiss,
         onBack = back,
         titleLeading = {
-            ContextMenuTitleIcon { Icon(painter = painterResource(R.drawable.symbol_call), contentDescription = null) }
+            ContextMenuTitleIcon { AppSymbol(painter = painterResource(R.drawable.symbol_call), contentDescription = null) }
         },
         options = options,
         dismissOnSelection = false,
@@ -104,11 +102,10 @@ private val ContactChannel.titleResource: Int
 
 @Composable
 private fun ContactMenuIcon(channel: ContactChannel) {
-    val modifier = Modifier.size(AppDimensions.MenuActionIconSize)
     when (channel) {
-        ContactChannel.CALL -> Icon(painter = painterResource(R.drawable.symbol_call), contentDescription = null, modifier = modifier)
-        ContactChannel.SMS -> Icon(painter = painterResource(R.drawable.symbol_sms), contentDescription = null, modifier = modifier)
-        ContactChannel.TELEGRAM -> Icon(painter = painterResource(R.drawable.symbol_send), contentDescription = null, modifier = modifier)
-        ContactChannel.MAX, ContactChannel.WHATSAPP -> Icon(painter = painterResource(R.drawable.symbol_chat_bubble_outline), contentDescription = null, modifier = modifier)
+        ContactChannel.CALL -> AppSymbol(painter = painterResource(R.drawable.symbol_call), contentDescription = null)
+        ContactChannel.SMS -> AppSymbol(painter = painterResource(R.drawable.symbol_sms), contentDescription = null)
+        ContactChannel.TELEGRAM -> AppSymbol(painter = painterResource(R.drawable.symbol_send), contentDescription = null)
+        ContactChannel.MAX, ContactChannel.WHATSAPP -> AppSymbol(painter = painterResource(R.drawable.symbol_chat_bubble_outline), contentDescription = null)
     }
 }

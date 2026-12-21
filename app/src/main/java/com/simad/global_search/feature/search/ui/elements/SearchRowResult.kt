@@ -2,8 +2,7 @@ package com.simad.global_search.feature.search.ui.elements
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,8 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.simad.global_search.R
 import com.simad.global_search.feature.search.model.ResultChoice
 import com.simad.global_search.feature.search.presentation.SearchCardText
@@ -26,11 +30,11 @@ import com.simad.global_search.feature.search.ui.icons.fileSearchIconResource
 import com.simad.global_search.feature.search.ui.layout.SearchElementShape
 import com.simad.global_search.feature.search.ui.presentation.formattedForDisplay
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.ContextMenuDialog
 import com.simad.global_search.ui.components.ContextMenuOption
 import com.simad.global_search.ui.components.ContextMenuTitleIcon
 import com.simad.global_search.ui.components.GlobalSearchMark
-import com.simad.global_search.ui.theme.AppDimensions
 import java.util.Date
 
 @Composable
@@ -43,6 +47,7 @@ internal fun SearchRowResult(
     onAction: (ResultChoice) -> Unit,
     modifier: Modifier = Modifier,
     resultQuery: String? = null,
+    neighbor: SearchRowCard? = null,
 ) {
     val menu = card.menu
     val title = card.title.localized()
@@ -51,6 +56,8 @@ internal fun SearchRowResult(
         variant = variant,
         shape = shape,
         title = title,
+        neighborTitle = neighbor?.title?.localized(),
+        neighborSubtitle = neighbor?.subtitle?.localized(),
         copied = card.badge == SearchRowBadge.Copied,
         resultQuery = resultQuery,
         subtitle = card.subtitle?.localized(),
@@ -116,26 +123,33 @@ private fun RowBadge(
         is SearchRowBadge.File -> {
             val icon = badge.category.fileSearchIconResource
             if (menu) {
-                Icon(painterResource(icon), contentDescription = null)
+                AppSymbol(painterResource(icon), contentDescription = null)
             } else {
                 FileSearchBadge(icon = icon, extension = badge.extension)
             }
         }
 
         is SearchRowBadge.Icon -> {
-            Icon(
+            AppSymbol(
                 painter = painterResource(badge.id),
                 contentDescription = null,
-                modifier = if (badge.command) Modifier.size(AppDimensions.MenuActionIconSize) else Modifier,
             )
         }
 
         is SearchRowBadge.Text -> {
-            AnimatedText(text = badge.text, style = MaterialTheme.typography.labelLarge, crossfadeKey = resultQuery)
+            AnimatedText(
+                text = badge.text,
+                style = MaterialTheme.typography.labelLarge,
+                crossfadeKey = resultQuery,
+                lineHeight = 1.2.em,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                autoSize = with(LocalDensity.current) { TextAutoSize.StepBased(minFontSize = 9.dp.toSp(), maxFontSize = 14.sp) },
+            )
         }
 
         SearchRowBadge.Copied -> {
-            Icon(painterResource(R.drawable.symbol_check), contentDescription = null)
+            AppSymbol(painterResource(R.drawable.symbol_check), contentDescription = null)
         }
 
         SearchRowBadge.GlobalSearch -> {

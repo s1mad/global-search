@@ -106,6 +106,7 @@ internal fun SearchGridContent(
                     card = card,
                     resultQuery = resultQuery,
                     variant = if (entry.columns == 1) SearchElementVariant.Row else SearchElementVariant.Grid,
+                    neighbor = entry.neighbor,
                     shape = entry.shape,
                     selected = selected,
                     onAction = onAction,

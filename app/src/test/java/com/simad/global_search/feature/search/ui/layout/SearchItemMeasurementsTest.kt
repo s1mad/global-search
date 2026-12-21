@@ -1,12 +1,40 @@
 package com.simad.global_search.feature.search.ui.layout
 
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.feature.search.model.ResultAction
+import com.simad.global_search.feature.search.model.SearchResult
+import com.simad.global_search.feature.search.presentation.SearchCardText
 import com.simad.global_search.feature.search.presentation.SearchDraft
+import com.simad.global_search.feature.search.presentation.SearchResultItem
+import com.simad.global_search.feature.search.presentation.SearchRowBadge
+import com.simad.global_search.feature.search.presentation.SearchRowCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SearchItemMeasurementsTest {
+    @Test
+    fun scaledRowMeasurementFollowsContentAndWidthAcrossCollapse() {
+        val measurements = SearchItemMeasurements(adaptiveRows = true)
+        val card = SearchRowCard(SearchCardText.Plain("Map"), null, SearchRowBadge.GlobalSearch)
+        val result = SearchResult("map", "Map", "", SearchSource.ACTIONS, 0, ResultAction.None)
+        val row = SearchGridItem.Result(
+            item = SearchResultItem(result, card),
+            row = 2,
+            rowCount = 3,
+            columns = 2,
+            column = 0,
+            shape = SearchElementShape.Middle,
+            neighbor = card.copy(title = SearchCardText.Plain("Open the alarm clock")),
+        )
+        measurements.retain(listOf(row))
+        measurements.record(row, row.key(), 96)
+        assertEquals(96, measurements.heightOf(row.copy(row = 0, rowCount = 1)))
+        assertNull(measurements.heightOf(row.copy(neighbor = null)))
+        assertNull(measurements.heightOf(row.copy(columns = 1)))
+        assertNull(measurements.heightOf(row.copy(item = row.item.copy(card = card.copy(subtitle = SearchCardText.Plain("Here"))))))
+    }
+
     @Test
     fun headerRetainsBothExpandedStatesForCollapse() {
         val measurements = SearchItemMeasurements()

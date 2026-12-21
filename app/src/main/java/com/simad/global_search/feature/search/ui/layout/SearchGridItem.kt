@@ -8,6 +8,7 @@ import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.SearchAccessAction
 import com.simad.global_search.feature.search.presentation.SearchDraft
 import com.simad.global_search.feature.search.presentation.SearchResultItem
+import com.simad.global_search.feature.search.presentation.SearchRowCard
 
 internal sealed interface SearchGridItem {
     data object Bottom : SearchGridItem
@@ -26,6 +27,7 @@ internal sealed interface SearchGridItem {
         val column: Int,
         val shape: SearchElementShape,
         val slotKey: String? = null,
+        val neighbor: SearchRowCard? = null,
     ) : SearchGridItem {
         val value get() = item.result
     }

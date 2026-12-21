@@ -4,6 +4,7 @@ import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.SearchResultItem
+import com.simad.global_search.feature.search.presentation.SearchRowCard
 import com.simad.global_search.feature.search.presentation.SearchSection
 import com.simad.global_search.feature.search.presentation.SearchSectionAction
 import com.simad.global_search.feature.search.presentation.SearchSections
@@ -81,6 +82,7 @@ private fun MutableList<SearchGridItem>.addResultRows(
                         rowCount = rowCount,
                         columns = columns,
                         column = column,
+                        neighbor = if (columns == 2 && rowResults.size == 2) rowResults[1 - rankInRow].card as? SearchRowCard else null,
                         shape = searchElementShape(
                             openAbove = rankInRow >= cellsAbove,
                             openBelow = index == 0,

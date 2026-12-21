@@ -81,14 +81,14 @@ internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnap
             SearchSource.APPS -> device.status.appsError
             SearchSource.CALENDAR -> if (provider?.indexGeneration != null) provider.indexIssue.takeIf { matchesIndex } else device.status.calendarError
             SearchSource.CONTACTS -> device.status.contactsError
-            SearchSource.FILES -> device.status.filesError?.takeUnless { it == IndexIssue.Limited }
+            SearchSource.FILES -> device.status.filesError
             SearchSource.SMS -> provider?.indexIssue
             else -> null
         }
         val issue = when {
             !canSearch || !isEnabled -> null
             resultsCurrent && provider?.phase == SearchProviderPhase.Failed -> IndexIssue.Unavailable
-            else -> issueCode
+            else -> issueCode?.takeUnless { it == IndexIssue.Limited }
         }
         val waitingForIndex = canSearch && isEnabled && issue == null && when (source) {
             SearchSource.APPS -> device.status.appsLoading && visible.isNullOrEmpty()

@@ -21,11 +21,7 @@ internal fun SearchSectionLayout.content(
     val title = stringResource(source.title)
     return SearchElementsSectionContent(
         title = title,
-        subtitle = when (header.issue) {
-            IndexIssue.Unavailable -> stringResource(R.string.search_source_failed)
-            IndexIssue.Limited -> stringResource(R.string.search_index_limited)
-            null -> null
-        },
+        subtitle = if (header.issue == IndexIssue.Unavailable) stringResource(R.string.search_source_failed) else null,
         usesTiles = usesTiles,
         entries = visualItems,
         appEdgeId = keyboardResults.takeIf { source == SearchSource.APPS && it.size == AppGrid.COLUMNS }?.last()?.id,

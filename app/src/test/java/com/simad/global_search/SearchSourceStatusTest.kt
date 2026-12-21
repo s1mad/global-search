@@ -77,11 +77,19 @@ class SearchSourceStatusTest {
     fun successfulEmptySearchAndIndexProblemsHaveDifferentPresentation() {
         val search = state(contacts)
         assertEquals(R.string.search_no_matches, search.layout().emptyMessage)
-        for (issue in IndexIssue.entries) {
-            val failure = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = issue)))
-            assertNull(failure.layout().emptyMessage)
-            assertEquals(issue, failure.headers().getValue(contacts).issue)
-        }
+        val limited = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = IndexIssue.Limited)))
+        assertEquals(R.string.search_no_matches, limited.layout().emptyMessage)
+        assertFalse(contacts in limited.headers())
+        assertNull(
+            limited
+                .withResult(contacts)
+                .headers()
+                .getValue(contacts)
+                .issue,
+        )
+        val failure = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = IndexIssue.Unavailable)))
+        assertNull(failure.layout().emptyMessage)
+        assertEquals(IndexIssue.Unavailable, failure.headers().getValue(contacts).issue)
     }
 
     @Test
@@ -257,12 +265,18 @@ class SearchSourceStatusTest {
         val matching = original.copy(displayed = emptyList(), indexGeneration = 2)
         val empty = waiting.copy(results = waiting.results.copy(providers = mapOf(calendar to matching)))
         assertEquals(R.string.search_no_matches, empty.layout().emptyMessage)
-        for (issue in IndexIssue.entries) {
-            val result = matching.copy(indexIssue = issue)
-            val warning = empty.copy(results = empty.results.copy(providers = mapOf(calendar to result)))
-            assertEquals(issue, warning.headers().getValue(calendar).issue)
-            assertNull(warning.layout().emptyMessage)
-        }
+        val limited = matching.copy(indexIssue = IndexIssue.Limited)
+        val noMatches = empty.copy(results = empty.results.copy(providers = mapOf(calendar to limited)))
+        assertEquals(R.string.search_no_matches, noMatches.layout().emptyMessage)
+        assertFalse(calendar in noMatches.headers())
+        val found = limited.copy(displayed = listOf(result(calendar)))
+        val ready = empty.copy(results = empty.results.copy(providers = mapOf(calendar to found)))
+        assertNull(ready.headers().getValue(calendar).issue)
+        assertTrue(ready.hasCurrentResults(calendar))
+        val failed = matching.copy(indexIssue = IndexIssue.Unavailable)
+        val warning = empty.copy(results = empty.results.copy(providers = mapOf(calendar to failed)))
+        assertEquals(IndexIssue.Unavailable, warning.headers().getValue(calendar).issue)
+        assertNull(warning.layout().emptyMessage)
     }
 
     @Test

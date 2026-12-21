@@ -393,6 +393,37 @@ class SearchSourceStatusTest {
     }
 
     @Test
+    fun fileLimitsKeepNormalResultsAndEmptyStateWhileSourceFailuresRemainVisible() {
+        val search = state(files)
+        val limited = search.copy(device = search.device.copy(status = search.device.status.copy(filesError = IndexIssue.Limited)))
+        val unavailable = search.copy(device = search.device.copy(status = search.device.status.copy(filesError = IndexIssue.Unavailable)))
+        for (empty in listOf(limited, limited.filtered(files))) {
+            assertEquals(R.string.search_no_matches, empty.layout().emptyMessage)
+            assertFalse(files in empty.headers())
+            val found = empty.withResult(files)
+            assertNull(found.headers().getValue(files).issue)
+            assertTrue(found.hasCurrentResults(files))
+        }
+        assertEquals(IndexIssue.Unavailable, unavailable.headers().getValue(files).issue)
+        assertEquals(
+            IndexIssue.Unavailable,
+            unavailable
+                .withResult(files)
+                .headers()
+                .getValue(files)
+                .issue,
+        )
+        assertEquals(
+            SearchAccessAction.Configure,
+            limited
+                .withoutAccess()
+                .headers()
+                .getValue(files)
+                .accessAction,
+        )
+    }
+
+    @Test
     fun anEmptyFileIndexIsPendingUntilItsScanFinishes() {
         val search = state(files)
         val scanning = search.copy(device = search.device.copy(status = SourceStatus(appsLoading = false, filesLoading = true)))

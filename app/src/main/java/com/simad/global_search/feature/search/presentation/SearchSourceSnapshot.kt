@@ -81,7 +81,7 @@ internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnap
             SearchSource.APPS -> device.status.appsError
             SearchSource.CALENDAR -> if (provider?.indexGeneration != null) provider.indexIssue.takeIf { matchesIndex } else device.status.calendarError
             SearchSource.CONTACTS -> device.status.contactsError
-            SearchSource.FILES -> device.status.filesError
+            SearchSource.FILES -> device.status.filesError?.takeUnless { it == IndexIssue.Limited }
             SearchSource.SMS -> provider?.indexIssue
             else -> null
         }

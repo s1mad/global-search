@@ -1391,7 +1391,7 @@ class SearchResultsGridMotionTest {
         compose.runOnIdle { assertEquals(listOf(first, first), opened) }
 
         field.performTextInput(" 3")
-        compose.onNodeWithText(inserted.title).assertIsSelected()
+        compose.onNode(hasText(inserted.title) and !hasSetTextAction()).assertIsSelected()
         field.performKeyInput { pressKey(Key.Enter) }
         compose.runOnIdle { assertEquals(listOf(first, first, inserted), opened) }
     }

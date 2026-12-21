@@ -5,6 +5,7 @@ import com.simad.global_search.core.search.SearchSource
 internal data class SearchAccessRequest(
     val source: SearchSource,
     val purpose: AccessPurpose,
+    val initialFolder: String? = null,
 )
 
 internal enum class AccessPurpose {

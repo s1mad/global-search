@@ -1,8 +1,12 @@
 package com.simad.global_search.feature.settings.ui.pages
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.simad.global_search.R
 import com.simad.global_search.core.search.SearchSource
@@ -11,15 +15,18 @@ import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
-import com.simad.global_search.feature.settings.catalog.SettingsItem
 import com.simad.global_search.feature.settings.catalog.SettingsSlot
-import com.simad.global_search.feature.settings.catalog.settingsText
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
+import com.simad.global_search.feature.settings.presentation.SettingsSystemAction
+import com.simad.global_search.feature.settings.presentation.selectedFolders
+import com.simad.global_search.feature.settings.ui.components.SettingsElement
 import com.simad.global_search.feature.settings.ui.components.SettingsElementAction
+import com.simad.global_search.feature.settings.ui.components.SettingsElementShape
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.requestAccess
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
 import com.simad.global_search.platform.access.AccessPurpose
+import com.simad.global_search.platform.access.SearchAccessRequest
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.theme.AppDimensions
 
@@ -87,9 +94,8 @@ internal fun fileFoldersPage(): SettingsPage = listPage(SettingsSection.FILE_FOL
         )
     }
     dynamicBlock { bindings ->
-        if (bindings.state.preferences.folders
-                .isEmpty()
-        ) {
+        val folders = bindings.state.selectedFolders
+        if (folders.isEmpty()) {
             settingsBlock(key = SettingsSlot.FileFoldersEmpty.name) {
                 AnimatedText(
                     text = stringResource(R.string.folder_list_empty),
@@ -99,13 +105,28 @@ internal fun fileFoldersPage(): SettingsPage = listPage(SettingsSection.FILE_FOL
                 )
             }
         } else {
-            settingsGroup {
-                bindings.state.preferences.folders.forEach { folder ->
-                    this += SettingsRow(
-                        item = SettingsItem(folder, settingsText(R.string.remove_folder_access)),
-                        searchable = false,
-                        subtitle = { folder },
-                        action = { SettingsElementAction.Chevron { onFolderRemoveClick(folder) } },
+            folders.forEachIndexed { index, folder ->
+                settingsBlock(key = folder.uri) {
+                    val label = folder.label(LocalContext.current)
+                    SettingsElement(
+                        title = label,
+                        shape = SettingsElementShape.inGroup(index, folders.size),
+                        subtitle = if (folder.readable) null else stringResource(R.string.folder_access_lost),
+                        action = if (folder.readable) {
+                            null
+                        } else {
+                            SettingsElementAction.Chevron {
+                                onSystemAction(SettingsSystemAction.Access(SearchAccessRequest(SearchSource.FILES, AccessPurpose.AddFolder, folder.uri)))
+                            }
+                        },
+                        help = {
+                            IconButton(onClick = { onFolderRemoveClick(folder.uri) }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.symbol_close),
+                                    contentDescription = stringResource(R.string.folder_remove_label, label),
+                                )
+                            }
+                        },
                     )
                 }
             }

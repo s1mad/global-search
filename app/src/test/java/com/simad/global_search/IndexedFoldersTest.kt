@@ -67,8 +67,10 @@ class IndexedFoldersTest {
     fun anExistingFolderCanRegainItsRevokedGrant() = runTest {
         val folders = indexedFolders()
         assertNull(select(folders, "0"))
+        preferences.update { it.copy(fileAccessMode = FileAccessMode.SHARED_STORAGE) }
         permissions.grants.clear()
         assertNull(select(folders, "0"))
+        assertEquals(FileAccessMode.SHARED_STORAGE, preferences.state.value.fileAccessMode)
         assertEquals(listOf("folder:0", "folder:0"), permissions.grantRequests)
         assertEquals(setOf("folder:0"), permissions.grants)
         assertEquals(listOf("folder:0"), preferences.state.value.folders)

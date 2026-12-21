@@ -87,6 +87,14 @@
     <string name="folder_list_title">Selected folders</string>
     <string name="folder_list_empty">Folders used for search will appear here.</string>
     <string name="add_a_folder">Add a folder</string>
+    <string name="folder_number">Folder %1$d</string>
+    <string name="folder_internal_storage">Internal storage</string>
+    <string name="folder_access_lost">No access · Select again</string>
+    <string name="folder_remove_label">Remove %1$s from the list</string>
+    <string name="folder_remove_shared">%1$s\n\n“All shared storage” is active. Removing this folder from the list leaves shared storage access unchanged. To exclude its files, switch to “Selected folders” and remove any parent folders from the list.</string>
+    <string name="folder_remove_parent">%1$s\n\nSearch can still find files through these parent folders. Remove them too to exclude the files from search.\n\n%2$s</string>
+    <string name="folder_remove_missing">Remove from list</string>
+    <string name="folder_remove_missing_title">Remove this folder from the list?</string>
     <string name="remove_folder_access">Remove folder access</string>
     <string name="remove_folder_access_confirm">Revoke access</string>
     <string name="remove_folder_access_confirm_message">Global Search will stop using this folder.\n\n%1$s</string>

@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.SearchPreferences
@@ -43,12 +45,15 @@ import com.simad.global_search.core.settings.SearchServiceCatalog
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
+import com.simad.global_search.data.device.DeviceData
+import com.simad.global_search.data.device.DevicePermissions
 import com.simad.global_search.feature.settings.catalog.SettingsItem
 import com.simad.global_search.feature.settings.catalog.SettingsSlot
 import com.simad.global_search.feature.settings.catalog.SettingsText
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
+import com.simad.global_search.feature.settings.presentation.SettingsSystemAction
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.feature.settings.ui.SettingsGraph
 import com.simad.global_search.feature.settings.ui.SettingsListDestination
@@ -63,6 +68,8 @@ import com.simad.global_search.feature.settings.ui.components.SettingsListScope
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
 import com.simad.global_search.feature.settings.ui.pages.SettingsPage
+import com.simad.global_search.platform.access.AccessPurpose
+import com.simad.global_search.platform.access.SearchAccessRequest
 import com.simad.global_search.ui.theme.LocalAnimationPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -511,21 +518,80 @@ class SettingsElementUiTest {
 
     @Test
     fun revokeRequiresConfirmationAndUsesTheSelectedFolder() {
-        val folders = listOf("content://folders/first", "content://folders/second")
+        val root = "content://com.android.externalstorage.documents/tree/primary%3A"
+        val folders = listOf("${root}Pictures", "${root}Documents%2FA+B%20files")
         val events = mutableListOf<SettingsEvent>()
         displaySettings(
             page = SettingsSection.FILE_FOLDERS,
             preferences = SearchPreferences(folders = folders),
+            permissions = DevicePermissions(readableFolders = folders.toSet()),
             onEvent = events::add,
         )
-        val second = compose.onNodeWithText(folders.last())
+        val label = "Documents/A+B files"
+        compose.onNodeWithText(label).assertIsDisplayed()
+        compose.onNodeWithText(folders.last(), substring = true).assertDoesNotExist()
+        val second = compose.onNodeWithContentDescription("Remove $label from the list")
         second.performClick()
-        compose.onNodeWithText("Global Search will stop using this folder.\n\n${folders.last()}").assertIsDisplayed()
+        compose.onNodeWithText("Global Search will stop using this folder.\n\n$label").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { assertTrue(events.isEmpty()) }
 
         second.performClick()
         compose.onNodeWithText("Revoke access").performClick()
+        compose.runOnIdle { assertEquals(listOf(SettingsEvent.FolderRemoved(folders.last())), events) }
+    }
+
+    @Test
+    fun matchingPathsOnDifferentVolumesHaveDistinctRemovalActions() {
+        val root = "content://com.android.externalstorage.documents/tree/"
+        val folders = listOf("${root}primary%3ADocuments", "${root}AC12-34EF%3ADocuments")
+        val events = mutableListOf<SettingsEvent>()
+        displaySettings(
+            page = SettingsSection.FILE_FOLDERS,
+            preferences = SearchPreferences(folders = folders),
+            permissions = DevicePermissions(readableFolders = folders.toSet()),
+            onEvent = events::add,
+        )
+        compose.onNodeWithText("Internal storage", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Access granted").assertDoesNotExist()
+        for (path in listOf("Documents", "AC12-34EF / Documents")) {
+            compose
+                .onNodeWithText(path)
+                .assertIsDisplayed()
+                .assert(!hasClickAction())
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+            val remove = "Remove $path from the list"
+            compose
+                .onNodeWithContentDescription(remove)
+                .assert(hasClickAction())
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(remove)))
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
+        }
+        compose.onNodeWithContentDescription("Remove AC12-34EF / Documents from the list").performClick()
+        compose.onNodeWithText("Revoke access").performClick()
+        compose.runOnIdle { assertEquals(listOf(SettingsEvent.FolderRemoved(folders.last())), events) }
+    }
+
+    @Test
+    fun lostFolderCanBeSelectedAgainOrRemovedWhileAnotherRemainsReadable() {
+        val folders = listOf("content://provider/tree/Photos", "content://provider/tree/Notes")
+        val actions = mutableListOf<SettingsSystemAction>()
+        val events = mutableListOf<SettingsEvent>()
+        displaySettings(
+            page = SettingsSection.FILE_FOLDERS,
+            preferences = SearchPreferences(folders = folders),
+            permissions = DevicePermissions(readableFolders = setOf(folders.first())),
+            onSystemAction = actions::add,
+            onEvent = events::add,
+        )
+        compose.onNodeWithText("Access granted").assertDoesNotExist()
+        compose.onNodeWithText("No access · Select again").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(SettingsSystemAction.Access(SearchAccessRequest(SearchSource.FILES, AccessPurpose.AddFolder, folders.last()))), actions)
+            assertTrue(events.isEmpty())
+        }
+        compose.onNodeWithContentDescription("Remove Notes from the list").performClick()
+        compose.onNodeWithText("Remove from list").performClick()
         compose.runOnIdle { assertEquals(listOf(SettingsEvent.FolderRemoved(folders.last())), events) }
     }
 
@@ -541,18 +607,20 @@ class SettingsElementUiTest {
         page: SettingsSection,
         preferences: SearchPreferences = SearchPreferences(),
         targetSetting: String? = null,
+        permissions: DevicePermissions = DevicePermissions(),
+        onSystemAction: (SettingsSystemAction) -> Unit = {},
         onEvent: (SettingsEvent) -> Unit,
     ) {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.height(480.dp)) {
                     SettingsListDestination(
-                        state = SettingsUiState(preferences = preferences),
+                        state = SettingsUiState(preferences = preferences, device = DeviceData(permissions = permissions)),
                         page = SettingsGraph.definition(page) as SettingsPage.ListPage,
                         onEvent = onEvent,
                         onNavigate = {},
                         onBack = {},
-                        onSystemAction = {},
+                        onSystemAction = onSystemAction,
                         targetSetting = targetSetting,
                     )
                 }

@@ -107,7 +107,7 @@ class SettingsViewModelTest {
     @Test
     fun onlyValidServicesCanBeSavedAndDeleted() = runTest {
         val model = start()
-        val invalid = SearchService(id = "custom", title = "Custom", destination = SearchServiceDestination.Url("http://example.com/{query}"))
+        val invalid = SearchService(id = "custom", title = "Custom", destination = SearchServiceDestination.Url("ftp://example.com/{query}"))
         model.onEvent(SettingsEvent.SaveService(invalid))
         runCurrent()
         assertTrue(
@@ -115,7 +115,7 @@ class SettingsViewModelTest {
                 .none { it.id == invalid.id },
         )
 
-        val valid = invalid.copy(destination = SearchServiceDestination.Url("https://example.com/search?q={query}"), enabled = true)
+        val valid = invalid.copy(destination = SearchServiceDestination.Url("http://example.com/search?q={query}"), enabled = true)
         model.onEvent(SettingsEvent.SaveService(valid))
         model.onEvent(SettingsEvent.Opened)
         runCurrent()

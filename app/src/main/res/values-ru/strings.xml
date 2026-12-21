@@ -255,13 +255,25 @@
     <string name="claude_service_help">Копирует запрос и открывает Claude. Вставьте запрос в Claude.</string>
     <string name="edit_search_service">Изменить %1$s</string>
     <string name="search_service_editor">Сервис поиска</string>
+    <string name="clear_search_service_name">Очистить название сервиса</string>
+    <string name="clear_search_service_url">Очистить URL поиска</string>
     <string name="search_service_name">Название</string>
     <string name="search_service_url">URL поиска</string>
-    <string name="search_service_url_hint">В HTTPS-адресе поиска укажите {query} на месте поискового запроса.</string>
+    <string name="search_service_url_hint">В адресе сайта укажите {query} на месте поискового запроса.</string>
+    <string name="search_service_url_length">Сократите адрес до %1$d символов с учётом кодирования пробелов.</string>
+    <string name="search_service_url_scheme">Начните адрес с https:// или http://</string>
+    <string name="search_service_url_http">По HTTP запросы передаются без шифрования. Если сайт поддерживает HTTPS, лучше перейти на него.</string>
+    <string name="search_service_url_use_https">Перейти на HTTPS</string>
+    <string name="search_service_url_host">Проверьте имя сайта после https:// или http://</string>
+    <string name="search_service_url_credentials">Уберите имя пользователя и пароль из адреса.</string>
+    <string name="search_service_url_query">Вставьте {query} на месте поискового запроса.</string>
+    <string name="search_service_url_syntax">Проверьте, нет ли в адресе недопустимых символов или незавершённых кодов после знака процента.</string>
+    <string name="search_service_url_spaces">Чтобы сохранить адрес, замените пробелы на %20.</string>
+    <string name="search_service_url_encode_spaces">Заменить пробелы на %20</string>
     <string name="save_search_service">Сохранить</string>
     <string name="remove_search_service">Удалить</string>
     <string name="remove_search_service_message">Удалить «%1$s» из сервисов поиска?</string>
-    <string name="search_service_editor_help">Укажите HTTPS-адрес с {query} на месте запроса. Например, https://example.com/search?q={query}. Global Search автоматически ищет значок сайта.</string>
+    <string name="search_service_editor_help">Укажите адрес поиска, например https://example.com/search?q={query}. Можно использовать HTTP, но тогда поисковые запросы передаются без шифрования. Global Search загружает значки только для HTTPS-сайтов.</string>
     <string name="date_calculations">Расчёты дат</string>
     <string name="date_calculations_help">Введите запрос в основной строке поиска.\n\nПосчитать дни или недели до даты или с неё\n«сколько недель до 15 мая»\n«дней с 29 декабря»\n\nНайти разницу между датами\n«разница между 01.05.2027 и 15.05.2027»\n\nПрибавить или вычесть дни, недели, месяцы или годы\n«01.05.2027 + 3 недели»\n«через 1 месяц и 10 дней»\n«2 недели назад»\n\nУзнать день недели\n«какой день недели 01.05.2027»\n\nЕсли год опущен, «до» берёт ближайшую дату, а «с» — последнюю прошедшую.</string>
     <string name="contact_actions">Действия контакта</string>

@@ -2,14 +2,13 @@ package com.simad.global_search.feature.settings.ui.services
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -17,6 +16,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
+import com.simad.global_search.core.settings.WebTemplates
 import com.simad.global_search.feature.settings.ui.components.SettingsElement
 import com.simad.global_search.feature.settings.ui.components.SettingsElementAction
 import com.simad.global_search.feature.settings.ui.components.SettingsHelpButton
@@ -24,7 +24,8 @@ import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.feature.settings.ui.components.SettingsTextField
 import com.simad.global_search.feature.settings.ui.components.editorFooterModifier
 import com.simad.global_search.presentation.ServicePresentation
-import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AdviceAction
+import com.simad.global_search.ui.components.AdviceCard
 import com.simad.global_search.ui.components.InfoDialog
 import com.simad.global_search.ui.components.SearchServiceBadge
 import com.simad.global_search.ui.components.SettingsActions
@@ -66,14 +67,37 @@ internal fun ServiceEditor(
             SettingsHelpButton(title = title, text = stringResource(help))
         },
     ) {
-        Spacer(modifier = Modifier.weight(1f))
         Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = AppDimensions.SettingsSideInset)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsGroupGap),
+                .verticalScroll(rememberScrollState(), reverseScrolling = true),
+            verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsGroupGap, Alignment.Bottom),
         ) {
+            val problem = if (target is SearchServiceDestination.Url) draft.urlProblem else null
+            val message = when (problem?.error) {
+                WebTemplates.Error.LENGTH -> stringResource(R.string.search_service_url_length, SearchService.MAX_TEMPLATE_LENGTH)
+                WebTemplates.Error.SCHEME -> stringResource(R.string.search_service_url_scheme)
+                WebTemplates.Error.HOST -> stringResource(R.string.search_service_url_host)
+                WebTemplates.Error.CREDENTIALS -> stringResource(R.string.search_service_url_credentials)
+                WebTemplates.Error.QUERY -> stringResource(R.string.search_service_url_query)
+                WebTemplates.Error.SYNTAX -> stringResource(R.string.search_service_url_syntax)
+                WebTemplates.Error.SPACES -> stringResource(R.string.search_service_url_spaces)
+                null -> null
+            }
+            if (target is SearchServiceDestination.Url) {
+                val offerHttps = draft.httpsAlternative != null
+                val action = when {
+                    problem?.correction != null -> R.string.search_service_url_encode_spaces
+                    offerHttps -> R.string.search_service_url_use_https
+                    else -> null
+                }
+                AdviceCard(
+                    text = message ?: stringResource(if (offerHttps) R.string.search_service_url_http else R.string.search_service_url_hint),
+                    primary = action?.let { AdviceAction(stringResource(it), draft::correctUrl) },
+                )
+            }
             if (opensApp) {
                 SettingsElement(
                     title = stringResource(R.string.choose_search_app),
@@ -86,21 +110,18 @@ internal fun ServiceEditor(
                     value = draft.name,
                     onValueChange = { draft.name = it.copy(text = it.text.take(SearchService.MAX_TITLE_LENGTH)) },
                     placeholder = stringResource(R.string.search_service_name),
+                    clearDescription = stringResource(R.string.clear_search_service_name),
                     keyboardOptions = KeyboardOptions.Default,
                 )
             }
             if (target is SearchServiceDestination.Url) {
                 SettingsTextField(
                     value = draft.url,
-                    onValueChange = { draft.url = it.copy(text = it.text.take(SearchService.MAX_TEMPLATE_LENGTH)) },
+                    errorMessage = message,
+                    onValueChange = { draft.url = it },
                     placeholder = stringResource(R.string.search_service_url),
+                    clearDescription = stringResource(R.string.clear_search_service_url),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
-                AnimatedText(
-                    text = stringResource(R.string.search_service_url_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = AppDimensions.CardInset),
                 )
             }
         }

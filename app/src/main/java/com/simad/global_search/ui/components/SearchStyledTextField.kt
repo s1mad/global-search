@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -92,6 +93,7 @@ internal fun SearchStyledTextField(
             .fillMaxWidth()
             .focusRequester(focusRequester)
             .onFocusChanged { if (it.isFocused) onFocused() }
+            .then(if (label == null && value.text.isNotEmpty() && placeholder.isNotBlank()) Modifier.semantics { contentDescription = placeholder } else Modifier)
             .then(if (errorMessage == null) Modifier else Modifier.semantics { error(errorMessage) }),
         interactionSource = interactionSource,
         keyboardOptions = keyboardOptions,

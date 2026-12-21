@@ -6,7 +6,7 @@
 
 [PreferencesCodec](../../app/src/main/java/com/simad/global_search/data/preferences/PreferencesCodec.kt) читает старые поля `engine` и `engines` и прежние списки с признаком `enabled`. Неизменённые выключенные готовые сервисы остаются доступны в каталоге. Выключенные пользовательские и изменённые сервисы переходят в ранее добавленные. При обновлении сохраняются состав и порядок активного списка, ранее добавленные сервисы и выбранное число рядов. Старые настройки без числа рядов сохраняют один ряд. Резервная копия содержит оба списка и число рядов.
 
-[WebSearchProvider](../../app/src/main/java/com/simad/global_search/feature/search/providers/web/WebSearchProvider.kt) создаёт действия в порядке активного списка. [WebTemplates](../../app/src/main/java/com/simad/global_search/core/settings/WebTemplates.kt) проверяет HTTPS, наличие хоста и подстановки `{query}`, отсутствие данных пользователя в URL. Перед подстановкой провайдер кодирует запрос через `Uri.encode`.
+[WebSearchProvider](../../app/src/main/java/com/simad/global_search/feature/search/providers/web/WebSearchProvider.kt) создаёт действия в порядке активного списка. [WebTemplates](../../app/src/main/java/com/simad/global_search/core/settings/WebTemplates.kt) проверяет схему HTTP или HTTPS, наличие хоста и подстановки `{query}`, отсутствие данных пользователя в URL. Перед подстановкой провайдер кодирует запрос через `Uri.encode`.
 
 [SearchResultExecutor](../../app/src/main/java/com/simad/global_search/feature/search/execution/SearchResultExecutor.kt) выполняет действие по типу назначения.
 
@@ -21,6 +21,6 @@
 
 [WebsiteIconRepository](../../app/src/main/java/com/simad/global_search/data/web/WebsiteIconRepository.kt) читает настройки и ведёт отдельную задачу для каждого адреса сайта. При включённом источнике "Интернет" он загружает значки активных сервисов и повторяет неудачную попытку через 30 минут. Отключение источника отменяет запросы, а кэшированные значки остаются доступны в настройках.
 
-[WebsiteIconStorage](../../app/src/main/java/com/simad/global_search/data/web/WebsiteIconStorage.kt) загружает главную страницу и объявленный на ней значок или `/favicon.ico`. Запросы идут на HTTPS-адрес того же сайта без пути из шаблона, поискового запроса, параметров URL и перенаправлений. Сетевой клиент исключает локальные адреса и ограничивает размер ответа и время загрузки. Загруженный значок хранится в локальном кэше. ServiceArtwork готовит данные для отрисовки значка или монограммы.
+[WebsiteIconStorage](../../app/src/main/java/com/simad/global_search/data/web/WebsiteIconStorage.kt) загружает главную страницу и объявленный на ней значок или `/favicon.ico`. Для HTTP-шаблонов значок не загружается. Запросы идут на HTTPS-адрес того же сайта без пути из шаблона, поискового запроса, параметров URL и перенаправлений. Сетевой клиент исключает локальные адреса и ограничивает размер ответа и время загрузки. Загруженный значок хранится в локальном кэше. ServiceArtwork готовит данные для отрисовки значка или монограммы.
 
 [Сценарии сервисов](../specs/search-ui.md) · [Правила переходов в выдаче](../specs/search-motion.md).

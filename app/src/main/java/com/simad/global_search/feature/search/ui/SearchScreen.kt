@@ -243,6 +243,7 @@ internal fun SearchScreen(
                         val draft = item.draft
                         CalculationDraftSearchElement(
                             input = editor.drafts.value(draft),
+                            number = item.number,
                             response = draft.response(uiState.copiedResult, inputActions.copyDraft),
                             requestFocus = active && focusedDraft?.id == draft.id,
                             numericKeyboard = calculation.numericKeyboard,

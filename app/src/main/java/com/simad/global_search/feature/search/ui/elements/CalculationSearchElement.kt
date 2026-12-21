@@ -67,6 +67,7 @@ internal data class CalculationResponse(
 @Composable
 internal fun CalculationSearchElement(
     answer: CalculationAnswerDisplay?,
+    resultNumber: Int? = null,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     problem: String? = null,
@@ -79,6 +80,7 @@ internal fun CalculationSearchElement(
         response = CalculationResponse(answers = listOfNotNull(answer), problem = problem),
         selected = selected,
         alignment = Alignment.BottomCenter,
+        resultNumber = resultNumber,
         onCopy = { onClick },
     )
 }
@@ -91,10 +93,12 @@ internal fun CalculationResponseSurface(
     modifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
     selected: Boolean = false,
-    draft: Boolean = false,
+    draftNumber: Int? = null,
+    resultNumber: Int? = null,
     separation: Float = 1f,
     onCopy: (Int) -> (() -> Unit)?,
 ) {
+    val draft = draftNumber != null
     val problem = response.problem != null
     val colors = MaterialTheme.colorScheme
     val color by motionColorAsState(
@@ -125,8 +129,15 @@ internal fun CalculationResponseSurface(
             verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
         ) {
             displayed.answers.forEachIndexed { index, value ->
+                val number = if (displayed.answers.size > 1) index + 1 else resultNumber
                 CalculationAnswerContent(
                     answer = value,
+                    copyDescription = when {
+                        draftNumber != null && number != null -> stringResource(R.string.copy_draft_answer, number, draftNumber)
+                        draftNumber != null -> stringResource(R.string.copy_draft_result, draftNumber)
+                        number != null -> stringResource(R.string.copy_numbered_result, number)
+                        else -> stringResource(R.string.copy_result)
+                    },
                     selected = selected,
                     onClick = if (displayed == response) onCopy(index) else null,
                 )
@@ -185,6 +196,7 @@ private fun CalculationProblemContent(
 @Composable
 private fun CalculationAnswerContent(
     answer: CalculationAnswerDisplay,
+    copyDescription: String,
     selected: Boolean = false,
     onClick: (() -> Unit)?,
 ) {
@@ -236,7 +248,7 @@ private fun CalculationAnswerContent(
             }
         }
         if (answer.copied != null) {
-            CopyFeedback(copied = answer.copied, selected = selected, onCopy = onClick)
+            CopyFeedback(copyDescription = copyDescription, copied = answer.copied, selected = selected, onCopy = onClick)
         } else {
             Icon(
                 painter = painterResource(R.drawable.symbol_arrow_forward),
@@ -250,11 +262,12 @@ private fun CalculationAnswerContent(
 
 @Composable
 private fun CopyFeedback(
+    copyDescription: String,
     copied: Boolean,
     selected: Boolean,
     onCopy: (() -> Unit)?,
 ) {
-    val description = stringResource(if (copied) R.string.copied else R.string.copy_result)
+    val description = if (copied) stringResource(R.string.copied) else copyDescription
     val colors = MaterialTheme.colorScheme
     val container by motionColorAsState(
         AnimationType.TEXT,

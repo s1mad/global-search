@@ -24,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,6 +48,7 @@ internal fun SettingsPageLayout(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .semantics { paneTitle = title }
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Horizontal))
             .then(if (inputPage) Modifier.inputBottomInsets() else Modifier.imePadding()),
@@ -81,7 +85,7 @@ fun SettingsHeader(
         }
         AnimatedText(
             text = title,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.titleLarge.copy(
                 fontSize = 22.sp,
                 lineHeight = 30.sp,

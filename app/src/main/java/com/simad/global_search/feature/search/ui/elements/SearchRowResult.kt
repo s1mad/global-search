@@ -51,6 +51,7 @@ internal fun SearchRowResult(
         variant = variant,
         shape = shape,
         title = title,
+        copied = card.badge == SearchRowBadge.Copied,
         resultQuery = resultQuery,
         subtitle = card.subtitle?.localized(),
         caption = if (variant == SearchElementVariant.Row) card.caption?.localized() else null,
@@ -117,7 +118,7 @@ private fun RowBadge(
             if (menu) {
                 Icon(painterResource(icon), contentDescription = null)
             } else {
-                FileSearchBadge(icon = icon, extension = badge.extension, copied = badge.copied)
+                FileSearchBadge(icon = icon, extension = badge.extension)
             }
         }
 
@@ -131,6 +132,10 @@ private fun RowBadge(
 
         is SearchRowBadge.Text -> {
             AnimatedText(text = badge.text, style = MaterialTheme.typography.labelLarge, crossfadeKey = resultQuery)
+        }
+
+        SearchRowBadge.Copied -> {
+            Icon(painterResource(R.drawable.symbol_check), contentDescription = null)
         }
 
         SearchRowBadge.GlobalSearch -> {

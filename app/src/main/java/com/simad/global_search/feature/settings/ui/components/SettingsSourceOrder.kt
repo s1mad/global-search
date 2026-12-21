@@ -47,16 +47,34 @@ internal fun SettingsSourceOrder(
                 onCheckedChange = { onToggle(source, it) },
             ),
             modifier = Modifier.settingsTarget(item.id).fillMaxWidth().semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(moveFarther) {
-                        onMove(source, 1)
-                        true
-                    },
-                    CustomAccessibilityAction(moveCloser) {
-                        onMove(source, -1)
-                        true
-                    },
-                )
+                customActions = sourceMoveActions(order, source, moveFarther, moveCloser, onMove)
+            },
+        )
+    }
+}
+
+internal fun sourceMoveActions(
+    order: List<SearchSource>,
+    source: SearchSource,
+    moveFarther: String,
+    moveCloser: String,
+    onMove: (SearchSource, Int) -> Unit,
+): List<CustomAccessibilityAction> = buildList {
+    val index = order.indexOf(source)
+    if (index < 0) return@buildList
+    if (index < order.lastIndex) {
+        add(
+            CustomAccessibilityAction(moveFarther) {
+                onMove(source, 1)
+                true
+            },
+        )
+    }
+    if (index > 0) {
+        add(
+            CustomAccessibilityAction(moveCloser) {
+                onMove(source, -1)
+                true
             },
         )
     }

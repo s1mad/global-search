@@ -38,7 +38,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
@@ -251,7 +250,7 @@ internal fun <T : Any> ReorderRows(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.symbol_drag_handle),
-                                contentDescription = stringResource(R.string.reorder),
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }

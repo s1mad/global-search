@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -150,10 +150,11 @@ private fun AliasEditor(
                     }
                 }
             }
-            items(
-                items = draft.fields.asReversed(),
-                key = { it.id },
-            ) { field ->
+            val fields = draft.fields.asReversed()
+            itemsIndexed(
+                items = fields,
+                key = { _, field -> field.id },
+            ) { index, field ->
                 val focus = remember { FocusRequester() }
                 var isFocused by remember { mutableStateOf(false) }
                 var input by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -193,7 +194,7 @@ private fun AliasEditor(
                             },
                         ),
                     placeholder = stringResource(R.string.alias_placeholder),
-                    clearDescription = stringResource(R.string.alias_remove_field),
+                    clearDescription = stringResource(R.string.alias_remove_field, fields.size - index),
                     onClear = {
                         if (draft.fields.any { it.id == field.id }) {
                             val wasFocused = isFocused

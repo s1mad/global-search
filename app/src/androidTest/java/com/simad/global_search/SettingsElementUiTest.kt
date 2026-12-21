@@ -26,6 +26,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -132,8 +133,9 @@ class SettingsElementUiTest {
         }
 
         val source = compose.onNodeWithText("Source")
+        source.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
         source.assertIsOff()
-        compose.onNodeWithContentDescription("Reorder", useUnmergedTree = true).performTouchInput { click() }
+        compose.onNodeWithTag("reorder_handle", useUnmergedTree = true).performTouchInput { click() }
         source.assertIsOff()
         compose.onNodeWithText("Source", useUnmergedTree = true).performTouchInput { click() }
         source.assertIsOn()
@@ -313,7 +315,7 @@ class SettingsElementUiTest {
         val viewport = scroll.fetchSemanticsNode().boundsInRoot
         val handle = compose
             .onNode(
-                hasContentDescription("Reorder") and hasAnyAncestor(hasContentDescription("Edit ${moving.title}")),
+                hasTestTag("reorder_handle") and hasAnyAncestor(hasContentDescription("Edit ${moving.title}")),
                 useUnmergedTree = true,
             ).fetchSemanticsNode()
             .boundsInRoot
@@ -345,7 +347,7 @@ class SettingsElementUiTest {
         val viewport = scroll.fetchSemanticsNode().boundsInRoot
         val handle = compose
             .onNode(
-                hasContentDescription("Reorder") and hasAnyAncestor(hasContentDescription("Edit ${moving.title}")),
+                hasTestTag("reorder_handle") and hasAnyAncestor(hasContentDescription("Edit ${moving.title}")),
                 useUnmergedTree = true,
             ).fetchSemanticsNode()
             .boundsInRoot

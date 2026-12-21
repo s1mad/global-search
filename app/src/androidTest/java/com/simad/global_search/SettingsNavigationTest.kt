@@ -256,7 +256,7 @@ class SettingsNavigationTest {
                 )
             }
         }
-        compose.onNodeWithContentDescription("Reorder", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("reorder_handle", useUnmergedTree = true).assertDoesNotExist()
         val first = compose.onNodeWithContentDescription("Edit First")
         assertEquals(null, first.fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions))
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions), useUnmergedTree = true).assertCountEquals(0)
@@ -265,7 +265,7 @@ class SettingsNavigationTest {
         compose.onNodeWithContentDescription("Back").performClick()
 
         compose.runOnIdle { preferences.value = preferences.value.copy(searchServices = services) }
-        compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).assertCountEquals(2)
         val action = compose
             .onNodeWithContentDescription("Edit First")
             .fetchSemanticsNode()
@@ -281,7 +281,7 @@ class SettingsNavigationTest {
 
         val secondRow = compose.onNodeWithContentDescription("Edit Second").fetchSemanticsNode().boundsInRoot
         val firstRow = compose.onNodeWithContentDescription("Edit First").fetchSemanticsNode().boundsInRoot
-        val handles = compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true)
+        val handles = compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true)
         val handleIndex = handles.fetchSemanticsNodes().indices.minBy { index ->
             kotlin.math.abs(
                 handles[index]

@@ -130,7 +130,7 @@ class SearchFeaturesTest {
         compose.onNodeWithText("Copied").assertDoesNotExist()
         openAppSettings()
         compose.onNodeWithText("Sources & order").assertIsDisplayed().performClick()
-        compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).onFirst().assertExists()
+        compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).onFirst().assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasSetTextAction()).assertIsFocused()
@@ -145,7 +145,7 @@ class SearchFeaturesTest {
             compose.onAllNodes(fractionResult).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("123").assertIsDisplayed()
-        val add = compose.onNodeWithContentDescription("Add calculation").fetchSemanticsNode().boundsInRoot
+        val add = compose.onNodeWithContentDescription("More. Add calculation").fetchSemanticsNode().boundsInRoot
         val heading = compose.onNodeWithText("Calculator").fetchSemanticsNode().boundsInRoot
         val result = compose.onNode(fractionResult).fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertEquals(heading.center.y, add.center.y, activity.resources.displayMetrics.density)
@@ -441,7 +441,7 @@ class SearchFeaturesTest {
     fun tappingAnExistingExpressionKeepsTheKeyboardAtTheSameHeight() {
         val search = compose.onNode(hasSetTextAction())
         search.performTextReplacement("3+4")
-        val add = compose.onNodeWithContentDescription("Add calculation")
+        val add = compose.onNodeWithContentDescription("More. Add calculation")
         compose.waitUntil(5000) { add.isDisplayed() && imeVisible() }
         add.performTouchInput { click() }
         val draft = compose.onNode(hasSetTextAction() and hasContentDescription("Expression"))
@@ -553,12 +553,12 @@ class SearchFeaturesTest {
         compose.waitUntil(5000) { compose.onNodeWithText("a = 6").isDisplayed() }
 
         fun answerGap(text: String): Float {
-            val result = compose.onNode(hasAnyChild(hasText(text)) and hasAnyChild(hasContentDescription("Copy result")))
+            val result = compose.onNode(hasAnyChild(hasText(text)) and hasAnyChild(hasContentDescription("Copy result for calculation 1")))
             compose.waitUntil(5000) { result.isDisplayed() }
             return result.fetchSemanticsNode().boundsInRoot.top - draft.fetchSemanticsNode().boundsInRoot.bottom
         }
         val initialAnswerGap = answerGap("a = 6")
-        val close = compose.onNodeWithContentDescription("Remove calculation")
+        val close = compose.onNodeWithContentDescription("Remove calculation 1")
         val heading = compose.onNodeWithText("Calculator")
 
         fun gaps(): Pair<Float, Float> {
@@ -586,7 +586,7 @@ class SearchFeaturesTest {
     }
 
     private val paintedAddCalculation =
-        hasContentDescription("Add calculation") and !hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
+        hasContentDescription("More. Add calculation") and !hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
 
     @Test
     @OptIn(ExperimentalTestApi::class)
@@ -594,9 +594,9 @@ class SearchFeaturesTest {
         val original = "3+4"
         compose.onNode(hasSetTextAction()).performTextReplacement(original)
         compose.waitUntil(5000) {
-            compose.onAllNodesWithContentDescription("Add calculation").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("More. Add calculation").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription("Add calculation").performClick()
+        compose.onNodeWithContentDescription("More. Add calculation").performClick()
         val draft = compose.onNode(hasSetTextAction() and hasContentDescription("Expression"))
         draft.assertIsFocused()
         val emptyDraft = draft.fetchSemanticsNode().boundsInRoot.height
@@ -639,7 +639,7 @@ class SearchFeaturesTest {
             compose.onAllNodesWithText("a = 3\nb = 2").fetchSemanticsNodes().isNotEmpty()
         }
         draft.assertTextContains("a+b=5\na-b=1")
-        compose.onNodeWithContentDescription("Remove calculation").performClick()
+        compose.onNodeWithContentDescription("Remove calculation 1").performClick()
         compose.waitUntil(5000) {
             compose.onAllNodes(hasSetTextAction() and hasContentDescription("Expression")).fetchSemanticsNodes().isEmpty()
         }
@@ -652,7 +652,7 @@ class SearchFeaturesTest {
         compose.onNode(hasSetTextAction()).performTextReplacement(search)
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val expression = hasSetTextAction() and hasContentDescription("Expression")
-        val adding = hasContentDescription("Add calculation")
+        val adding = hasContentDescription("More. Add calculation")
         val add = compose.onNode(adding)
         compose.waitUntil(5000) { add.isDisplayed() && imeVisible() }
         add.assertTextContains(activity.getString(R.string.more_results), substring = false)
@@ -678,7 +678,7 @@ class SearchFeaturesTest {
         for (number in listOf(1, 8)) {
             reveal(draft(number))
             val answer = (number * 17).toString()
-            val copyResult = hasContentDescription("Copy result") and hasParent(hasAnyChild(hasText(answer)))
+            val copyResult = hasContentDescription("Copy result for calculation $number") and hasParent(hasAnyChild(hasText(answer)))
             compose.waitUntil(5000) { compose.onNode(copyResult).isDisplayed() }
             compose.onNode(copyResult).performClick()
             compose.runOnIdle {
@@ -692,13 +692,8 @@ class SearchFeaturesTest {
             }
         }
 
-        val middle = reveal(draft(4))
-        val aroundMiddle = compose.onAllNodesWithContentDescription("Remove calculation").fetchSemanticsNodes()
-        val middleCenter = middle.fetchSemanticsNode().boundsInRoot.top
-        val middleClose = aroundMiddle.indices.minBy { index ->
-            kotlin.math.abs(aroundMiddle[index].boundsInRoot.top - middleCenter)
-        }
-        compose.onAllNodesWithContentDescription("Remove calculation")[middleClose].performClick()
+        reveal(draft(4))
+        compose.onNodeWithContentDescription("Remove calculation 4").performClick()
         reveal(adding).assertIsEnabled()
 
         activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
@@ -1030,17 +1025,20 @@ class SearchFeaturesTest {
                 field(zeta).fetchSemanticsNode().boundsInRoot.top,
         )
 
-        fun removeName(value: String) {
+        fun removeName(
+            value: String,
+            position: Int,
+        ) {
             compose
                 .onNode(
-                    hasContentDescription("Remove field") and hasAnyAncestor(fieldMatcher(value)),
+                    hasContentDescription("Remove field $position") and hasAnyAncestor(fieldMatcher(value)),
                     useUnmergedTree = true,
                 ).performTouchInput { click() }
         }
         field("").assertIsFocused()
         val selection = TextRange(2, 4)
         field(alpha).performTouchInput { click() }.performTextInputSelection(selection)
-        removeName("Existing name")
+        removeName("Existing name", 1)
         field("Existing name").assertDoesNotExist()
         field(alpha).assertIsFocused().assert(
             SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, selection),
@@ -1064,7 +1062,7 @@ class SearchFeaturesTest {
             val bottom = root.fetchSemanticsNode().boundsInRoot.bottom - bottomInset - spacing
             kotlin.math.abs(done.fetchSemanticsNode().boundsInRoot.bottom - bottom) <= 1f
         }
-        removeName("")
+        removeName("", 3)
         field("").assertDoesNotExist()
         field(alpha).assertIsFocused().assert(
             SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, caret),
@@ -1755,7 +1753,7 @@ class SearchFeaturesTest {
         compose.runOnUiThread { activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
         compose.waitForIdle()
         compose.onNodeWithText("Search services").assertDoesNotExist()
-        compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).onFirst().assertExists()
+        compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).onFirst().assertExists()
         startAndProgress()
         compose.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -1828,7 +1826,7 @@ class SearchFeaturesTest {
         compose.runOnUiThread { activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
         compose.waitForIdle()
         compose.onNodeWithText("Search services").assertDoesNotExist()
-        compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).onFirst().assertExists()
+        compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).onFirst().assertExists()
         preview()
         compose.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -2108,14 +2106,14 @@ class SearchFeaturesTest {
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5000) {
             !imeVisible() &&
-                compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).fetchSemanticsNodes().size >= 2
+                compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).fetchSemanticsNodes().size >= 2
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(sourceLabel))
         compose.waitUntil(5000) {
-            compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true).fetchSemanticsNodes().size >= 2 &&
+            compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).fetchSemanticsNodes().size >= 2 &&
                 compose.onNodeWithText(sourceLabel).isDisplayed()
         }
-        val handles = compose.onAllNodesWithContentDescription("Reorder", useUnmergedTree = true)
+        val handles = compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true)
         val before = compose.onNodeWithText(sourceLabel).fetchSemanticsNode().boundsInRoot
         val index = handles.fetchSemanticsNodes().indices.minBy {
             kotlin.math.abs(

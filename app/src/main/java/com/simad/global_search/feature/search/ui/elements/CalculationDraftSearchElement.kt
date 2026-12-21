@@ -55,6 +55,7 @@ internal fun CalculationDraftSearchElement(
     response: DraftResponse?,
     requestFocus: Boolean,
     numericKeyboard: Boolean,
+    number: Int = 1,
     modifier: Modifier = Modifier,
     onFocus: () -> Unit,
     onInput: (TextFieldValue) -> Unit,
@@ -84,7 +85,7 @@ internal fun CalculationDraftSearchElement(
                 focusRequester = focus,
                 onFocused = onFocus,
                 placeholder = expressionLabel,
-                closeDescription = stringResource(R.string.remove_calculation),
+                closeDescription = stringResource(R.string.remove_calculation, number),
                 onClose = onRemove,
                 keyboardOptions = searchKeyboardOptions(numeric = numericKeyboard),
                 modifier = Modifier.semantics { contentDescription = expressionLabel },
@@ -102,7 +103,7 @@ internal fun CalculationDraftSearchElement(
                     ),
                     response = CalculationResponse(answers = visibleResponse.answers.map { it.display }, problem = visibleResponse.problem),
                     alignment = Alignment.TopCenter,
-                    draft = true,
+                    draftNumber = number,
                     separation = connection.separation,
                     contentModifier = Modifier.layout { measurable, constraints ->
                         val answerBlock = measurable.measure(constraints)

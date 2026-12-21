@@ -41,7 +41,7 @@ internal fun Density.iconTileHeight(iconSize: Dp): Dp = iconSize + iconTileLabel
 internal fun TileSearchElement(
     title: String,
     selected: Boolean = false,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     titleCrossfadeKey: Any? = null,
@@ -49,20 +49,26 @@ internal fun TileSearchElement(
 ) {
     val density = LocalDensity.current
     val colors = MaterialTheme.colorScheme
+    val action = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier
+            .combinedClickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+                onLongClickLabel = onLongClickLabel,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            ).semantics { semanticsSelected = selected }
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val size = iconTileSize(width = maxWidth, preferredSize = LocalIconSize.current.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(density.iconTileHeight(iconSize = size))
-                .combinedClickable(
-                    interactionSource = null,
-                    indication = null,
-                    role = Role.Button,
-                    onLongClickLabel = onLongClickLabel,
-                    onLongClick = onLongClick,
-                    onClick = onClick,
-                ).semantics { semanticsSelected = selected }
+                .then(action)
                 .padding(bottom = AppDimensions.IconTileBottomInset),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap, Alignment.Top),

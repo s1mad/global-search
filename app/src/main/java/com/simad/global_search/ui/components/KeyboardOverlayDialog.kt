@@ -3,10 +3,8 @@ package com.simad.global_search.ui.components
 import android.graphics.Color
 import android.os.Build
 import android.view.WindowManager.LayoutParams
-import android.window.OnBackInvokedCallback
-import android.window.OnBackInvokedDispatcher
 import androidx.activity.ComponentDialog
-import androidx.activity.compose.BackHandler
+import androidx.activity.addCallback
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,16 +24,15 @@ internal fun KeyboardOverlayDialog(
     val composition = rememberCompositionContext()
     val currentBack by rememberUpdatedState(onBack)
     val currentContent by rememberUpdatedState(content)
-    BackHandler(enabled = Build.VERSION.SDK_INT < 33, onBack = onBack)
     DisposableEffect(activity, composition) {
         val dialog = ComponentDialog(activity)
         val window = requireNotNull(dialog.window).apply {
             setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             clearFlags(
-                LayoutParams.FLAG_ALT_FOCUSABLE_IM or LayoutParams.FLAG_DIM_BEHIND or
+                LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_DIM_BEHIND or
                     LayoutParams.FLAG_TRANSLUCENT_STATUS or LayoutParams.FLAG_TRANSLUCENT_NAVIGATION,
             )
-            addFlags(LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            addFlags(LayoutParams.FLAG_ALT_FOCUSABLE_IM or LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             setWindowAnimations(0)
             setSoftInputMode(LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
             WindowCompat.setDecorFitsSystemWindows(this, false)
@@ -66,19 +63,10 @@ internal fun KeyboardOverlayDialog(
             setContent { currentContent() }
         }
         dialog.setContentView(view)
+        dialog.onBackPressedDispatcher.addCallback(dialog) { currentBack() }
         dialog.show()
         window.setLayout(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-        val backCallback = if (Build.VERSION.SDK_INT >= 33) {
-            OnBackInvokedCallback { currentBack() }.also { callback ->
-                activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
-            }
-        } else {
-            null
-        }
         onDispose {
-            if (Build.VERSION.SDK_INT >= 33 && backCallback != null) {
-                activity.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback)
-            }
             view.disposeComposition()
             dialog.dismiss()
         }

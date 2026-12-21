@@ -17,9 +17,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -28,6 +33,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
+import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
 import com.simad.global_search.feature.search.ui.layout.SearchElementHeight
@@ -54,6 +60,7 @@ internal fun SearchElement(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    copied: Boolean = false,
     preserveGroupShape: Boolean = false,
     shrinkSubtitleToFit: Boolean = false,
     subtitleMatches: List<IntRange> = emptyList(),
@@ -66,6 +73,7 @@ internal fun SearchElement(
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val grid = variant == SearchElementVariant.Grid
+    val copyStatus = if (copied) stringResource(R.string.copied) else null
     val container by motionColorAsState(
         AnimationType.SEARCH_RESULTS,
         targetValue = if (selected && preserveGroupShape) colors.primaryContainer else colors.searchResultColor(selected = selected),
@@ -99,13 +107,18 @@ internal fun SearchElement(
                     onClick = onClick,
                     onLongClick = onLongClick,
                     onLongClickLabel = onLongClickLabel,
-                ).semantics { this.selected = selected }
-                .padding(horizontal = AppDimensions.CardInset),
+                ).semantics {
+                    this.selected = selected
+                    if (copyStatus != null) {
+                        stateDescription = copyStatus
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                }.padding(horizontal = AppDimensions.CardInset),
             horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SearchBadge(
-                modifier = Modifier.size(AppDimensions.BadgeSize),
+                modifier = Modifier.size(AppDimensions.BadgeSize).clearAndSetSemantics {},
                 selected = selected,
                 content = leading,
             )

@@ -57,7 +57,7 @@ import com.simad.global_search.ui.theme.searchResultColor
 private val CompactLineHeight = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
     trim = LineHeightStyle.Trim.Both,
-    mode = LineHeightStyle.Mode.Minimum,
+    mode = LineHeightStyle.Mode.PerLine,
 )
 
 internal fun TextStyle.resultStyle(compact: Boolean): TextStyle = if (compact) copy(lineHeight = 1.em, lineHeightStyle = CompactLineHeight) else this

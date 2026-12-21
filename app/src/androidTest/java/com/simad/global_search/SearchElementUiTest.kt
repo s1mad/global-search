@@ -307,6 +307,11 @@ class SearchElementUiTest {
                     val letters = rows.filter { y -> (0 until pixels.width).any { x -> pixels[x, y].red > 0.8f } }
                     val bottom = pixels.height - 1 - pill.last()
                     val minimumInset = with(compose.density) { 4.dp.roundToPx() }
+                    val sides = (0 until pixels.width).filter { x -> pill.any { y -> pixels[x, y] == Color.Blue } }
+                    assertEquals(sides.first().toFloat(), (pixels.width - 1 - sides.last()).toFloat(), 1f)
+                    if (badgeHeight == 48.dp) {
+                        assertEquals(sides.first().toFloat(), bottom.toFloat(), 1f)
+                    }
                     assertTrue(bottom >= minimumInset - 1)
                     assertTrue(icon.first() >= minimumInset - 1)
                     assertEquals(icon.first().toFloat(), bottom.toFloat(), with(compose.density) { 3.dp.toPx() })

@@ -13,10 +13,10 @@ internal object AppDimensions {
     val FileTypeIconLimit = 24.dp
     val FileFormatHeightLimit = 20.dp
     val SymbolLimit = 36.dp
-    val FileFormatWidth = 38.dp
     val FileFormatHeight = 18.dp
     val FileFormatLabelWidth = 32.dp
     val FileBadgeInset = (BadgeSize - FileTypeIconSize - ItemGap - FileFormatHeight) / 2
+    val FileFormatWidth = BadgeSize - FileBadgeInset * 2
     val ResultTitleLineHeight = 24.dp
     val SearchFieldHeight = 56.dp
     val SearchEmptyHeight = 88.dp

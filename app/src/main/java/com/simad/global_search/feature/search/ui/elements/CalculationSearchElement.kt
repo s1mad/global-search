@@ -175,20 +175,21 @@ private fun CalculationProblemContent(
     compact: Boolean,
 ) {
     val typography = MaterialTheme.typography
+    val height = if (compact) AppDimensions.CalculationDraftProblemHeight else AppDimensions.CalculationProblemHeight
+    val style = if (compact) typography.bodyMedium else typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = if (compact) AppDimensions.CalculationDraftProblemHeight else AppDimensions.CalculationProblemHeight)
+            .heightIn(min = height)
             .padding(
                 horizontal = if (compact) AppDimensions.ScreenInset else AppDimensions.CalculationProblemInset,
                 vertical = AppDimensions.BottomSpacing,
             ),
         contentAlignment = Alignment.CenterStart,
     ) {
-        AnimatedText(
-            text = message,
-            style = (if (compact) typography.bodyMedium else typography.bodyLarge.copy(fontWeight = FontWeight.Medium)).resultStyle(),
-        )
+        ResultTextSpacing(message, style, height - AppDimensions.BottomSpacing * 2) { tight ->
+            AnimatedText(text = message, style = style.resultStyle(tight))
+        }
     }
 }
 
@@ -201,11 +202,11 @@ private fun CalculationAnswerContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val titleStyle = typography.bodyLarge.resultStyle().copy(
+    val titleStyle = typography.bodyLarge.copy(
         fontFamily = if (answer.monospaced) CalculatorFontFamily else typography.bodyLarge.fontFamily,
         fontWeight = FontWeight.Medium,
     )
-    val detailStyle = (if (answer.monospaced) typography.bodyMedium.copy(fontFamily = CalculatorFontFamily) else typography.bodyMedium).resultStyle()
+    val detailStyle = if (answer.monospaced) typography.bodyMedium.copy(fontFamily = CalculatorFontFamily) else typography.bodyMedium
     val detailColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
     Row(
         modifier = Modifier
@@ -220,30 +221,40 @@ private fun CalculationAnswerContent(
         horizontalArrangement = Arrangement.spacedBy(AppDimensions.BottomSpacing),
         verticalAlignment = Alignment.Top,
     ) {
-        Column(
-            modifier = Modifier.weight(1f).heightIn(min = AppDimensions.BadgeSize),
-            verticalArrangement = Arrangement.spacedBy(resultTextGap(), Alignment.CenterVertically),
-        ) {
-            CalculationAnswer(
-                title = answer.title,
-                fraction = answer.fraction,
-                titleStyle = titleStyle,
-                fractionStyle = detailStyle,
-                fractionColor = detailColor,
-            )
-            if (answer.subtitle != null) {
-                AnimatedText(
-                    text = answer.subtitle,
-                    color = detailColor,
-                    style = detailStyle,
+        ResultTextSpacing(
+            title = answer.title,
+            titleStyle = titleStyle,
+            availableHeight = AppDimensions.BadgeSize,
+            modifier = Modifier.weight(1f),
+            details = listOfNotNull(answer.fraction, answer.subtitle, answer.scientific),
+            detailStyle = detailStyle,
+            gap = AppDimensions.ItemGap,
+        ) { tight ->
+            Column(
+                modifier = Modifier.heightIn(min = AppDimensions.BadgeSize),
+                verticalArrangement = Arrangement.spacedBy(resultTextGap(tight), Alignment.CenterVertically),
+            ) {
+                CalculationAnswer(
+                    title = answer.title,
+                    fraction = answer.fraction,
+                    titleStyle = titleStyle.resultStyle(tight),
+                    fractionStyle = detailStyle.resultStyle(tight),
+                    fractionColor = detailColor,
                 )
-            }
-            if (answer.scientific != null) {
-                AnimatedText(
-                    text = answer.scientific,
-                    color = if (selected) detailColor.copy(alpha = 0.76f) else detailColor,
-                    style = detailStyle,
-                )
+                if (answer.subtitle != null) {
+                    AnimatedText(
+                        text = answer.subtitle,
+                        color = detailColor,
+                        style = detailStyle.resultStyle(tight),
+                    )
+                }
+                if (answer.scientific != null) {
+                    AnimatedText(
+                        text = answer.scientific,
+                        color = if (selected) detailColor.copy(alpha = 0.76f) else detailColor,
+                        style = detailStyle.resultStyle(tight),
+                    )
+                }
             }
         }
         if (answer.copied != null) {

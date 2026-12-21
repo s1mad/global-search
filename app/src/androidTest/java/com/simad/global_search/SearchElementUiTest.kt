@@ -35,6 +35,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.data.apps.AppEntry
@@ -127,7 +128,7 @@ class SearchElementUiTest {
     }
 
     @Test
-    fun largeResultTextClosesTheGapWithoutClippingEitherLine() {
+    fun largeResultTextKeepsNormalSpacingWhenItFitsWithoutClippingEitherLine() {
         val scale = mutableStateOf(1f)
         val variant = mutableStateOf(SearchElementVariant.Row)
         val title = "Кира"
@@ -151,7 +152,7 @@ class SearchElementUiTest {
             }
         }
         for (layout in SearchElementVariant.entries) {
-            for (size in listOf(1f, 1.5f, 2f)) {
+            for (size in listOf(1f, 1.3f, 1.5f, 2f)) {
                 compose.runOnIdle {
                     variant.value = layout
                     scale.value = size
@@ -159,7 +160,10 @@ class SearchElementUiTest {
                 val card = compose.onNodeWithTag("contact").fetchSemanticsNode().boundsInRoot
                 val name = compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                 val phone = compose.onNodeWithText(number, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-                val gap = if (size == 1f) with(compose.density) { 2.dp.toPx() } else 0f
+                val lineHeight = textLayout(title).layoutInput.style.lineHeight
+                if (size == 1f || (size <= 1.3f && layout == SearchElementVariant.Grid)) assertTrue(lineHeight.isSp)
+                if (size == 2f && layout == SearchElementVariant.Row) assertEquals(1.em, lineHeight)
+                val gap = if (lineHeight.isSp) with(compose.density) { 2.dp.toPx() } else 0f
                 assertEquals(gap, phone.top - name.bottom, 1f)
                 assertEquals(name.top - card.top, card.bottom - phone.bottom, 1f)
                 assertTrue(name.top > card.top)
@@ -203,7 +207,16 @@ class SearchElementUiTest {
 
         val compact = with(compose.density) { 72.dp.toPx() }
         assertEquals(compact, height("Map"), 1f)
+        assertTrue(
+            textLayout("Map")
+                .layoutInput.style.lineHeight.isSp,
+        )
         compose.runOnIdle { neighbor.value = long }
+        assertTrue(
+            textLayout("Map")
+                .layoutInput.style.lineHeight.isSp,
+        )
+        assertEquals(1.em, textLayout(long).layoutInput.style.lineHeight)
         assertTrue(height("Map") > compact)
         assertEquals(height(long), height("Map"), 1f)
         compose.runOnIdle { neighbor.value = "OK" }

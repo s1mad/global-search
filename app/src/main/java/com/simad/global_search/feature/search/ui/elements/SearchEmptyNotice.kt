@@ -69,6 +69,7 @@ private fun EmptyNoticeContent(
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val iconSize = scaledIconSize(AppDimensions.SearchEmptyIconSize, AppDimensions.SearchEmptyHeight)
     Column(
         modifier = modifier.fillMaxWidth().heightIn(min = AppDimensions.SearchEmptyHeight).padding(horizontal = AppDimensions.ScreenInset),
         verticalArrangement = Arrangement.spacedBy(AppDimensions.SearchEmptyContentGap, Alignment.CenterVertically),
@@ -77,15 +78,23 @@ private fun EmptyNoticeContent(
         Icon(
             painter = painterResource(if (message == R.string.search_in_progress) R.drawable.symbol_playlist_search else R.drawable.symbol_playlist_remove),
             contentDescription = null,
-            modifier = Modifier.size(scaledIconSize(AppDimensions.SearchEmptyIconSize, AppDimensions.SearchEmptyHeight)),
+            modifier = Modifier.size(iconSize),
             tint = colors.onSurfaceVariant,
         )
-        AnimatedText(
-            text = stringResource(message),
-            modifier = if (message == R.string.search_in_progress) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurface,
-            textAlign = TextAlign.Center,
-        )
+        val text = stringResource(message)
+        val style = MaterialTheme.typography.bodyLarge
+        ResultTextSpacing(
+            title = text,
+            titleStyle = style,
+            availableHeight = AppDimensions.SearchEmptyHeight - AppDimensions.SearchEmptyContentGap - iconSize,
+        ) { tight ->
+            AnimatedText(
+                text = text,
+                modifier = if (message == R.string.search_in_progress) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = style.resultStyle(tight),
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }

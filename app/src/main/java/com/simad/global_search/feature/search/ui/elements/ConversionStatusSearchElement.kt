@@ -58,9 +58,18 @@ internal fun ConversionStatusSearchElement(
             } else {
                 AppSymbol(painter = painterResource(R.drawable.symbol_info), contentDescription = null)
             }
-            Column {
-                AnimatedText(text = status.title, style = MaterialTheme.typography.bodyMedium.resultStyle())
-                status.detail?.let { AnimatedText(text = it, style = MaterialTheme.typography.bodySmall.resultStyle()) }
+            val typography = MaterialTheme.typography
+            ResultTextSpacing(
+                title = status.title,
+                titleStyle = typography.bodyMedium,
+                availableHeight = AppDimensions.ActionMinHeight,
+                details = listOfNotNull(status.detail),
+                detailStyle = typography.bodySmall,
+            ) { tight ->
+                Column {
+                    AnimatedText(text = status.title, style = typography.bodyMedium.resultStyle(tight))
+                    status.detail?.let { AnimatedText(text = it, style = typography.bodySmall.resultStyle(tight)) }
+                }
             }
         }
     }

@@ -112,7 +112,8 @@ class CalendarSearchElementUiTest {
             actions = SearchResultActions(
                 execute = { onClick(it.result) },
                 convert = { _, _ -> null },
-                browsers = { emptyList() },
+                resolveBrowsers = { emptyList() },
+                showMessage = {},
                 appInfo = {},
                 shortcut = { _, _ -> },
                 aliases = {},

@@ -47,6 +47,7 @@
     <string name="search_no_matches">Nothing found</string>
     <string name="copied">Copied</string>
     <string name="error_shortcut_unavailable">Unable to add a shortcut with this launcher</string>
+    <string name="error_no_browser">No browser available</string>
     <string name="error_open_result">Unable to open this result</string>
     <string name="clear_query">Clear query</string>
     <string name="settings_clear_field">Clear field</string>

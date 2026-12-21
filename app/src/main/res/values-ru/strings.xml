@@ -45,6 +45,7 @@
     <string name="search_no_matches">Ничего не найдено</string>
     <string name="copied">Скопировано</string>
     <string name="error_shortcut_unavailable">Не удалось добавить ярлык в этом лаунчере</string>
+    <string name="error_no_browser">Нет доступного браузера</string>
     <string name="error_open_result">Не удалось открыть результат</string>
     <string name="clear_query">Очистить запрос</string>
     <string name="settings_clear_field">Очистить поле</string>

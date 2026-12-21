@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -40,6 +39,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -111,6 +111,7 @@ import com.simad.global_search.feature.search.model.SearchResultSelection
 import com.simad.global_search.feature.search.model.SearchState
 import com.simad.global_search.feature.search.presentation.SearchEvent
 import com.simad.global_search.feature.search.presentation.SearchExpansion
+import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.feature.search.presentation.SearchTextEdit
 import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.collapseSection
@@ -133,7 +134,8 @@ import com.simad.global_search.feature.search.ui.state.SearchViewportState
 import com.simad.global_search.feature.search.ui.state.rememberSearchScreenState
 import com.simad.global_search.feature.search.ui.state.rememberSearchViewportState
 import com.simad.global_search.platform.AppIcons
-import com.simad.global_search.platform.browsersFor
+import com.simad.global_search.platform.SearchBrowser
+import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.searchPalette
 import com.simad.global_search.ui.theme.searchResultColor
 import kotlinx.coroutines.channels.Channel
@@ -148,6 +150,92 @@ import java.util.concurrent.atomic.AtomicBoolean
 @OptIn(ExperimentalTestApi::class)
 class SearchResultsGridMotionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun launchErrorStaysAboveTheFieldWhenResultsOverflow() {
+        val apps = List(21) { app(it + 1) }
+        var message by mutableStateOf<SearchMessage?>(null)
+        showSearch(
+            results = mutableStateOf(apps),
+            viewportHeight = 260.dp,
+            message = { message },
+            onExecute = { message = SearchMessage.LAUNCH_FAILED },
+        )
+        val field = bounds(hasSetTextAction())
+        val error = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.error_open_result)
+        compose.onNodeWithText(apps.first().title).performClick()
+        val text = compose
+            .onNodeWithText(error)
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        val notice = compose
+            .onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        val grid = bounds(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+        val expectedTop = grid.top + with(compose.density) { AppDimensions.CardInset.roundToPx() }
+        val positions = "grid=$grid, expectedTop=$expectedTop, notice=$notice, text=$text, field=$field"
+        assertEquals(positions, expectedTop, notice.top, 1f)
+        assertTrue(positions, text.top >= notice.top && text.bottom <= notice.bottom && notice.bottom <= field.top)
+        assertEquals(field, bounds(hasSetTextAction()))
+        compose.onNodeWithText(apps.first().title).assertIsDisplayed().assertIsSelected()
+        compose.mainClock.advanceTimeBy(6000)
+        compose.onNodeWithText(error).assertDoesNotExist()
+        compose.runOnIdle { message = null }
+        assertEquals(field, bounds(hasSetTextAction()))
+    }
+
+    @Test
+    fun dismissingTheTopNoticeKeepsTheQueryAndSelection() {
+        var message by mutableStateOf<SearchMessage?>(SearchMessage.NO_BROWSER)
+        val result = app(1)
+        showSearch(
+            results = mutableStateOf(listOf(result)),
+            message = { message },
+            onMessageDismissed = { message = null },
+            layoutDirection = { LayoutDirection.Rtl },
+            leftHanded = { true },
+        )
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val error = context.getString(R.string.error_no_browser)
+        compose.onNodeWithText(error).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.close_help)).assertIsDisplayed().performClick()
+        compose.onNodeWithText(error).assertDoesNotExist()
+        compose.onNode(hasSetTextAction() and hasText("apps")).assertIsDisplayed()
+        compose.onNodeWithText(result.title).assertIsSelected()
+        compose.runOnIdle { assertNull(message) }
+    }
+
+    @Test
+    fun repeatedFailuresRestartTheTimeoutAndLeavingSearchClearsTheNotice() {
+        var visible by mutableStateOf(true)
+        var sequence by mutableStateOf(1L)
+        var message by mutableStateOf<SearchMessage?>(SearchMessage.NO_BROWSER)
+        showSearch(
+            results = mutableStateOf(listOf(app(1))),
+            message = { message },
+            messageSequence = { sequence },
+            onMessageDismissed = { if (sequence == it) message = null },
+            visible = { visible },
+        )
+        val error = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.error_no_browser)
+        val field = bounds(hasSetTextAction())
+        compose.onNodeWithText(error).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(3000)
+        compose.runOnIdle { sequence++ }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2000)
+        compose.onNodeWithText(error).assertIsDisplayed()
+        assertEquals(field, bounds(hasSetTextAction()))
+        compose.runOnIdle { visible = false }
+        compose.runOnIdle {
+            assertNull(message)
+            visible = true
+        }
+        compose.onNodeWithText(error).assertDoesNotExist()
+    }
 
     @Test
     fun aSlowSearchReplacesTheEmptyNoticeInPlaceAndAQuickAnswerCancelsTheIndicator() {
@@ -245,7 +333,7 @@ class SearchResultsGridMotionTest {
             preferences = SearchPreferences(order = listOf(SearchSource.ACTIONS, SearchSource.SETTINGS, SearchSource.CALENDAR)),
             resultsCurrent = true,
         ).prepareSections().sections.sectionLayouts(rankStartsAtStart = true)
-        val entries = sections.gridItems(showStatus = false)
+        val entries = sections.gridItems()
         val precedingIndex = entries.indexOfFirst { it.result == preceding }
         var target: (() -> SearchCollapseTarget?)? = null
         compose.setContent {
@@ -4101,13 +4189,34 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
+    fun longPressWithoutBrowsersReportsTheMissingBrowser() {
+        val web = result(SearchSource.WEB, "Google").copy(action = ResultAction.OpenUrl("https://www.google.com/search?q=fixture"))
+        val messages = mutableListOf<SearchMessage>()
+        showSearch(
+            results = mutableStateOf(listOf(web)),
+            showMessage = { messages += it },
+            onChoice = { error("Unexpected selection: $it") },
+        )
+        compose.onNode(hasText(web.title) and hasClickAction()).performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals(listOf(SearchMessage.NO_BROWSER), messages) }
+    }
+
+    @Test
     fun theWebTileOpensItsBrowserMenuAndHandsOffTheSameUrl() {
         val url = "https://example.com/?q=fixture"
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val browser = browsersFor(context = context, uri = Uri.parse(url)).first()
+        val browser = SearchBrowser(ComponentName(context, SearchActivity::class.java), "Fixture browser")
         val web = result(SearchSource.WEB, "Web fixture").copy(action = ResultAction.OpenUrl(url))
         val actions = mutableListOf<ResultChoice>()
-        showSearch(results = mutableStateOf(listOf(web)), onChoice = { actions += it.choice })
+        showSearch(
+            results = mutableStateOf(listOf(web)),
+            onChoice = { actions += it.choice },
+            resolveBrowsers = {
+                assertEquals(url, it)
+                listOf(browser)
+            },
+            showMessage = { error("Unexpected message: $it") },
+        )
         val tile = compose.onNode(hasText(web.title) and hasClickAction())
         tile.performTouchInput { longClick() }
         compose.onNodeWithText(browser.label).assertIsDisplayed().performClick()
@@ -4156,8 +4265,14 @@ class SearchResultsGridMotionTest {
         primaryColor: Color = lightColorScheme().primary,
         backgroundColor: Color = lightColorScheme().background,
         onEvent: (SearchEvent) -> Unit = {},
+        message: () -> SearchMessage? = { null },
+        messageSequence: () -> Long = { 0L },
+        onMessageDismissed: (Long) -> Unit = {},
+        visible: () -> Boolean = { true },
         onExecute: (SearchResult) -> Unit = {},
         onChoice: (SearchResultSelection) -> Unit = {},
+        resolveBrowsers: (String) -> List<SearchBrowser> = { emptyList() },
+        showMessage: (SearchMessage) -> Unit = {},
         onAppInfo: (ComponentName) -> Unit = {},
         onRequestCalendar: () -> Unit = {},
         viewportHeight: Dp = Dp.Unspecified,
@@ -4175,6 +4290,7 @@ class SearchResultsGridMotionTest {
         editorInput: MutableStateFlow<SearchInput>? = null,
     ) {
         compose.setContent {
+            if (!visible()) return@setContent
             val queryEvents = remember { Channel<SearchEvent.QueryChanged>(Channel.UNLIMITED) }
             val handleEvent by rememberUpdatedState(onEvent)
             LaunchedEffect(queryEvents) {
@@ -4222,6 +4338,8 @@ class SearchResultsGridMotionTest {
             var expansion by remember { mutableStateOf<SearchExpansion?>(null) }
             val state = SearchUiState(
                 input = searchInput,
+                message = message(),
+                messageSequence = messageSequence(),
                 results = shown.state,
                 preferences = preferences,
                 device = DeviceData(
@@ -4254,6 +4372,7 @@ class SearchResultsGridMotionTest {
 
                         SearchScreen(
                             uiState = state,
+                            onMessageDismissed = onMessageDismissed,
                             editorInput = editorInput,
                             inputActions = SearchInputActions(
                                 editQuery = { applyQueryEdit(state.calculation.edit(it)) },
@@ -4279,7 +4398,8 @@ class SearchResultsGridMotionTest {
                                     onExecute(selection.result)
                                 },
                                 convert = { _, _ -> null },
-                                browsers = { url -> browsersFor(InstrumentationRegistry.getInstrumentation().targetContext, Uri.parse(url)) },
+                                resolveBrowsers = resolveBrowsers,
+                                showMessage = showMessage,
                                 appInfo = onAppInfo,
                                 shortcut = { _, _ -> },
                                 aliases = {},

@@ -17,14 +17,12 @@ internal data class SearchSections(
     val sections: List<SearchSection>,
     val showLoading: Boolean,
     @get:StringRes val emptyMessage: Int?,
-    val hasStatus: Boolean,
 ) {
     companion object {
         val Empty = SearchSections(
             sections = emptyList(),
             showLoading = true,
             emptyMessage = null,
-            hasStatus = false,
         )
     }
 }
@@ -194,7 +192,6 @@ internal fun SearchUiState.searchSections(
         sections = displaySections.sortedBy { it.action is SearchSectionAction.Access },
         showLoading = showLoading,
         emptyMessage = emptyMessage,
-        hasStatus = message != null,
     )
 }
 

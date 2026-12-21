@@ -45,10 +45,9 @@ internal class SearchSectionLayout(
     }
 }
 
-internal fun List<SearchSectionLayout>.gridItems(showStatus: Boolean): List<SearchGridItem> = buildList {
+internal fun List<SearchSectionLayout>.gridItems(): List<SearchGridItem> = buildList {
     add(SearchGridItem.Bottom)
     this@gridItems.forEach { addAll(it.visualItems) }
-    if (showStatus) add(SearchGridItem.Status)
 }
 
 internal val SearchGridItem.gridSpan: Int

@@ -1398,6 +1398,28 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun onlyTheCurrentFailureCanBeDismissedAndEditsClearItImmediately() = runTest {
+        val model = model(initialQuery = "camera")
+        val failure = SearchEvent.MessageShown(SearchMessage.NO_BROWSER)
+        model.onEvent(failure)
+        val first = model.uiState.value.messageSequence
+        model.onEvent(failure)
+        val second = model.uiState.value.messageSequence
+        assertTrue(second > first)
+        model.dismissMessage(first)
+        assertEquals(SearchMessage.NO_BROWSER, model.uiState.value.message)
+        model.editQuery("cameras")
+        assertNull(model.uiState.value.message)
+        runCurrent()
+        assertNull(model.uiState.value.message)
+        model.onEvent(failure)
+        model.dismissMessage(second)
+        assertEquals(SearchMessage.NO_BROWSER, model.uiState.value.message)
+        model.dismissMessage(model.uiState.value.messageSequence)
+        assertNull(model.uiState.value.message)
+    }
+
+    @Test
     fun onlySuccessfulOpenEventsRecordUsageAndEditingClearsFeedback() = runTest {
         val model = model()
         model.onEvent(SearchEvent.QueryChanged("apps: camera"))

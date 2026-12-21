@@ -150,6 +150,7 @@ internal fun SearchRoute(
         state.expansion == null && !state.calculation.workspaceVisible && !state.calculation.numericKeyboard
     SearchScreen(
         uiState = state,
+        onMessageDismissed = viewModel::dismissMessage,
         editorInput = viewModel.editorInput,
         editorModifier = editorModifier,
         onReplaceAvailable = { replace ->
@@ -198,7 +199,8 @@ internal fun SearchRoute(
                     ?.takeIf { it.conversion == result.conversion }
                     ?.let { viewModel.changeConversion(it, action) }
             },
-            browsers = { url -> browsersFor(context, url.toUri()) },
+            resolveBrowsers = { url -> browsersFor(context, url.toUri()) },
+            showMessage = { viewModel.onEvent(SearchEvent.MessageShown(it)) },
             appInfo = {
                 if (!context.openAppInfo(it.packageName)) {
                     viewModel.onEvent(SearchEvent.MessageShown(SearchMessage.LAUNCH_FAILED))

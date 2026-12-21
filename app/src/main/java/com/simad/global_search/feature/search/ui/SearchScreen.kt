@@ -2,14 +2,25 @@ package com.simad.global_search.feature.search.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -19,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -27,8 +39,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.simad.global_search.R
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.model.SearchInput
@@ -36,6 +51,7 @@ import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.CopiedResult
 import com.simad.global_search.feature.search.presentation.SearchDraft
 import com.simad.global_search.feature.search.presentation.SearchKeyboardAction
+import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.feature.search.presentation.SearchTextEdit
 import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.answerDisplay
@@ -62,6 +78,7 @@ import com.simad.global_search.feature.search.ui.state.rememberSearchGridGenerat
 import com.simad.global_search.ui.components.inputBottomInsets
 import com.simad.global_search.ui.components.rankStartsAtLayoutStart
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
+import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.MotionBox
 import com.simad.global_search.ui.theme.animationsEnabled
 import kotlinx.coroutines.channels.Channel
@@ -81,6 +98,7 @@ internal fun SearchScreen(
     onConfigureAccess: (SearchSource) -> Unit,
     editorInput: StateFlow<SearchInput>? = null,
     editorModifier: Modifier = Modifier,
+    onMessageDismissed: (Long) -> Unit = {},
     onReplaceAvailable: ((String, Boolean) -> Unit) -> Unit = {},
 ) {
     var motionReady by remember { mutableStateOf(false) }
@@ -106,7 +124,7 @@ internal fun SearchScreen(
     val layout = uiState.sections
     val rankAtStart = rankStartsAtLayoutStart(uiState.preferences.leftHanded, LocalLayoutDirection.current)
     val sections = rememberSearchSectionLayouts(layout, rankAtStart)
-    val entries = remember(sections, layout.hasStatus) { sections.gridItems(showStatus = layout.hasStatus) }
+    val entries = remember(sections) { sections.gridItems() }
     val results = remember(sections) { sections.flatMap { it.keyboardResults } }
     val primary = if (uiState.input.text.isNotBlank() && focusedDraft == null) viewport.selectedResult(results) else null
     val submit = primary?.takeIf { uiState.resultsCurrent && uiState.hasCurrentResults(it.source) }
@@ -204,7 +222,6 @@ internal fun SearchScreen(
                 active = active,
                 keyboardDismissal = keyboardDismissal,
                 fieldOverlap = if (calculation.showControls) 0 else editor.height,
-                status = uiState.message?.text,
                 emptyMessage = layout.emptyMessage,
                 onOpenSettings = onOpenSettings,
                 onConfigureAccess = onConfigureAccess,
@@ -258,11 +275,70 @@ internal fun SearchScreen(
                 onKeyboardAction = ::performKeyboardAction,
             )
         }
+        SearchResultStatus(
+            message = uiState.message,
+            sequence = uiState.messageSequence,
+            onDismissed = onMessageDismissed,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(horizontal = AppDimensions.SearchSideInset)
+                .padding(top = AppDimensions.CardInset),
+        )
     }
     viewport.FollowLayout(
         entries = entries,
         expanded = layout.sections.filter { it.expanded }.mapTo(mutableSetOf()) { it.source },
     )
+}
+
+@Composable
+internal fun SearchResultStatus(
+    message: SearchMessage?,
+    sequence: Long,
+    onDismissed: (Long) -> Unit,
+    modifier: Modifier,
+) {
+    val host = remember { SnackbarHostState() }
+    val text = message?.let { stringResource(it.text) }
+    val dismiss by rememberUpdatedState(onDismissed)
+    LaunchedEffect(sequence, text) {
+        if (text != null) {
+            try {
+                host.showSnackbar(message = text, withDismissAction = true, duration = SnackbarDuration.Short)
+            } finally {
+                dismiss(sequence)
+            }
+        }
+    }
+    SnackbarHost(hostState = host, modifier = modifier) { data ->
+        val style = MaterialTheme.typography.bodyMedium
+        val scale = with(LocalDensity.current) { style.fontSize.toDp().value / style.fontSize.value }
+        val iconSize = AppDimensions.MenuActionIconSize * scale
+        val actionSize = (iconSize + AppDimensions.CardInset * 2).coerceAtLeast(AppDimensions.ActionMinHeight)
+        Surface(
+            shape = RoundedCornerShape(actionSize / 2),
+            color = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    data.visuals.message,
+                    style = style,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = actionSize / 3, end = AppDimensions.IconTileGap)
+                        .padding(vertical = AppDimensions.CardInset),
+                )
+                IconButton(onClick = data::dismiss, modifier = Modifier.size(actionSize)) {
+                    Icon(
+                        painter = painterResource(R.drawable.symbol_close),
+                        contentDescription = stringResource(R.string.close_help),
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

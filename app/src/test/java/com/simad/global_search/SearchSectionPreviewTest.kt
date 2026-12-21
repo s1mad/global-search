@@ -292,7 +292,7 @@ class SearchSectionPreviewTest {
         prioritizeCalculations: Boolean = true,
         order: List<SearchSource> = SearchSource.entries.toList(),
     ) = layout(sections, filter, expandedResults, columns, prioritizeCalculations, order).let { layout ->
-        layout.sectionLayouts(rankStartsAtStart = true).gridItems(layout.hasStatus)
+        layout.sectionLayouts(rankStartsAtStart = true).gridItems()
     }
 
     private fun layout(

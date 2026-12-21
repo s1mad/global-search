@@ -88,7 +88,7 @@ class SearchSourceStatusTest {
         val search = state(contacts, apps).withResult(apps)
         val failure = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = IndexIssue.Unavailable)))
         assertEquals(IndexIssue.Unavailable, failure.headers().getValue(contacts).issue)
-        assertFalse(failure.layout().hasStatus)
+        assertNull(failure.message)
         assertTrue(failure.hasCurrentResults(apps))
         assertEquals(
             listOf(result(apps)),
@@ -142,7 +142,7 @@ class SearchSourceStatusTest {
         val search = state(apps, contacts, calendar, files).withResult(apps).withoutAccess()
         assertEquals(setOf(contacts, calendar, files), search.headers().filterValues { it.accessAction == SearchAccessAction.Configure }.keys)
         assertTrue(search.headers().values.all { it.issue == null })
-        assertFalse(search.layout().hasStatus)
+        assertNull(search.message)
         val home = search.copy(input = SearchInput(), results = search.results.copy(query = ""))
         assertEquals(setOf(apps, calendar), home.headers().keys)
         assertEquals(setOf(apps), home.copy(preferences = home.preferences.copy(calendarWidgetEnabled = false)).headers().keys)

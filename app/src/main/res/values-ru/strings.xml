@@ -18,10 +18,9 @@
     <string name="settings_exported">Настройки экспортированы</string>
     <string name="settings_export_failed">Не удалось экспортировать настройки</string>
     <string name="import_settings">Импорт</string>
-    <string name="settings_import_confirm">Изменятся только перечисленные настройки. История поиска сохранится.</string>
     <string name="settings_import_replace">Применить</string>
     <string name="import_review">Изменения при импорте</string>
-    <string name="import_no_changes">Настройки останутся прежними.</string>
+    <string name="import_no_changes">Настройки в файле совпадают с текущими.</string>
     <string name="import_comparison">Сейчас: %1$s\nСтанет: %2$s</string>
     <string name="import_access_changed">Доступ к папкам изменился. Настройки не применены. Проверьте обновлённый список.</string>
     <string name="import_released">Приложение отзовёт отдельные разрешения на эти папки. Доступ через родительскую папку или всю память может сохраниться.\n%1$s</string>

@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -59,13 +57,8 @@ internal fun SettingsImportPage(
                     )
                 }
             }
-            item {
-                Text(
-                    text = stringResource(if (unchanged) R.string.import_no_changes else R.string.settings_import_confirm),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = AppDimensions.CardInset).padding(bottom = AppDimensions.CardInset),
-                )
+            if (unchanged && summary.warnings.isEmpty()) {
+                item { AdviceCard(text = stringResource(R.string.import_no_changes)) }
             }
             itemsIndexed(summary.warnings) { _, warning ->
                 AdviceCard(text = warning, modifier = Modifier.padding(bottom = AppDimensions.SettingsGroupGap))

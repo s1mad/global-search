@@ -20,10 +20,9 @@
     <string name="settings_exported">Settings exported</string>
     <string name="settings_export_failed">Couldn’t export settings</string>
     <string name="import_settings">Import</string>
-    <string name="settings_import_confirm">Only the changes below will be applied. Your search history will stay on this device.</string>
     <string name="settings_import_replace">Apply</string>
     <string name="import_review">Review import</string>
-    <string name="import_no_changes">There are no settings to change.</string>
+    <string name="import_no_changes">The settings in this file match your current settings.</string>
     <string name="import_comparison">Now: %1$s\nAfter import: %2$s</string>
     <string name="import_access_changed">Folder access changed. Nothing was imported. Review the updated list.</string>
     <string name="import_released">The app will release the individual permissions below. A parent folder or access to all files may still allow access.\n%1$s</string>

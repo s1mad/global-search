@@ -1,6 +1,7 @@
 package com.simad.global_search.feature.settings.ui.pages
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.simad.global_search.R
@@ -15,6 +16,7 @@ import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.catalog.SettingsSlot
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
+import com.simad.global_search.feature.settings.ui.components.ColumnPreviewSetting
 import com.simad.global_search.feature.settings.ui.components.SettingsElementAction
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.SettingsSourceOrder
@@ -102,25 +104,43 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
                 }
             },
         )
-        ResultColumns.editableSources.forEach { source ->
-            val setting = when (source) {
-                SearchSource.CONTACTS -> SettingId.CONTACT_COLUMNS
-                SearchSource.FILES -> SettingId.FILE_COLUMNS
-                SearchSource.SMS -> SettingId.SMS_COLUMNS
-                SearchSource.SETTINGS -> SettingId.SETTING_COLUMNS
-                SearchSource.ACTIONS -> SettingId.COMMAND_COLUMNS
-                else -> return@forEach
+    }
+    dynamicBlock { bindings ->
+        if (bindings.preferences.resultColumns.commonCount == null) {
+            settingsBlock(key = "mixedColumns", separated = true) {
+                AnimatedText(
+                    text = stringResource(R.string.column_mixed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = AppDimensions.ScreenInset, vertical = AppDimensions.SettingsControlInset),
+                )
             }
-            val range = ResultColumns.range
+        }
+    }
+    settingsGroup(separated = true, singleChoice = true) {
+        for ((setting, count) in listOf(SettingId.ONE_COLUMN to 1, SettingId.TWO_COLUMNS to 2)) {
             this += SettingsRow(
                 item = SettingsCatalog.item(setting.id),
                 action = {
-                    SettingsElementAction.Switch(preferences.resultColumns.forSource(source) == range.last) { checked ->
-                        onEvent(SettingsEvent.Columns(source = source, count = if (checked) range.last else range.first))
+                    SettingsElementAction.Radio(selected = preferences.resultColumns.commonCount == count) {
+                        onEvent(SettingsEvent.AllColumns(count))
                     }
                 },
             )
         }
+    }
+    ResultColumns.settingBySource.forEach { (source, setting) ->
+        val item = SettingsCatalog.item(setting.id)
+        settingsBlock(key = item.id, separated = true, targets = listOf(item)) {
+            ColumnPreviewSetting(
+                item = item,
+                source = source,
+                count = preferences.resultColumns.forSource(source),
+                onChange = { onEvent(SettingsEvent.Columns(source, it)) },
+            )
+        }
+    }
+    settingsGroup(separated = true) {
         this += SettingsRow(SettingsCatalog.item(SettingId.LANGUAGES.id))
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.FUZZY.id),

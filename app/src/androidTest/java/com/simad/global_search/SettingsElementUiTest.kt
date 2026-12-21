@@ -37,9 +37,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.AnimationType
+import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
@@ -79,6 +81,71 @@ import org.junit.Test
 
 class SettingsElementUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun openingColumnSettingsRevealsTheWholePreview() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        displaySettings(
+            page = SettingsSection.SEARCH,
+            preferences = SearchPreferences(resultColumns = ResultColumns(contacts = 1)),
+            targetSetting = SettingId.CONTACT_COLUMNS.id,
+            onEvent = {},
+        )
+        val description = context.getString(R.string.column_preview_one, context.getString(SearchSource.CONTACTS.title))
+        val setting = compose.onNodeWithText(context.getString(R.string.contact_columns)).assertIsDisplayed().fetchSemanticsNode()
+        val preview = compose.onNodeWithContentDescription(description).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(setting.size.height.toFloat(), setting.boundsInRoot.height, 1f)
+        assertEquals(preview.size.height.toFloat(), preview.boundsInRoot.height, 1f)
+        assertTrue(setting.boundsInRoot.bottom <= preview.boundsInRoot.top)
+    }
+
+    @Test
+    fun commonColumnChoicesReflectMixedAndIndividualSettings() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences = mutableStateOf(SearchPreferences(resultColumns = ResultColumns(contacts = 1)))
+        compose.setContent {
+            MaterialTheme {
+                SettingsListDestination(
+                    state = SettingsUiState(preferences = preferences.value),
+                    page = SettingsGraph.definition(SettingsSection.SEARCH) as SettingsPage.ListPage,
+                    onEvent = { event ->
+                        if (event is SettingsEvent.PreferenceChange) preferences.value = SettingsChanges.apply(preferences.value, event)
+                    },
+                    onNavigate = {},
+                    onBack = {},
+                    onSystemAction = {},
+                    targetSetting = null,
+                )
+            }
+        }
+
+        fun row(label: Int) = context.getString(label).let { text ->
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(text))
+            compose.onNodeWithText(text)
+        }
+
+        fun preview(
+            source: SearchSource,
+            label: Int,
+        ) {
+            val text = context.getString(label, context.getString(source.title))
+            compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription(text))
+            compose.onNodeWithContentDescription(text).assertIsDisplayed()
+        }
+
+        row(R.string.column_mixed).assertIsDisplayed()
+        preview(SearchSource.CONTACTS, R.string.column_preview_one)
+        preview(SearchSource.FILES, R.string.column_preview_two)
+        row(R.string.all_one_column).assertIsNotSelected()
+        row(R.string.all_two_columns).assertIsNotSelected().performClick()
+        row(R.string.all_two_columns).assertIsSelected()
+        row(R.string.contact_columns).assertIsOn().performClick()
+        row(R.string.all_two_columns).assertIsNotSelected()
+        row(R.string.all_one_column).assertIsNotSelected().performClick()
+        row(R.string.all_one_column).assertIsSelected()
+        row(R.string.sms_columns).assertIsOff()
+        ResultColumns.editableSources.forEach { preview(it, R.string.column_preview_one) }
+    }
 
     @Test
     fun switchAndRowTapsTriggerSeparateActions() {

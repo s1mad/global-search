@@ -26,6 +26,18 @@ import org.junit.Test
 
 class SettingsExportCompatibilityTest {
     @Test
+    fun columnSuggestionDismissalsPersistAndAreOptionalInEarlierExports() {
+        val settings = PreferencesCodec.decodeSettings(null).copy(resultColumns = ResultColumns(actions = 1))
+        val dismissed = settings.copy(columnSuggestionDismissed = true)
+        val exported = PreferencesCodec.encodeSettings(dismissed)
+        assertEquals(SettingsImport.Ready(dismissed), PreferencesCodec.decodeImportedSettings(exported))
+        val legacy = JsonObject(Json.parseToJsonElement(exported).jsonObject - "columnSuggestionDismissed")
+        assertEquals(SettingsImport.Ready(settings), PreferencesCodec.decodeImportedSettings(legacy.toString()))
+        val patched = PreferencesCodec.patchSettings(legacy, settings, dismissed)
+        assertEquals(dismissed, PreferencesCodec.decodeSettings(patched.toString()))
+    }
+
+    @Test
     fun rejectsVersionOneAndUnversionedExportsEvenWhenTheyContainAllCurrentFields() {
         val defaults = PreferencesCodec.decodeSettings(null)
         val configured = defaults.copy(historyEnabled = false, aliases = mapOf("example" to listOf("Example")), webRows = 1)

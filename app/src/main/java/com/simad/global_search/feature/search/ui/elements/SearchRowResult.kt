@@ -88,7 +88,7 @@ internal fun SearchRowResult(
 }
 
 @Composable
-private fun SearchCardText.localized(): String = when (this) {
+internal fun SearchCardText.localized(): String = when (this) {
     is SearchCardText.Plain -> {
         text
     }
@@ -114,7 +114,7 @@ private fun SearchCardText.localized(): String = when (this) {
 }
 
 @Composable
-private fun RowBadge(
+internal fun RowBadge(
     badge: SearchRowBadge,
     menu: Boolean = false,
     resultQuery: String? = null,

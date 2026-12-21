@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.feature.search.execution.ContactMenuChoices
 import com.simad.global_search.feature.search.execution.ExecutionResult
@@ -184,6 +185,10 @@ internal fun SearchRoute(
         ),
         onExpandSection = viewModel::expandSection,
         onCollapseSection = viewModel::collapseSection,
+        columnActions = ColumnSuggestionActions(
+            open = { source -> onNavigateToSettings(ResultColumns.settingBySource.getValue(source).id) },
+            dismiss = viewModel::dismissColumnSuggestion,
+        ),
         screenState = screenState,
         active = screenActive,
         onSubmitResult = { result ->

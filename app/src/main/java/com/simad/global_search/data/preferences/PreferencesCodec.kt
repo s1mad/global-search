@@ -40,7 +40,7 @@ internal object PreferencesCodec {
     private const val SERVICE_RECOVERY = "searchServiceRecovery"
     private val serviceListKeys = listOf("searchServices", "previousSearchServices")
     private val defaults by lazy { SearchPreferences(searchServices = SearchServiceCatalog.defaults) }
-    private val requiredExportFields by lazy { settingsFields(defaults) }
+    private val requiredExportFields by lazy { settingsFields(defaults) - "columnSuggestionDismissed" }
     private val requiredServiceFields = setOf("id", "title", "handoff", "enabled")
 
     fun encodeSettings(value: SearchPreferences): String = encodeDocument(

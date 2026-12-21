@@ -63,6 +63,7 @@ internal fun SearchResultsGrid(
     onAddDraft: () -> Unit,
     onExpandSection: (SearchSource) -> Unit,
     onCollapseSection: (SearchSource) -> Boolean,
+    columnActions: ColumnSuggestionActions? = null,
     modifier: Modifier = Modifier,
     content: @Composable (SearchGridItem, Modifier) -> Unit,
 ) {
@@ -104,6 +105,7 @@ internal fun SearchResultsGrid(
             val renderedSections = sections.map { section ->
                 val source = section.header.source
                 section.content(
+                    columnActions = columnActions,
                     onConfigureAccess = { onConfigureAccess(source) },
                     onAddDraft = onAddDraft,
                     onExpand = {

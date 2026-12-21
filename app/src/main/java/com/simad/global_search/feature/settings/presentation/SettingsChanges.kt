@@ -145,6 +145,10 @@ object SettingsChanges {
             value.copy(webRows = AppGrid.rows(value = change.count))
         }
 
+        is SettingsEvent.AllColumns -> {
+            value.copy(resultColumns = value.resultColumns.withAllColumns(change.count))
+        }
+
         is SettingsEvent.Columns -> {
             value.copy(resultColumns = value.resultColumns.withColumns(source = change.source, count = change.count))
         }

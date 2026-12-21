@@ -60,6 +60,7 @@ internal fun SearchGridItem.geometry(): SearchItemGeometry {
         else -> SearchItemHeight.Measured
     }
     val top = when (this) {
+        SearchGridItem.ColumnSuggestion -> ExtraResultSectionGap
         is SearchGridItem.Header -> ExtraResultSectionGap.takeIf { sectionGapAbove }
         is SearchGridItem.EndCollapse -> ExtraResultSectionGap.takeIf { sectionGapAbove }
         else -> null

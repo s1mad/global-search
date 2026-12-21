@@ -30,6 +30,28 @@ import org.junit.Test
 
 class SearchSectionPreviewTest {
     @Test
+    fun columnSuggestionIsASeparateFullWidthItemBelowTheSectionWithoutChangingKeyboardOrder() {
+        val files = results(SearchSource.FILES, 3)
+        val sms = results(SearchSource.SMS, 2)
+        val layout = layout(mapOf(SearchSource.FILES to files, SearchSource.SMS to sms))
+        for (start in listOf(true, false)) {
+            val sections = layout.sectionLayouts(start, suggestion = SearchSource.FILES)
+            val fileSection = sections.single { it.section.source == SearchSource.FILES }
+            assertEquals(files, fileSection.keyboardResults)
+            assertEquals(SearchGridItem.ColumnSuggestion, fileSection.visualItems.first())
+            assertEquals(
+                AppGrid.COLUMNS,
+                fileSection.visualItems
+                    .first()
+                    .geometry()
+                    .span,
+            )
+            assertEquals(1, sections.gridItems().count { it == SearchGridItem.ColumnSuggestion })
+            assertEquals(layout.sectionLayouts(start).gridItems(), sections.gridItems().filterNot { it == SearchGridItem.ColumnSuggestion })
+        }
+    }
+
+    @Test
     fun mirroringAPartialRowKeepsTheKeyboardOrder() {
         val apps = results(SearchSource.APPS, 6)
         val layout = layout(sections = mapOf(SearchSource.APPS to apps))

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -43,6 +44,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -97,6 +99,7 @@ internal fun SearchScreen(
     inputActions: SearchInputActions,
     onExpandSection: (SearchSource) -> Unit,
     onCollapseSection: (SearchSource) -> Boolean,
+    columnActions: ColumnSuggestionActions? = null,
     screenState: SearchScreenState,
     active: Boolean,
     resultActions: SearchResultActions,
@@ -132,7 +135,14 @@ internal fun SearchScreen(
 
     val layout = uiState.sections
     val rankAtStart = rankStartsAtLayoutStart(uiState.preferences.leftHanded, LocalLayoutDirection.current)
-    val sections = rememberSearchSectionLayouts(layout, rankAtStart)
+    var gridWidth by remember { mutableIntStateOf(0) }
+    val width = gridWidth - with(LocalDensity.current) { AppDimensions.SearchSideInset.roundToPx() } * 2
+    val suggestion = if (columnActions != null && width > 0) {
+        layout.sections.firstOrNull { it.canSuggestSingleColumn && needsSingleColumn(it.items, width) }?.source
+    } else {
+        null
+    }
+    val sections = rememberSearchSectionLayouts(layout, rankAtStart, suggestion)
     val entries = remember(sections) { sections.gridItems() }
     val results = remember(sections) { sections.flatMap { it.keyboardResults } }
     val primary = viewport.rememberSelectedResult(results).takeIf { focusedDraft == null }
@@ -264,7 +274,8 @@ internal fun SearchScreen(
                 onAddDraft = { inputActions.addDraft()?.let { viewport.scrollToKey(SearchGridItem.Draft(it).key()) } },
                 onExpandSection = onExpandSection,
                 onCollapseSection = onCollapseSection,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                columnActions = columnActions,
+                modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { gridWidth = it.width },
             ) { entry, modifier ->
                 SearchGridContent(
                     entry = entry,

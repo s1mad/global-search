@@ -15,6 +15,7 @@ internal class SearchSectionLayout(
     val header: SearchGridItem.Header,
     val footer: SearchGridItem.EndCollapse?,
     val section: SearchSection,
+    showColumnSuggestion: Boolean,
     rankStartsAtStart: Boolean,
     placeRows: (List<SearchGridItem>) -> List<SearchGridItem>,
 ) {
@@ -32,6 +33,7 @@ internal class SearchSectionLayout(
         keyboardResults = events?.map { it.value } ?: results.map { it.result }
         visualItems = placeRows(
             buildList {
+                if (showColumnSuggestion) add(SearchGridItem.ColumnSuggestion)
                 footer?.let(::add)
                 if (events != null) {
                     addAll(events)
@@ -168,6 +170,7 @@ private fun calendarRows(
 
 internal fun SearchSections.sectionLayouts(
     rankStartsAtStart: Boolean,
+    suggestion: SearchSource? = null,
     placeRows: (SearchSection, List<SearchGridItem>) -> List<SearchGridItem> = { _, items -> items },
 ): List<SearchSectionLayout> = sections.mapIndexed { index, section ->
     val next = sections.getOrNull(index + 1)
@@ -183,6 +186,7 @@ internal fun SearchSections.sectionLayouts(
         ),
         footer = SearchGridItem.EndCollapse(source = source, sectionGapAbove = index > 0).takeIf { section.collapseAtEnd },
         section = section,
+        showColumnSuggestion = source == suggestion,
         rankStartsAtStart = rankStartsAtStart,
         placeRows = { placeRows(section, it) },
     )

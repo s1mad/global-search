@@ -42,6 +42,7 @@ internal data class SearchSection(
     val origin: SearchResultOrigin? = null,
     val expansionCount: Int = 0,
     val pending: Boolean = false,
+    val canSuggestSingleColumn: Boolean = false,
 )
 
 internal sealed interface SearchSectionAction {
@@ -185,6 +186,7 @@ internal fun SearchUiState.searchSections(
             collapseAtEnd = isExpanded && !more && items.size > MAX_ROWS_BEFORE_END_COLLAPSE * columns,
             origin = this.sources[source]?.origin,
             expansionCount = if (isExpanded) expandedResults.getOrDefault(source, 0) else 0,
+            canSuggestSingleColumn = enabled && preferences.canSuggestSingleColumn(source),
             pending = this.sources[source]?.phase == SearchProviderPhase.Pending,
         )
     }

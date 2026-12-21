@@ -81,7 +81,7 @@ internal fun SearchElement(
     shape: SearchElementShape,
     title: String,
     subtitle: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     copied: Boolean = false,
@@ -130,18 +130,25 @@ internal fun SearchElement(
         Row(
             modifier = Modifier
                 .resultHeight(titleStyle, subtitleStyle, title, subtitle, caption != null, neighborTitle, neighborSubtitle)
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    onLongClickLabel = onLongClickLabel,
-                ).semantics {
-                    this.selected = selected
-                    if (copyStatus != null) {
-                        stateDescription = copyStatus
-                        liveRegion = LiveRegionMode.Polite
-                    }
-                }.padding(horizontal = AppDimensions.CardInset),
+                .then(
+                    if (onClick == null) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .combinedClickable(
+                                role = Role.Button,
+                                onClick = onClick,
+                                onLongClick = onLongClick,
+                                onLongClickLabel = onLongClickLabel,
+                            ).semantics {
+                                this.selected = selected
+                                if (copyStatus != null) {
+                                    stateDescription = copyStatus
+                                    liveRegion = LiveRegionMode.Polite
+                                }
+                            }
+                    },
+                ).padding(horizontal = AppDimensions.CardInset),
             horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -246,7 +253,7 @@ private fun SearchElementCaption(
     )
 }
 
-private val MinimumSubtitleSize = 10.sp
+internal val MinimumSubtitleSize = 10.sp
 private val SubtitleSizeStep = 0.5.sp
 
 @Composable

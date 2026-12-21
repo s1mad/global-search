@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.AnimatedText
@@ -32,14 +33,17 @@ import com.simad.global_search.ui.theme.animationsEnabled
 import androidx.compose.ui.semantics.selected as semanticsSelected
 import androidx.compose.ui.text.font.lerp as lerpWeight
 
-internal val IconTileLabelLineHeight = 16.sp
+private val IconTileLabelSize = 12.sp
+private val IconTileLineHeight = (16f / 12f).em
 
 internal fun iconTileSize(
     width: Dp,
     preferredSize: Dp,
 ): Dp = (width - AppDimensions.IconTileGap).coerceIn(0.dp, preferredSize)
 
-private fun Density.iconTileLabelHeight(): Dp = IconTileLabelLineHeight.toDp().coerceAtLeast(AppDimensions.IconTileLabelHeight)
+internal fun Density.iconTileLineHeight(): Dp = IconTileLabelSize.toDp() * IconTileLineHeight.value
+
+private fun Density.iconTileLabelHeight(): Dp = (iconTileLineHeight() + AppDimensions.ItemGap).coerceAtLeast(AppDimensions.IconTileLabelHeight)
 
 internal fun Density.iconTileHeight(iconSize: Dp): Dp = iconSize + iconTileLabelHeight() + AppDimensions.ItemGap + AppDimensions.IconTileBottomInset
 
@@ -91,8 +95,8 @@ internal fun TileSearchElement(
                 crossfadeKey = titleCrossfadeKey,
                 modifier = Modifier.fillMaxWidth().height(density.iconTileLabelHeight()).padding(top = AppDimensions.ItemGap),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    lineHeight = IconTileLabelLineHeight,
-                    fontSize = 12.sp,
+                    lineHeight = IconTileLineHeight,
+                    fontSize = IconTileLabelSize,
                     fontWeight = lerpWeight(FontWeight.Medium, FontWeight.SemiBold, selection),
                     letterSpacing = 0.sp,
                 ),

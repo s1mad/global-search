@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.ContextWrapper
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.database.StaleDataException
 import android.net.Uri
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,21 +14,63 @@ import com.simad.global_search.R
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 @SdkSuppress(minSdkVersion = 29)
 class CalendarDataSourceTest {
-    @Test
-    fun readsSelectedEventsWithRangeAndMapsTheirDetails() = runBlocking {
-        val provider = RecordingProvider()
+    private fun dataSource(provider: RecordingProvider): CalendarDataSource {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
         val resolver = ContentResolver.wrap(provider)
         val context = object : ContextWrapper(base) {
             override fun getContentResolver(): ContentResolver = resolver
         }
+        return CalendarDataSource(context)
+    }
+
+    @Test
+    fun retriesAMissingCursorAndClosesTheRecoveredCursor() = runBlocking {
+        val provider = RecordingProvider(missingCursors = 1)
+        val events = dataSource(provider).readEvents(100, 500, mapOf(7L to DeviceCalendar(7, "Work", "account", 42))) { true }
+        assertEquals(2, provider.calls)
+        assertEquals(listOf(123L, 124L), events.map { it.eventId })
+        assertTrue(requireNotNull(provider.cursor).isClosed)
+    }
+
+    @Test
+    fun aStaleCursorDoesNotDuplicateRowsFromTheFailedRead() = runBlocking {
+        val provider = RecordingProvider(staleAfterFirstRow = true)
+        val events = dataSource(provider).readEvents(100, 500, mapOf(7L to DeviceCalendar(7, "Work", "account", 42))) { true }
+        assertEquals(2, provider.calls)
+        assertEquals(listOf(123L, 124L), events.map { it.eventId })
+        assertTrue(requireNotNull(provider.staleCursor).isClosed)
+        assertTrue(requireNotNull(provider.cursor).isClosed)
+    }
+
+    @Test
+    fun anEmptyCalendarCursorIsClosedWithoutRetrying() = runBlocking {
+        val provider = RecordingProvider(empty = true)
+        assertTrue(dataSource(provider).readCalendars().isEmpty())
+        assertEquals(1, provider.calls)
+        assertTrue(requireNotNull(provider.cursor).isClosed)
+    }
+
+    @Test
+    fun persistentCalendarFailureStopsAfterOneRetry() = runBlocking {
+        val provider = RecordingProvider(missingCursors = 3)
+        val result = runCatching { dataSource(provider).readCalendars() }
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertEquals(2, provider.calls)
+    }
+
+    @Test
+    fun readsSelectedEventsWithRangeAndMapsTheirDetails() = runBlocking {
+        val provider = RecordingProvider()
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
         val calendar = DeviceCalendar(7, "Work", "account", 42)
 
-        val events = CalendarDataSource(context).readEvents(
+        val events = dataSource(provider).readEvents(
             from = 100,
             to = 500,
             selected = linkedMapOf(7L to calendar, 11L to DeviceCalendar(11, "Other", "other", 3)),
@@ -55,7 +98,14 @@ class CalendarDataSourceTest {
         assertEquals("calendar:123:150", events.single().id)
     }
 
-    private class RecordingProvider : ContentProvider() {
+    private class RecordingProvider(
+        private val missingCursors: Int = 0,
+        private val empty: Boolean = false,
+        private val staleAfterFirstRow: Boolean = false,
+    ) : ContentProvider() {
+        var staleCursor: Cursor? = null
+        var calls = 0
+        var cursor: Cursor? = null
         var uri: Uri? = null
         var projection: Array<out String>? = null
         var selection: String? = null
@@ -70,13 +120,25 @@ class CalendarDataSourceTest {
             selection: String?,
             selectionArgs: Array<out String>?,
             sortOrder: String?,
-        ): Cursor {
+        ): Cursor? {
+            calls++
+            if (calls <= missingCursors) return null
             this.uri = uri
             this.projection = projection
             this.selection = selection
             this.selectionArgs = selectionArgs
             this.sortOrder = sortOrder
-            return MatrixCursor(requireNotNull(projection)).apply {
+            return object : MatrixCursor(requireNotNull(projection)) {
+                override fun getLong(column: Int): Long {
+                    if (staleAfterFirstRow && calls == 1 && position == 1) {
+                        staleCursor = this
+                        throw StaleDataException()
+                    }
+                    return super.getLong(column)
+                }
+            }.apply {
+                cursor = this
+                if (empty) return@apply
                 addRow(arrayOf<Any>(123L, 150L, 200L, "", 1, 7L, "Office", "description"))
                 addRow(arrayOf<Any>(124L, 160L, 210L, "Filtered", 0, 7L, "Excluded", ""))
                 addRow(arrayOf<Any>(125L, 170L, 220L, "Unknown", 0, 99L, "Office", ""))

@@ -7,6 +7,7 @@ import com.simad.global_search.core.search.SearchNormalizer
 import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.startup.InitialDraw
 import com.simad.global_search.data.index.IndexIssue
+import com.simad.global_search.data.index.readProvider
 import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.data.preferences.fileIndex
 import com.simad.global_search.di.ApplicationScope
@@ -156,7 +157,7 @@ class FilesRepository
                             parent,
                         )
                         context.contentResolver
-                            .query(
+                            .readProvider(
                                 children,
                                 arrayOf(
                                     DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -164,15 +165,13 @@ class FilesRepository
                                     DocumentsContract.Document.COLUMN_MIME_TYPE,
                                     DocumentsContract.Document.COLUMN_LAST_MODIFIED,
                                 ),
-                                null,
-                                null,
-                                null,
-                            )?.use { cursor ->
+                            ) { cursor, signal ->
                                 while (cursor.moveToNext() && results.size < 5000) {
-                                    currentCoroutineContext().ensureActive()
+                                    signal.throwIfCanceled()
                                     val id = cursor.getString(0) ?: continue
                                     val name = cursor.getString(1) ?: continue
                                     val mime = cursor.getString(2) ?: "application/octet-stream"
+                                    val modified = cursor.getLong(3).takeIf { it > 0 }
                                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                                         directories.add(id)
                                     } else if (provider.includeFile(id)) {
@@ -190,7 +189,7 @@ class FilesRepository
                                             name = name,
                                             mime = mime,
                                             root = folder,
-                                            modified = cursor.getLong(3).takeIf { it > 0 },
+                                            modified = modified,
                                             content = content,
                                             contentTerms = if (content.isEmpty()) "" else SearchNormalizer.normalize(content).normalized,
                                         )

@@ -79,7 +79,7 @@ data class SearchService(
             enabled = true,
             title = title.trim().take(MAX_TITLE_LENGTH),
             destination = when (val target = destination) {
-                is SearchServiceDestination.Url -> target.copy(template = target.template.trim().take(MAX_TEMPLATE_LENGTH))
+                is SearchServiceDestination.Url -> target.copy(template = target.template.trim())
                 else -> target
             },
         )

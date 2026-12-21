@@ -10,10 +10,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceCatalog
 import com.simad.global_search.core.settings.SearchServiceDestination
+import com.simad.global_search.core.settings.WebTemplates
 import com.simad.global_search.feature.settings.navigation.ServiceEditorDestination
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
@@ -37,6 +39,23 @@ internal class ServiceEditorDraft(
 
     val opensApp: Boolean
         get() = target is SearchServiceDestination.App
+
+    val urlProblem: WebTemplates.Problem?
+        get() = url.text
+            .trim()
+            .takeIf { it.isNotEmpty() }
+            ?.let(WebTemplates::problem)
+
+    val httpsAlternative: String?
+        get() = url.text
+            .trim()
+            .takeIf { it.startsWith("http://") && it.length < SearchService.MAX_TEMPLATE_LENGTH && urlProblem == null }
+            ?.replaceFirst("http://", "https://")
+
+    fun correctUrl() {
+        val corrected = urlProblem?.correction ?: httpsAlternative ?: return
+        url = TextFieldValue(corrected, TextRange(corrected.length))
+    }
 
     val service: SearchService
         get() = (original ?: SearchService(id = id, title = "", destination = target)).edit(

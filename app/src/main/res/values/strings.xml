@@ -255,13 +255,25 @@
     <string name="claude_service_help">Copies the query and opens Claude. Paste the query there.</string>
     <string name="edit_search_service">Edit %1$s</string>
     <string name="search_service_editor">Search service</string>
+    <string name="clear_search_service_name">Clear service name</string>
+    <string name="clear_search_service_url">Clear search URL</string>
     <string name="search_service_name">Name</string>
     <string name="search_service_url">Search URL</string>
-    <string name="search_service_url_hint">Use an HTTPS search URL with {query} where the search text goes.</string>
+    <string name="search_service_url_hint">Put {query} where the search text goes in the URL.</string>
+    <string name="search_service_url_length">Shorten the URL to %1$d characters or fewer after encoding spaces.</string>
+    <string name="search_service_url_scheme">Start the URL with https:// or http://</string>
+    <string name="search_service_url_http">HTTP sends your searches without encryption. Use HTTPS if the site supports it.</string>
+    <string name="search_service_url_use_https">Switch to HTTPS</string>
+    <string name="search_service_url_host">Enter a valid website address after the scheme.</string>
+    <string name="search_service_url_credentials">Remove the username and password from the URL.</string>
+    <string name="search_service_url_query">Add {query} where the search text goes.</string>
+    <string name="search_service_url_syntax">Check the URL for invalid characters or incomplete percent escapes.</string>
+    <string name="search_service_url_spaces">Replace spaces with %20 to save this URL.</string>
+    <string name="search_service_url_encode_spaces">Replace spaces with %20</string>
     <string name="save_search_service">Save</string>
     <string name="remove_search_service">Delete</string>
     <string name="remove_search_service_message">Delete %1$s from search services?</string>
-    <string name="search_service_editor_help">Use an HTTPS search URL containing {query}, for example https://example.com/search?q={query}. Global Search looks for a website icon automatically.</string>
+    <string name="search_service_editor_help">Enter a search URL such as https://example.com/search?q={query}. HTTP also works, but sends your searches without encryption. Global Search only looks up icons for HTTPS sites.</string>
     <string name="date_calculations">Date calculations</string>
     <string name="date_calculations_help" tools:ignore="TypographyDashes">Enter a date calculation in the main search field.\n\nCount days or weeks until or since a date\n“weeks until May 15”\n“days since December 29”\n\nFind the difference between two dates\n“days between 2027-05-01 and 2027-05-15”\n\nAdd or subtract days, weeks, months or years\n“2027-05-01 + 3 weeks”\n“in 1 month and 10 days”\n“2 weeks ago”\n\nFind the day of the week\n“weekday on 2027-05-01”\n\nWithout a year, “until” uses the next occurrence and “since” the most recent one.</string>
     <string name="contact_actions">Contact actions</string>

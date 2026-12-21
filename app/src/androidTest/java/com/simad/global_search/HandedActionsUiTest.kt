@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import com.simad.global_search.core.settings.SearchPreferences
+import com.simad.global_search.ui.components.AdviceAction
+import com.simad.global_search.ui.components.AdviceCard
 import com.simad.global_search.ui.components.InfoDialog
 import com.simad.global_search.ui.components.SettingsActions
 import com.simad.global_search.ui.theme.AppTheme
@@ -65,6 +67,18 @@ class HandedActionsUiTest {
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("Delete").performClick()
         compose.runOnIdle { assertEquals(listOf("save", "delete"), clicks) }
+    }
+
+    @Test
+    fun columnAdviceKeepsItsMainActionAtTheChosenPhysicalEdge() {
+        show {
+            AdviceCard(
+                text = "Adjust columns?",
+                primary = AdviceAction("Adjust") {},
+                secondary = AdviceAction("Dismiss") {},
+            )
+        }
+        verifyLeftToRightOrder("Dismiss", "Adjust")
     }
 
     private fun show(content: @Composable () -> Unit) {

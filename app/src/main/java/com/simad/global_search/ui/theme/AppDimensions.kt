@@ -10,6 +10,7 @@ internal object AppDimensions {
     val BadgeSize = 48.dp
     val BadgeCorner = 14.dp
     val FileTypeIconSize = 20.dp
+    val SymbolLimit = 36.dp
     val FileFormatWidth = 38.dp
     val FileFormatHeight = 18.dp
     val FileFormatLabelWidth = 32.dp

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,6 +19,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
 import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.SearchStyledTextField
 
 @Composable
@@ -52,7 +52,7 @@ internal fun SearchField(
                 modifier = Modifier.padding(start = inset).size(48.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
+                AppSymbol(
                     painter = painterResource(R.drawable.symbol_search),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -61,7 +61,7 @@ internal fun SearchField(
         },
         keyboardOptions = searchKeyboardOptions(numeric = numericKeyboard).copy(imeAction = ImeAction.Search),
         onKeyboardAction = onKeyboardAction,
-        iconAlignment = Alignment.Bottom,
+        iconAlignment = if (multiline) Alignment.Bottom else Alignment.CenterVertically,
         animatedHeightAlignment = Alignment.BottomCenter,
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = if (multiline) 3 else 1),
         horizontalScroll = !multiline,

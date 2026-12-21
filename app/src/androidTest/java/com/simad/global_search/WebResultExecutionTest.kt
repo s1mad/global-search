@@ -18,6 +18,16 @@ class WebResultExecutionTest {
     private val google = SearchResult("google", "Google", "", SearchSource.WEB, 1, ResultAction.OpenUrl(url))
 
     @Test
+    fun customHttpLinkKeepsItsSchemeAndEscapesWhenHandedOff() {
+        val address = "http://example.com/my%20search?q=two%20words"
+        val intents = mutableListOf<Intent>()
+        val result = executor { intents += it }.execute(google.copy(action = ResultAction.OpenUrl(address)))
+        assertEquals(ExecutionResult.Opened(), result)
+        assertEquals(Intent.ACTION_VIEW, intents.single().action)
+        assertEquals(address, intents.single().dataString)
+    }
+
+    @Test
     fun onlyAMissingWebHandlerReportsNoBrowser() {
         val missing = executor { throw ActivityNotFoundException() }
         assertEquals(ExecutionResult.Failed(SearchMessage.NO_BROWSER), missing.execute(google))

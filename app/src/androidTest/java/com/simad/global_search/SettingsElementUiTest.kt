@@ -1,5 +1,6 @@
 package com.simad.global_search
 
+import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -11,7 +12,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -20,6 +20,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -38,11 +39,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -273,12 +272,17 @@ class SettingsElementUiTest {
             }
         }
 
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
         val handle = compose.onNodeWithContentDescription("Reorder Contacts")
         handle.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
-        handle.performKeyInput { pressKey(Key.Enter) }
+        handle.assertIsFocused()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+
         val move = compose.onNodeWithText("Move up").assertIsEnabled()
         move.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
-        move.performKeyInput { pressKey(Key.Enter) }
+        move.assertIsFocused()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
         compose.runOnIdle { assertEquals(listOf("Contacts", "Apps"), order.value) }
     }
 
@@ -473,6 +477,8 @@ class SettingsElementUiTest {
         } finally {
             compose.mainClock.autoAdvance = true
         }
+        compose.onNodeWithText("Move up").assertDoesNotExist()
+        compose.onNodeWithText("Move down").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(listOf(SettingsEvent.ServiceOrder(listOf(moving.id, services[0].id, services[2].id))), events)
         }

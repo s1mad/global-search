@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
@@ -217,6 +219,7 @@ internal fun <T : Any> ReorderRows(
                         var focused by remember { mutableStateOf(false) }
                         val description = stringResource(R.string.reorder_item, label(id))
                         val colors = MaterialTheme.colorScheme
+                        val handleShape = RoundedCornerShape(AppDimensions.BadgeCorner)
                         val handleInteraction = if (ids.size > 1) {
                             Modifier
                                 .onFocusChanged { focused = it.isFocused }
@@ -229,10 +232,9 @@ internal fun <T : Any> ReorderRows(
                             modifier = Modifier
                                 .size(handleSize)
                                 .testTag("reorder_handle")
-                                .background(
-                                    color = if (focused) colors.primary else colors.primaryContainer,
-                                    shape = RoundedCornerShape(AppDimensions.BadgeCorner),
-                                ).then(
+                                .clip(handleShape)
+                                .background(if (focused) colors.primary else colors.primaryContainer)
+                                .then(
                                     if (viewport != null) Modifier.onGloballyPositioned { handleCoordinates = it } else Modifier,
                                 ).pointerInput(id, viewport, gap) {
                                     detectDragGestures(
@@ -273,10 +275,17 @@ internal fun <T : Any> ReorderRows(
                                 contentDescription = null,
                                 tint = if (focused) colors.onPrimary else colors.onPrimaryContainer,
                             )
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenu(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false },
+                                shape = handleShape,
+                            ) {
                                 for ((direction, title) in listOf(-1 to R.string.reorder_move_up, 1 to R.string.reorder_move_down)) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(title)) },
+                                        modifier = Modifier
+                                            .padding(horizontal = AppDimensions.ItemGap * 2)
+                                            .clip(RoundedCornerShape(AppDimensions.GroupInnerCorner)),
                                         enabled = ids.indexOf(id) + direction in ids.indices,
                                         onClick = {
                                             menuOpen = false

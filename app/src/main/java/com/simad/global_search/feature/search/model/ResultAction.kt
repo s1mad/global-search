@@ -72,6 +72,11 @@ sealed interface ResultAction {
             (channel.messenger == null || channel.messenger in messengers)
     }
 
+    data class OpenContact(
+        val id: Long,
+        val lookupKey: String?,
+    ) : ResultAction
+
     data class OpenContactChannel(
         val number: ContactNumber,
         val channel: ContactChannel,

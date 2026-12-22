@@ -52,6 +52,8 @@ internal class SearchResultExecutor(
     },
 ) {
     private fun missingAccess(action: ResultAction): SearchSource? = when (action) {
+        is ResultAction.OpenContact -> SearchSource.CONTACTS.takeUnless { context.canAccessContact(requiresAccess = true) }
+
         is ResultAction.ContactMenu -> SearchSource.CONTACTS.takeUnless { context.canAccessContact(action.requiresAccess) }
 
         is ResultAction.OpenContactChannel -> SearchSource.CONTACTS.takeUnless { context.canAccessContact(action.requiresAccess) }
@@ -222,6 +224,7 @@ internal class SearchResultExecutor(
 
             is ResultAction.OpenDocument,
             is ResultAction.OpenCalendarEvent,
+            is ResultAction.OpenContact,
             is ResultAction.OpenSystemScreen,
             is ResultAction.SetTimer,
             is ResultAction.ShowPlace,

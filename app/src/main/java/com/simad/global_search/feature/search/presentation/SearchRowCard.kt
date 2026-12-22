@@ -117,6 +117,7 @@ internal fun SearchResult.contactCard(copied: Boolean): SearchRowCard {
         title = phone?.takeIf { literal } ?: SearchCardText.Plain(title),
         subtitle = when {
             messagesOnly -> SearchCardText.Localized(R.string.contact_message)
+            action is ResultAction.OpenContact -> SearchCardText.Localized(R.string.open_contact)
             literal -> null
             numbers.size > 1 -> SearchCardText.Localized(R.string.choose_phone_number)
             else -> phone ?: subtitle.takeIf(String::isNotBlank)?.let(SearchCardText::Plain)

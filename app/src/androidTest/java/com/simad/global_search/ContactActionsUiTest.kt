@@ -65,6 +65,8 @@ class ContactActionsUiTest {
         assertEquals(0, launches)
         val chosen = result.copy(action = ResultAction.OpenContactChannel(number, ContactChannel.SMS, requiresAccess = true))
         granted = false
+        val withoutPhone = result.copy(action = ResultAction.OpenContact(42, "lookup"))
+        assertEquals(ExecutionResult.NeedsAccess(SearchSource.CONTACTS), executor.execute(withoutPhone))
         assertEquals(ExecutionResult.NeedsAccess(SearchSource.CONTACTS), executor.execute(chosen))
         assertEquals(
             ExecutionResult.NeedsAccess(SearchSource.CONTACTS),
@@ -75,6 +77,43 @@ class ContactActionsUiTest {
         org.junit.Assert.assertTrue(executor.execute(chosen) is ExecutionResult.Failed)
         assertEquals(1, discoveries)
         assertEquals(1, launches)
+    }
+
+    @Test
+    fun searchShowsAnAddressBookActionForAContactWithoutAPhoneNumber() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val context = instrument.targetContext
+        val automation = instrument.uiAutomation
+        automation.grantRuntimePermission(context.packageName, Manifest.permission.READ_CONTACTS)
+        automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_CONTACTS)
+        val resolver = context.contentResolver
+        val rawContact = requireNotNull(resolver.insert(ContactsContract.RawContacts.CONTENT_URI, ContentValues()))
+        var activity: SearchWindowActivity? = null
+        try {
+            val name = "No phone search fixture"
+            resolver.insert(
+                ContactsContract.Data.CONTENT_URI,
+                ContentValues().apply {
+                    put(ContactsContract.Data.RAW_CONTACT_ID, ContentUris.parseId(rawContact))
+                    put(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                    put(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name)
+                },
+            )
+            activity = instrument.startActivitySync(
+                Intent(context, SearchWindowActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
+                    .putExtra(SearchManager.QUERY, "contacts: $name"),
+            ) as SearchWindowActivity
+
+            val card = hasText(name) and hasText("Open contact") and hasClickAction()
+            compose.waitUntil(5000) { compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(card).assertIsDisplayed()
+        } finally {
+            activity?.let { screen -> compose.runOnUiThread { screen.finish() } }
+            resolver.delete(rawContact, null, null)
+            automation.dropShellPermissionIdentity()
+        }
     }
 
     @Test

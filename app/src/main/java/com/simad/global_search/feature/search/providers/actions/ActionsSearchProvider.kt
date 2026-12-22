@@ -136,20 +136,21 @@ class ActionsSearchProvider
                     indexedContacts
                         .mapNotNull { contact ->
                             searchContext.ensureActive()
+                            val number = contact.number ?: return@mapNotNull null
                             val score = names.score(contact.document)
-                            if (score == 0) null else contact to score
-                        }.sortedByDescending { it.second }
+                            if (score == 0) null else Triple(contact, number, score)
+                        }.sortedByDescending { it.third }
                         .take(10)
-                        .forEach { (contact, score) ->
+                        .forEach { (contact, number, score) ->
                             add(
                                 "call:${contact.id}",
                                 context.getString(
                                     R.string.action_call_contact,
                                     contact.name,
                                 ),
-                                contact.number,
+                                number,
                                 score,
-                                ResultAction.Dial(numbers = listOf(contact.number), requiresAccess = true),
+                                ResultAction.Dial(numbers = listOf(number), requiresAccess = true),
                             )
                         }
                 }

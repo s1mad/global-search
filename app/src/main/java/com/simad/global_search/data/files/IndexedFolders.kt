@@ -126,27 +126,27 @@ class IndexedFolders
             changes.withLock { availableFolders(imported, permissions.readableFolders()) }
         }
 
-        suspend fun restoreSettings(
+        internal suspend fun restoreSettings(
             imported: SearchPreferences,
             reviewedFolders: List<String>,
-            selectedFolders: Set<String>,
-        ): Boolean? = withContext(dispatcher) {
+        ): Boolean = withContext(dispatcher) {
             changes.withLock {
-                val granted = permissions.readableFolders()
-                val available = availableFolders(imported, granted + selectedFolders)
-                if (reviewedFolders != available) return@withLock null
-                val retained = mutableListOf<String>()
-                for (folder in available - granted) {
-                    if (!permissions.retain(folder)) {
-                        retained.forEach(permissions::release)
-                        return@withLock null
-                    }
-                    retained.add(folder)
-                }
+                val available = availableFolders(imported, permissions.readableFolders())
+                if (reviewedFolders != available) return@withLock false
                 val previous = preferences.state.value.folders
                 preferences.update { imported.copy(folders = available) }
                 (previous.toSet() - available.toSet()).forEach(permissions::release)
-                available.size != imported.folders.distinct().size
+                true
+            }
+        }
+
+        internal suspend fun grantImportedFolder(folder: String): Boolean = withContext(dispatcher) {
+            changes.withLock {
+                val current = preferences.state.value.folders
+                if (folder !in current && current.size >= MAX_INDEXED_FOLDERS) return@withLock false
+                if (folder !in permissions.readableFolders() && !permissions.retain(folder)) return@withLock false
+                preferences.update { it.copy(folders = (it.folders + folder).distinct()) }
+                true
             }
         }
     }

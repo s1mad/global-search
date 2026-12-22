@@ -21,7 +21,8 @@ data class SettingsEditorState(
     val iconCornerRadius: Float? = null,
     val animationBatteryThreshold: Int? = null,
     val pendingImport: SettingsImport? = null,
-    val importNeedsFolderAccess: Boolean? = null,
+    internal val importAccess: ImportedAccess? = null,
+    val importComplete: Boolean = false,
 )
 
 data class SettingsUiState(

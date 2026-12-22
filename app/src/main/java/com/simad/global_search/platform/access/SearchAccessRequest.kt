@@ -17,6 +17,7 @@ internal enum class AccessPurpose {
     SelectedFolders,
     AddFolder,
     SharedStorage,
+    ImportPermission,
     ManagePermission,
     ManageAppPermissions,
 }

@@ -28,12 +28,6 @@
     <string name="import_released">The app will release the individual permissions below. A parent folder or access to all files may still allow access.\n%1$s</string>
     <string name="import_skipped">Invalid folder addresses will be skipped.\n%1$s</string>
     <string name="import_folder_limit">Only eight folders can be imported. These folders will be skipped.\n%1$s</string>
-    <string name="import_select_folder">To include this folder, select it in Android.\n%1$s</string>
-    <string name="import_wrong_folder">You selected a different folder. Select this one instead.\n%1$s</string>
-    <string name="import_choose_folder">Select folder</string>
-    <string name="import_skip_folder">Skip folder</string>
-    <string name="import_folder_skipped">%1$s won’t be imported.</string>
-    <string name="import_folder_selected">%1$s selected. Apply the import to make it searchable.</string>
     <string name="import_picker_missing">No folder picker available</string>
     <string name="import_on">On</string>
     <string name="import_off">Off</string>
@@ -47,7 +41,6 @@
     <string name="import_pair">Currency pair</string>
     <string name="import_animation_types">Enabled animations</string>
     <string name="settings_imported">Settings imported</string>
-    <string name="settings_imported_folder_access">Settings imported. Select the inaccessible folders again to search them.</string>
     <string name="settings_import_unavailable">Could not read the file. Check that you have access or choose another file.</string>
     <string name="settings_import_invalid">The file is incomplete or invalid. Choose a full settings export from Global Search.</string>
     <string name="settings_import_unsupported">This version of Global Search does not support the settings format in this file.</string>
@@ -417,4 +410,13 @@
     <string name="search_calculation_rank_help">Places calculation results ahead of other sections when a query can be calculated.</string>
     <string name="default_search_title">Default global search</string>
     <string name="default_search_help">Some launchers let you choose a search provider. Look for “Search provider” or “Home screen search bar” in your phone or home screen settings and choose Global Search if it appears in the list.\n\nOn Xiaomi with HyperOS, open Home screen settings → Home screen search bar. Turn on the bar, tap Search provider and choose Global Search if it is listed.\n\nSome launchers do not let you change the provider. You can still open Global Search from its app icon.</string>
+    <string name="import_access_title">Access after import</string>
+    <string name="import_permission_needed">Access required</string>
+    <string name="import_permission_granted">Access granted</string>
+    <string name="import_permission_not_granted">Access not granted</string>
+    <string name="import_permission_wrong_folder">A different folder was selected</string>
+    <string name="import_permission_skip">Skip %1$s</string>
+    <string name="import_permission_choose">Choose %1$s</string>
+    <string name="import_permission_allow">Grant %1$s access</string>
+    <string name="import_permission_retry">Try %1$s again</string>
 </resources>

@@ -26,6 +26,10 @@ internal fun initialAccessStage(
     purpose: AccessPurpose,
     granted: Boolean,
 ): AccessStage? = when {
+    purpose == AccessPurpose.ImportPermission && !granted -> {
+        AccessStage.Accepted(AccessAction.Permission, waitingForAnimation = false)
+    }
+
     purpose == AccessPurpose.ManageAppPermissions || (purpose == AccessPurpose.ManagePermission && granted) -> {
         AccessStage.Accepted(AccessAction.Management, waitingForAnimation = false)
     }

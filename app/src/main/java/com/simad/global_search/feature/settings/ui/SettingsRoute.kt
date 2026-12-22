@@ -58,11 +58,11 @@ internal fun SettingsRoute(
     val context = LocalContext.current
     val exportFilename = stringResource(R.string.settings_export_filename)
     val scope = rememberCoroutineScope()
-    LaunchedEffect(state.editor.importNeedsFolderAccess) {
-        val needsFolderAccess = state.editor.importNeedsFolderAccess ?: return@LaunchedEffect
-        val message = if (needsFolderAccess) R.string.settings_imported_folder_access else R.string.settings_imported
-        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-        viewModel.onEvent(SettingsEvent.SettingsImportResultShown)
+    LaunchedEffect(state.editor.importComplete) {
+        if (state.editor.importComplete) {
+            Toast.makeText(context, R.string.settings_imported, Toast.LENGTH_SHORT).show()
+            viewModel.onEvent(SettingsEvent.SettingsImportResultShown)
+        }
     }
     val exportSettings = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -81,7 +81,7 @@ internal fun SettingsRoute(
 
     var requestedFolder by rememberSaveable { mutableStateOf<String?>(null) }
     val importFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { result ->
-        requestedFolder?.let { viewModel.reviewImportFolder(it, result?.toString()) }
+        requestedFolder?.let { viewModel.completeImportedFolder(it, result?.toString()) }
         requestedFolder = null
     }
 
@@ -105,6 +105,11 @@ internal fun SettingsRoute(
                     exportSettings.launch(exportFilename)
                 }
 
+                is SettingsSystemAction.GrantImportedSource -> {
+                    viewModel.requestImportedAccess(action.item)
+                    onAccessRequest(action.item.request)
+                }
+
                 is SettingsSystemAction.SelectImportFolder -> {
                     if (requestedFolder == null) {
                         requestedFolder = action.uri
@@ -113,6 +118,7 @@ internal fun SettingsRoute(
                             importFolder.launch(DocumentsContract.buildDocumentUri(tree.authority, DocumentsContract.getTreeDocumentId(tree)))
                         } catch (_: ActivityNotFoundException) {
                             requestedFolder = null
+                            viewModel.completeImportedFolder(action.uri, null)
                             Toast.makeText(context, R.string.import_picker_missing, Toast.LENGTH_SHORT).show()
                         }
                     }

@@ -26,12 +26,6 @@
     <string name="import_released">Приложение отзовёт отдельные разрешения на эти папки. Доступ через родительскую папку или всю память может сохраниться.\n%1$s</string>
     <string name="import_skipped">Папки с некорректными адресами не добавятся.\n%1$s</string>
     <string name="import_folder_limit">Можно добавить до восьми папок. Эти папки не добавятся.\n%1$s</string>
-    <string name="import_select_folder">Чтобы добавить эту папку, выберите её в системном окне.\n%1$s</string>
-    <string name="import_wrong_folder">Выбрана другая папка. Выберите папку из файла.\n%1$s</string>
-    <string name="import_choose_folder">Выбрать папку</string>
-    <string name="import_skip_folder">Пропустить папку</string>
-    <string name="import_folder_skipped">Папка %1$s не будет импортирована.</string>
-    <string name="import_folder_selected">Папка %1$s выбрана. После применения импорта она будет доступна для поиска.</string>
     <string name="import_picker_missing">На устройстве нет приложения для выбора папок</string>
     <string name="import_on">Включено</string>
     <string name="import_off">Выключено</string>
@@ -45,7 +39,6 @@
     <string name="import_pair">Валютная пара</string>
     <string name="import_animation_types">Включённые анимации</string>
     <string name="settings_imported">Настройки импортированы</string>
-    <string name="settings_imported_folder_access">Настройки импортированы. Для поиска папок без доступа выберите их снова.</string>
     <string name="settings_import_unavailable">Не удалось прочитать файл. Проверьте доступ к нему или выберите другой файл.</string>
     <string name="settings_import_invalid">Файл повреждён или содержит не все настройки. Выберите полный файл экспорта из «Глобального поиска».</string>
     <string name="settings_import_unsupported">Эта версия «Глобального поиска» не поддерживает формат настроек в файле.</string>
@@ -422,4 +415,13 @@
     <string name="search_calculation_rank_help">Помещает результаты вычислений выше других разделов, если запрос можно вычислить.</string>
     <string name="default_search_title">Глобальный поиск по умолчанию</string>
     <string name="default_search_help">Некоторые лаунчеры позволяют выбрать поставщика поиска. Найдите «Поставщик поиска» или «Панель поиска на рабочем столе» в настройках телефона или рабочего стола и выберите Global Search, если он есть в списке.\n\nНа Xiaomi с HyperOS откройте «Настройки рабочего стола» → «Панель поиска на рабочем столе». Включите панель, нажмите «Поставщик поиска» и выберите Global Search, если он есть в списке.\n\nНекоторые лаунчеры не позволяют менять поставщика. В этом случае Global Search можно открыть с ярлыка приложения.</string>
+    <string name="import_access_title">Доступ после импорта</string>
+    <string name="import_permission_needed">Нужен доступ</string>
+    <string name="import_permission_granted">Доступ выдан</string>
+    <string name="import_permission_not_granted">Доступ не выдан</string>
+    <string name="import_permission_wrong_folder">Выбрана другая папка</string>
+    <string name="import_permission_skip">Пропустить %1$s</string>
+    <string name="import_permission_choose">Выбрать %1$s</string>
+    <string name="import_permission_allow">Выдать доступ: %1$s</string>
+    <string name="import_permission_retry">Повторить: %1$s</string>
 </resources>

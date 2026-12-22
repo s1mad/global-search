@@ -9,7 +9,6 @@ import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.SearchUrlKind
-import com.simad.global_search.data.files.MAX_INDEXED_FOLDERS
 import com.simad.global_search.data.preferences.SettingsImport
 
 internal data class ImportChange(
@@ -18,16 +17,9 @@ internal data class ImportChange(
     val replacement: String,
 )
 
-internal data class ImportFolderReview(
-    val uri: String,
-    val message: String,
-    val offerAccess: Boolean,
-)
-
 internal data class SettingsImportSummary(
     val changes: List<ImportChange>,
     val warnings: List<String>,
-    val folders: List<ImportFolderReview>,
 )
 
 internal fun SettingsUiState.importSummary(
@@ -35,7 +27,7 @@ internal fun SettingsUiState.importSummary(
     review: SettingsImport.Ready,
 ): SettingsImportSummary {
     val old = preferences
-    val new = review.settings.copy(folders = review.availableFolders)
+    val new = review.settings.copy(folders = review.importableFolders)
     val changes = mutableListOf<ImportChange>()
     val warnings = mutableListOf<String>()
 
@@ -136,27 +128,11 @@ internal fun SettingsUiState.importSummary(
         }
     }
     val released = old.folders - new.folders.toSet()
-    val unavailable = review.eligibleSettings.folders.distinct() - new.folders.toSet()
     if (released.isNotEmpty()) warnings += context.getString(R.string.import_released, paths(released))
-    val full = new.folders.size >= MAX_INDEXED_FOLDERS
-    val (requestable, excluded) = unavailable.partition { value ->
-        val uri = Uri.parse(value)
-        !full && uri.scheme == "content" && !uri.authority.isNullOrBlank() &&
-            uri.pathSegments.size == 2 && uri.pathSegments.first() == "tree" && uri.pathSegments.last().isNotBlank()
-    }
-    if (excluded.isNotEmpty()) {
-        warnings += context.getString(if (full) R.string.import_folder_limit else R.string.import_skipped, paths(excluded))
-    }
-    val folders = review.settings.folders.distinct().mapNotNull { uri ->
-        val message = when {
-            uri in review.skippedFolders -> R.string.import_folder_skipped
-            uri in review.selectedFolders -> R.string.import_folder_selected
-            uri !in requestable -> return@mapNotNull null
-            review.mismatchedFolder == uri -> R.string.import_wrong_folder
-            else -> R.string.import_select_folder
-        }
-        ImportFolderReview(uri, context.getString(message, paths(listOf(uri))), uri in requestable)
-    }
+    val excluded = review.settings.folders.distinct() - new.folders.toSet()
+    val (overLimit, invalid) = excluded.partition(::isImportFolder)
+    if (overLimit.isNotEmpty()) warnings += context.getString(R.string.import_folder_limit, paths(overLimit))
+    if (invalid.isNotEmpty()) warnings += context.getString(R.string.import_skipped, paths(invalid))
     compare(R.string.file_access_folders, old.folders, new.folders, ::paths)
     compare(R.string.file_sources, old.fileAccessMode, new.fileAccessMode) { text(if (it == FileAccessMode.FOLDERS) R.string.file_access_folders else R.string.file_access_shared) }
     toggle(R.string.search_document_contents, old.fileContents, new.fileContents)
@@ -230,5 +206,5 @@ internal fun SettingsUiState.importSummary(
     toggle(R.string.settings_animation_power_saver, a.powerSaver, b.powerSaver)
     toggle(R.string.settings_animation_while_plugged_in, a.applyWhilePluggedIn, b.applyWhilePluggedIn)
     compare(R.string.settings_animation_threshold, a.batteryThreshold, b.batteryThreshold) { context.getString(R.string.settings_animation_threshold_percent, it) }
-    return SettingsImportSummary(changes, warnings, folders)
+    return SettingsImportSummary(changes, warnings)
 }

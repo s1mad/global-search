@@ -17,6 +17,7 @@ import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.navigation.ServiceEditorDestination
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
+import com.simad.global_search.feature.settings.presentation.ImportedAccessItem
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsSystemAction
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
@@ -52,6 +53,14 @@ internal fun SettingsNavigation(
             onEvent(SettingsEvent.DismissSettingsImport)
         }
     }
+    val importAccess = state.editor.importAccess
+    LaunchedEffect(importAccess != null) {
+        if (importAccess != null) {
+            if (backStack.last() != SettingsDestination.ImportAccess) backStack.add(SettingsDestination.ImportAccess)
+            snapshotFlow { backStack.lastOrNull() }.first { it != SettingsDestination.ImportAccess }
+            onEvent(SettingsEvent.FinishImportedAccess)
+        }
+    }
     val editorDestination = backStack.lastOrNull { it is ServiceEditorDestination } as? ServiceEditorDestination
     val editor = editorDestination?.let { rememberServiceEditorEntry(destination = it, state = state) }
     AnimatedPageHost(
@@ -68,16 +77,42 @@ internal fun SettingsNavigation(
                 val initialReview = remember { review }
                 val visibleReview = review ?: initialReview
                 LaunchedEffect(review == null) {
-                    if (review == null && route == backStack.lastOrNull()) animatedBack()
+                    if (review == null && importAccess == null && route == backStack.lastOrNull()) animatedBack()
                 }
                 if (visibleReview != null) {
                     SettingsImportPage(
                         state = state,
                         review = visibleReview,
                         onBack = animatedBack,
-                        onSelectFolder = { onSystemAction(SettingsSystemAction.SelectImportFolder(it)) },
-                        onSkipFolder = { onEvent(SettingsEvent.SkipImportFolder(it)) },
                         onApply = { if (review != null) onEvent(SettingsEvent.ImportSettings(review)) },
+                    )
+                }
+            }
+
+            SettingsDestination.ImportAccess -> {
+                val active = LocalScreenActive.current
+                LaunchedEffect(active) {
+                    if (active && backStack.lastOrNull() == route && backStack.getOrNull(backStack.lastIndex - 1) == SettingsDestination.ImportReview) {
+                        backStack.removeAt(backStack.lastIndex - 1)
+                    }
+                }
+                val initialAccess = remember { importAccess }
+                val visibleAccess = importAccess ?: initialAccess
+                LaunchedEffect(visibleAccess) {
+                    if (visibleAccess == null && route == backStack.lastOrNull()) animatedBack()
+                }
+                if (visibleAccess != null) {
+                    SettingsImportAccessPage(
+                        state = state,
+                        access = visibleAccess,
+                        onBack = animatedBack,
+                        onSkip = { onEvent(SettingsEvent.SkipImportedAccess(it)) },
+                        onRequest = { item ->
+                            when (item) {
+                                is ImportedAccessItem.Folder -> onSystemAction(SettingsSystemAction.SelectImportFolder(item.uri))
+                                is ImportedAccessItem.Source -> onSystemAction(SettingsSystemAction.GrantImportedSource(item))
+                            }
+                        },
                     )
                 }
             }

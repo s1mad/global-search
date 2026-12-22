@@ -20,11 +20,11 @@ import com.simad.global_search.R
 import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
 import com.simad.global_search.feature.settings.presentation.importSummary
+import com.simad.global_search.feature.settings.presentation.neededAccess
 import com.simad.global_search.feature.settings.ui.components.SettingsElement
 import com.simad.global_search.feature.settings.ui.components.SettingsElementShape
 import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.feature.settings.ui.components.editorFooterModifier
-import com.simad.global_search.ui.components.AdviceAction
 import com.simad.global_search.ui.components.AdviceCard
 import com.simad.global_search.ui.components.SettingsActions
 import com.simad.global_search.ui.theme.AppDimensions
@@ -35,17 +35,10 @@ internal fun SettingsImportPage(
     review: SettingsImport.Ready,
     onBack: () -> Unit,
     onApply: () -> Unit,
-    onSelectFolder: (String) -> Unit,
-    onSkipFolder: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val summary = remember(context, state.preferences, state.device.calendars, review) { state.importSummary(context, review) }
-    val unchanged = summary.changes.isEmpty() && review.selectedFolders.isEmpty()
-    val primaryLabel = when {
-        !unchanged -> R.string.settings_import_replace
-        summary.folders.any { it.offerAccess } -> R.string.cancel
-        else -> R.string.alias_done
-    }
+    val canApply = summary.changes.isNotEmpty() || review.neededAccess(state.device.permissions) != null
     val list = rememberLazyListState()
     LaunchedEffect(review.revision) {
         if (review.revision > 0) list.scrollToItem(0)
@@ -65,19 +58,11 @@ internal fun SettingsImportPage(
                     )
                 }
             }
-            if (unchanged && summary.warnings.isEmpty() && summary.folders.isEmpty()) {
+            if (summary.changes.isEmpty() && summary.warnings.isEmpty()) {
                 item { AdviceCard(text = stringResource(R.string.import_no_changes)) }
             }
             itemsIndexed(summary.warnings) { _, warning ->
                 AdviceCard(text = warning, modifier = Modifier.padding(bottom = AppDimensions.SettingsGroupGap))
-            }
-            itemsIndexed(summary.folders, key = { _, folder -> folder.uri }) { _, folder ->
-                AdviceCard(
-                    text = folder.message,
-                    primary = if (folder.offerAccess) AdviceAction(stringResource(R.string.import_choose_folder)) { onSelectFolder(folder.uri) } else null,
-                    secondary = if (folder.offerAccess) AdviceAction(stringResource(R.string.import_skip_folder)) { onSkipFolder(folder.uri) } else null,
-                    modifier = Modifier.padding(bottom = AppDimensions.SettingsGroupGap),
-                )
             }
             itemsIndexed(summary.changes) { index, change ->
                 SettingsElement(
@@ -90,10 +75,10 @@ internal fun SettingsImportPage(
             }
         }
         SettingsActions(
-            secondary = if (unchanged) null else stringResource(R.string.cancel),
-            primary = stringResource(primaryLabel),
+            secondary = if (canApply) stringResource(R.string.cancel) else null,
+            primary = stringResource(if (canApply) R.string.settings_import_replace else R.string.alias_done),
             onSecondary = onBack,
-            onPrimary = if (unchanged) onBack else onApply,
+            onPrimary = if (canApply) onApply else onBack,
             modifier = editorFooterModifier,
         )
     }

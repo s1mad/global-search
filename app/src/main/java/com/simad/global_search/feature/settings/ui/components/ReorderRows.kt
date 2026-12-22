@@ -14,10 +14,15 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -103,6 +108,7 @@ internal class ReorderViewport(
 
 internal val LocalReorderViewport = staticCompositionLocalOf<ReorderViewport?> { null }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun <T : Any> ReorderRows(
     ids: List<T>,
@@ -275,29 +281,37 @@ internal fun <T : Any> ReorderRows(
                                 contentDescription = null,
                                 tint = if (focused) colors.onPrimary else colors.onPrimaryContainer,
                             )
-                            val menuCorner = AppDimensions.ActionOuterCorner
-                            val menuInset = AppDimensions.SettingsGroupGap
-                            DropdownMenu(
+                            val menuInset = AppDimensions.SettingsGroupGap / 2
+                            DropdownMenuPopup(
                                 expanded = menuOpen,
                                 onDismissRequest = { menuOpen = false },
-                                shape = RoundedCornerShape(menuCorner),
                             ) {
-                                val itemShape = RoundedCornerShape(menuCorner - menuInset)
-                                Column(
-                                    modifier = Modifier.padding(horizontal = menuInset),
-                                    verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsRowGap),
+                                Surface(
+                                    modifier = Modifier.padding(vertical = AppDimensions.ItemGap),
+                                    shape = handleShape,
+                                    color = MenuDefaults.containerColor,
+                                    tonalElevation = MenuDefaults.TonalElevation,
+                                    shadowElevation = MenuDefaults.ShadowElevation,
                                 ) {
-                                    for ((direction, title) in listOf(-1 to R.string.reorder_move_up, 1 to R.string.reorder_move_down)) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(title)) },
-                                            modifier = Modifier.clip(itemShape),
-                                            enabled = ids.indexOf(id) + direction in ids.indices,
-                                            onClick = {
-                                                menuOpen = false
-                                                val moved = moveReorderItem(latestIds, id, direction)
-                                                if (moved != latestIds) latestReorder(moved)
-                                            },
-                                        )
+                                    val itemShape = RoundedCornerShape(AppDimensions.BadgeCorner - menuInset)
+                                    Column(
+                                        modifier = Modifier
+                                            .padding(menuInset)
+                                            .verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsRowGap),
+                                    ) {
+                                        for ((direction, title) in listOf(-1 to R.string.reorder_move_up, 1 to R.string.reorder_move_down)) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(title)) },
+                                                modifier = Modifier.clip(itemShape),
+                                                enabled = ids.indexOf(id) + direction in ids.indices,
+                                                onClick = {
+                                                    menuOpen = false
+                                                    val moved = moveReorderItem(latestIds, id, direction)
+                                                    if (moved != latestIds) latestReorder(moved)
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }

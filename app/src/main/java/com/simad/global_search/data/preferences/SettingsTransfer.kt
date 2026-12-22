@@ -55,7 +55,11 @@ class SettingsTransfer internal constructor(
 }
 
 sealed interface SettingsImport {
-    data class Ready(val settings: SearchPreferences) : SettingsImport
+    data class Ready(
+        val settings: SearchPreferences,
+        val availableFolders: List<String> = settings.folders,
+        val revision: Int = 0,
+    ) : SettingsImport
 
     data object Unavailable : SettingsImport
 

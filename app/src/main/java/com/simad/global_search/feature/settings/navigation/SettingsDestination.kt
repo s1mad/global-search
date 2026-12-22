@@ -10,6 +10,12 @@ internal sealed interface SettingsDestination : NavKey {
     data class Page(val section: SettingsSection) : SettingsDestination
 
     @Serializable
+    data object ImportReview : SettingsDestination
+
+    @Serializable
+    data object ImportAccess : SettingsDestination
+
+    @Serializable
     data class EditAliases(
         val componentId: String,
         val label: String,

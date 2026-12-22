@@ -8,6 +8,7 @@ import com.simad.global_search.core.settings.IconCorners
 import com.simad.global_search.data.device.DeviceDataRepository
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.PreferencesRepository
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.SettingsTransfer
 import com.simad.global_search.data.web.WebsiteArtwork
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,6 +32,7 @@ class SettingsViewModel
         websiteArtwork: WebsiteArtwork,
     ) : ViewModel() {
         private val editor = MutableStateFlow(SettingsEditorState())
+        private var applyingImport = false
         private val websiteIcons = websiteArtwork.observe()
         val uiState = combine(
             preferences.state,
@@ -60,8 +62,50 @@ class SettingsViewModel
         }
 
         internal suspend fun reviewSettingsImport(uri: Uri) {
-            val imported = transfer.read(uri)
-            editor.update { it.copy(pendingImport = imported) }
+            reviewSettingsImport(transfer.read(uri))
+        }
+
+        internal suspend fun reviewSettingsImport(imported: SettingsImport) {
+            val review = if (imported is SettingsImport.Ready) {
+                imported.copy(availableFolders = folders.previewFolders(imported.settings))
+            } else {
+                imported
+            }
+            editor.update { it.copy(pendingImport = review) }
+        }
+
+        internal fun requestImportedAccess(item: ImportedAccessItem) {
+            updateImportedAccess(item, status = ImportedAccessStatus.NotGranted)
+        }
+
+        internal fun completeImportedFolder(
+            requested: String,
+            selected: String?,
+        ) {
+            val item = ImportedAccessItem.Folder(requested)
+            val access = editor.value.importAccess ?: return
+            if (item !in access.items) return
+            viewModelScope.launch {
+                val status = when {
+                    selected == null -> ImportedAccessStatus.NotGranted
+                    requested != selected -> ImportedAccessStatus.WrongFolder
+                    folders.grantImportedFolder(requested) -> ImportedAccessStatus.Granted
+                    else -> ImportedAccessStatus.NotGranted
+                }
+                updateImportedAccess(item, status)
+                device.refreshAccess()
+            }
+        }
+
+        private fun updateImportedAccess(
+            item: ImportedAccessItem,
+            status: ImportedAccessStatus,
+        ) {
+            editor.update { state ->
+                val access = state.importAccess ?: return@update state
+                if (item !in access.items) return@update state
+                state.copy(importAccess = access.copy(statuses = access.statuses + (item to status)))
+            }
         }
 
         fun onEvent(event: SettingsEvent) {
@@ -126,26 +170,29 @@ class SettingsViewModel
                     editor.update { it.copy(animationBatteryThreshold = null) }
                 }
 
+                SettingsEvent.FinishImportedAccess -> {
+                    editor.update { it.copy(importAccess = null) }
+                }
+
                 SettingsEvent.DismissSettingsImport -> {
                     editor.update { it.copy(pendingImport = null) }
                 }
 
                 is SettingsEvent.ImportSettings -> {
                     viewModelScope.launch {
-                        val needsFolderAccess = folders.restoreSettings(event.settings)
-                        editor.update {
-                            it.copy(
-                                iconSize = null,
-                                iconCornerRadius = null,
-                                animationBatteryThreshold = null,
-                                importNeedsFolderAccess = needsFolderAccess,
-                            )
+                        val review = event.review
+                        if (review != editor.value.pendingImport || applyingImport) return@launch
+                        applyingImport = true
+                        try {
+                            applyImport(review)
+                        } finally {
+                            applyingImport = false
                         }
                     }
                 }
 
                 SettingsEvent.SettingsImportResultShown -> {
-                    editor.update { it.copy(importNeedsFolderAccess = null) }
+                    editor.update { it.copy(importComplete = false) }
                 }
 
                 SettingsEvent.ClearActivity -> {
@@ -167,6 +214,29 @@ class SettingsViewModel
                         }
                     }
                 }
+            }
+        }
+
+        private suspend fun applyImport(review: SettingsImport.Ready) {
+            if (!folders.restoreSettings(review.settings, review.availableFolders)) {
+                val refreshed = review.copy(
+                    availableFolders = folders.previewFolders(review.settings),
+                    revision = review.revision + 1,
+                )
+                editor.update { if (it.pendingImport == review) it.copy(pendingImport = refreshed) else it }
+                return
+            }
+            device.refreshAccess()
+            val access = review.neededAccess(device.state.value.permissions)
+            editor.update {
+                it.copy(
+                    iconSize = null,
+                    iconCornerRadius = null,
+                    animationBatteryThreshold = null,
+                    pendingImport = null,
+                    importAccess = access,
+                    importComplete = access == null,
+                )
             }
         }
 

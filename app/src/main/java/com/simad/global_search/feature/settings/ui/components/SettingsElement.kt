@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import com.simad.global_search.R
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.AppSymbol
@@ -125,6 +126,7 @@ internal fun SettingsElement(
     leading: (@Composable () -> Unit)? = null,
     help: (@Composable () -> Unit)? = null,
     highlight: State<Float>? = null,
+    endInset: Dp = AppDimensions.ScreenInset,
 ) {
     val colors = MaterialTheme.colorScheme
     val animatedShape = animatedGroupedRowShape(shape = shape.toComposeShape())
@@ -167,7 +169,7 @@ internal fun SettingsElement(
                     .heightIn(min = AppDimensions.GroupedLinkMinHeight)
                     .padding(
                         start = if (leading == null) AppDimensions.ScreenInset else AppDimensions.CardInset,
-                        end = AppDimensions.ScreenInset,
+                        end = endInset,
                         top = AppDimensions.CardInset,
                         bottom = AppDimensions.CardInset,
                     ),

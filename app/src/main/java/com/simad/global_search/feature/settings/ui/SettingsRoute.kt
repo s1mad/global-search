@@ -1,5 +1,8 @@
 package com.simad.global_search.feature.settings.ui
 
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,11 +58,11 @@ internal fun SettingsRoute(
     val context = LocalContext.current
     val exportFilename = stringResource(R.string.settings_export_filename)
     val scope = rememberCoroutineScope()
-    LaunchedEffect(state.editor.importNeedsFolderAccess) {
-        val needsFolderAccess = state.editor.importNeedsFolderAccess ?: return@LaunchedEffect
-        val message = if (needsFolderAccess) R.string.settings_imported_folder_access else R.string.settings_imported
-        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-        viewModel.onEvent(SettingsEvent.SettingsImportResultShown)
+    LaunchedEffect(state.editor.importComplete) {
+        if (state.editor.importComplete) {
+            Toast.makeText(context, R.string.settings_imported, Toast.LENGTH_SHORT).show()
+            viewModel.onEvent(SettingsEvent.SettingsImportResultShown)
+        }
     }
     val exportSettings = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -74,6 +77,12 @@ internal fun SettingsRoute(
         if (uri != null) {
             scope.launch { viewModel.reviewSettingsImport(uri) }
         }
+    }
+
+    var requestedFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    val importFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { result ->
+        requestedFolder?.let { viewModel.completeImportedFolder(it, result?.toString()) }
+        requestedFolder = null
     }
 
     fun chooseFile() {
@@ -96,6 +105,25 @@ internal fun SettingsRoute(
                     exportSettings.launch(exportFilename)
                 }
 
+                is SettingsSystemAction.GrantImportedSource -> {
+                    viewModel.requestImportedAccess(action.item)
+                    onAccessRequest(action.item.request)
+                }
+
+                is SettingsSystemAction.SelectImportFolder -> {
+                    if (requestedFolder == null) {
+                        requestedFolder = action.uri
+                        try {
+                            val tree = Uri.parse(action.uri)
+                            importFolder.launch(DocumentsContract.buildDocumentUri(tree.authority, DocumentsContract.getTreeDocumentId(tree)))
+                        } catch (_: ActivityNotFoundException) {
+                            requestedFolder = null
+                            viewModel.completeImportedFolder(action.uri, null)
+                            Toast.makeText(context, R.string.import_picker_missing, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+
                 SettingsSystemAction.Import -> {
                     chooseFile()
                 }
@@ -107,7 +135,7 @@ internal fun SettingsRoute(
     )
     state.editor.pendingImport?.let { imported ->
         val message = when (imported) {
-            is SettingsImport.Ready -> R.string.settings_import_confirm
+            is SettingsImport.Ready -> return@let
             SettingsImport.Unavailable -> R.string.settings_import_unavailable
             SettingsImport.Invalid -> R.string.settings_import_invalid
             SettingsImport.UnsupportedSchema -> R.string.settings_import_unsupported
@@ -116,14 +144,8 @@ internal fun SettingsRoute(
             title = stringResource(R.string.import_settings),
             text = stringResource(message),
             dismiss = { viewModel.onEvent(SettingsEvent.DismissSettingsImport) },
-            confirmLabel = stringResource(if (imported is SettingsImport.Ready) R.string.settings_import_replace else R.string.settings_import_choose_file),
-            confirm = {
-                if (imported is SettingsImport.Ready) {
-                    viewModel.onEvent(SettingsEvent.ImportSettings(imported.settings))
-                } else {
-                    chooseFile()
-                }
-            },
+            confirmLabel = stringResource(R.string.settings_import_choose_file),
+            confirm = ::chooseFile,
         )
     }
 }

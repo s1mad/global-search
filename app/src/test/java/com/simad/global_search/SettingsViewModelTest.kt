@@ -1,6 +1,7 @@
 package com.simad.global_search
 
 import androidx.lifecycle.viewModelScope
+import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.LaunchRecord
 import com.simad.global_search.core.settings.SearchService
@@ -10,8 +11,11 @@ import com.simad.global_search.core.settings.Usage
 import com.simad.global_search.data.calendar.DeviceCalendar
 import com.simad.global_search.data.files.IndexedFolders
 import com.simad.global_search.data.preferences.SearchActivityHistory
+import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.data.preferences.SettingsTransfer
 import com.simad.global_search.data.web.WebsiteArtwork
+import com.simad.global_search.feature.settings.presentation.ImportedAccessItem
+import com.simad.global_search.feature.settings.presentation.ImportedAccessStatus
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.presentation.SettingsViewModel
 import kotlinx.coroutines.*
@@ -207,12 +211,71 @@ class SettingsViewModelTest {
             aliases = mapOf("example.app" to listOf("Work")),
             folders = listOf("folder:allowed", "folder:foreign"),
         )
-        model.onEvent(SettingsEvent.ImportSettings(imported))
+        permissions.grants += "folder:foreign"
+        val initial = SettingsImport.Ready(imported)
+        model.reviewSettingsImport(initial)
+        permissions.grants -= "folder:foreign"
+        model.onEvent(SettingsEvent.ImportSettings(initial))
+        runCurrent()
+        assertEquals(previous, preferences.state.value)
+        val revised = initial.copy(availableFolders = listOf("folder:allowed"), revision = 1)
+        assertEquals(revised, model.uiState.value.editor.pendingImport)
+        model.onEvent(SettingsEvent.ImportSettings(initial))
+        runCurrent()
+        assertEquals(previous, preferences.state.value)
+        model.onEvent(SettingsEvent.ImportSettings(revised))
         runCurrent()
         assertEquals(imported.copy(folders = listOf("folder:allowed")), preferences.state.value)
         assertEquals(history, preferences.activity.value)
         assertEquals(setOf("folder:allowed"), permissions.grants)
         assertTrue(permissions.grantRequests.isEmpty())
-        assertEquals(true, model.uiState.value.editor.importNeedsFolderAccess)
+        assertNull(model.uiState.value.editor.pendingImport)
+    }
+
+    @Test
+    fun applyingSettingsOpensAccessWithoutGrantingOrDisablingSources() = runTest {
+        val model = start()
+        val before = preferences.state.value
+        val folder = "content://example/tree/first"
+        val imported = before.copy(palette = ThemePalette.GREEN, enabled = setOf(SearchSource.CONTACTS), folders = listOf(folder))
+        val review = SettingsImport.Ready(imported, emptyList())
+        val access = ImportedAccessItem.Folder(folder)
+        model.reviewSettingsImport(review)
+        model.completeImportedFolder(folder, folder)
+        assertEquals(before, preferences.state.value)
+        assertTrue(permissions.grantRequests.isEmpty())
+
+        model.onEvent(SettingsEvent.ImportSettings(review))
+        runCurrent()
+        assertEquals(imported.copy(folders = emptyList()), preferences.state.value)
+        assertEquals(
+            listOf(access, ImportedAccessItem.Source(SearchSource.CONTACTS)),
+            model.uiState.value.editor.importAccess
+                ?.items,
+        )
+        model.completeImportedFolder(folder, null)
+        runCurrent()
+        assertEquals(
+            ImportedAccessStatus.NotGranted,
+            model.uiState.value.editor.importAccess
+                ?.statuses
+                ?.get(access),
+        )
+        model.completeImportedFolder(folder, "content://example/tree/other")
+        runCurrent()
+        assertEquals(
+            ImportedAccessStatus.WrongFolder,
+            model.uiState.value.editor.importAccess
+                ?.statuses
+                ?.get(access),
+        )
+        assertTrue(permissions.grantRequests.isEmpty())
+        model.completeImportedFolder(folder, folder)
+        runCurrent()
+        assertEquals(listOf(folder), permissions.grantRequests)
+        assertEquals(imported, preferences.state.value)
+        model.onEvent(SettingsEvent.FinishImportedAccess)
+        runCurrent()
+        assertNull(model.uiState.value.editor.importAccess)
     }
 }

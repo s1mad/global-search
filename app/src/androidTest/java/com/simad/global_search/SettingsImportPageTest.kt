@@ -42,7 +42,11 @@ class SettingsImportPageTest {
                     state = SettingsUiState(preferences = current, editor = editor.value),
                     onEvent = {
                         events += it
-                        editor.value = SettingsEditorState()
+                        editor.value = if (it is SettingsEvent.SkipImportFolder) {
+                            SettingsEditorState(pendingImport = review.copy(skippedFolders = review.skippedFolders + it.uri))
+                        } else {
+                            SettingsEditorState()
+                        }
                     },
                     onSystemAction = { actions += it },
                     onDismiss = {},
@@ -95,14 +99,39 @@ class SettingsImportPageTest {
     }
 
     @Test
+    fun skippingFolderDoesNotOpenPickerOrApplyImport() {
+        val folder = root + "Pictures"
+        show(original, SettingsImport.Ready(original.copy(folders = listOf(folder)), emptyList()))
+        compose.onNodeWithText(context.getString(R.string.cancel)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.import_skip_folder)).performClick()
+        compose.onNodeWithText(context.getString(R.string.import_folder_skipped, "Pictures")).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.import_choose_folder)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.settings_import_replace)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.alias_done)).assertIsDisplayed()
+        assertTrue(actions.isEmpty())
+        assertEquals(listOf(SettingsEvent.SkipImportFolder(folder)), events)
+    }
+
+    @Test
+    fun selectedFolderShowsConfirmationAndImportCanStillBeCancelled() {
+        val folder = root + "Pictures"
+        show(original, SettingsImport.Ready(original.copy(folders = listOf(folder)), selectedFolders = setOf(folder)))
+        compose.onNodeWithText(context.getString(R.string.import_folder_selected, "Pictures")).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.import_choose_folder)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.settings_import_replace)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
+        assertEquals(listOf(SettingsEvent.DismissSettingsImport), events)
+    }
+
+    @Test
     fun aFullListAndInvalidAddressesNeverOfferThePicker() {
         val eight = (1..8).map { root + it }
         val state = SettingsUiState(original)
         val full = state.importSummary(context, SettingsImport.Ready(original.copy(folders = eight + (root + "Pictures")), eight))
-        assertTrue(full.requests.isEmpty())
+        assertTrue(full.folders.isEmpty())
         assertEquals(listOf(context.getString(R.string.import_folder_limit, "Pictures")), full.warnings)
         val invalid = state.importSummary(context, SettingsImport.Ready(original.copy(folders = listOf("file:///data")), emptyList()))
-        assertTrue(invalid.requests.isEmpty())
+        assertTrue(invalid.folders.isEmpty())
         assertEquals(1, invalid.warnings.size)
     }
 
@@ -129,7 +158,7 @@ class SettingsImportPageTest {
         val summary = SettingsUiState(current).importSummary(context, SettingsImport.Ready(replacement, current.folders))
         assertEquals(4, summary.changes.size)
         assertTrue(summary.warnings.isEmpty())
-        assertEquals(root + "Documents", summary.requests.single().uri)
+        assertEquals(root + "Documents", summary.folders.single().uri)
         assertTrue(summary.changes.all { it.current != it.replacement })
     }
 

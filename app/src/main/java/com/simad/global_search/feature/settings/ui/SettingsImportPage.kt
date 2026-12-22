@@ -36,10 +36,16 @@ internal fun SettingsImportPage(
     onBack: () -> Unit,
     onApply: () -> Unit,
     onSelectFolder: (String) -> Unit,
+    onSkipFolder: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val summary = remember(context, state.preferences, state.device.calendars, review) { state.importSummary(context, review) }
-    val unchanged = summary.changes.isEmpty()
+    val unchanged = summary.changes.isEmpty() && review.selectedFolders.isEmpty()
+    val primaryLabel = when {
+        !unchanged -> R.string.settings_import_replace
+        summary.folders.any { it.offerAccess } -> R.string.cancel
+        else -> R.string.alias_done
+    }
     val list = rememberLazyListState()
     LaunchedEffect(review.revision) {
         if (review.revision > 0) list.scrollToItem(0)
@@ -59,16 +65,17 @@ internal fun SettingsImportPage(
                     )
                 }
             }
-            if (unchanged && summary.warnings.isEmpty() && summary.requests.isEmpty()) {
+            if (unchanged && summary.warnings.isEmpty() && summary.folders.isEmpty()) {
                 item { AdviceCard(text = stringResource(R.string.import_no_changes)) }
             }
             itemsIndexed(summary.warnings) { _, warning ->
                 AdviceCard(text = warning, modifier = Modifier.padding(bottom = AppDimensions.SettingsGroupGap))
             }
-            itemsIndexed(summary.requests, key = { _, request -> request.uri }) { _, request ->
+            itemsIndexed(summary.folders, key = { _, folder -> folder.uri }) { _, folder ->
                 AdviceCard(
-                    text = request.message,
-                    primary = AdviceAction(stringResource(R.string.import_choose_folder)) { onSelectFolder(request.uri) },
+                    text = folder.message,
+                    primary = if (folder.offerAccess) AdviceAction(stringResource(R.string.import_choose_folder)) { onSelectFolder(folder.uri) } else null,
+                    secondary = if (folder.offerAccess) AdviceAction(stringResource(R.string.import_skip_folder)) { onSkipFolder(folder.uri) } else null,
                     modifier = Modifier.padding(bottom = AppDimensions.SettingsGroupGap),
                 )
             }
@@ -84,7 +91,7 @@ internal fun SettingsImportPage(
         }
         SettingsActions(
             secondary = if (unchanged) null else stringResource(R.string.cancel),
-            primary = stringResource(if (unchanged) R.string.alias_done else R.string.settings_import_replace),
+            primary = stringResource(primaryLabel),
             onSecondary = onBack,
             onPrimary = if (unchanged) onBack else onApply,
             modifier = editorFooterModifier,

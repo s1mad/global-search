@@ -29,8 +29,9 @@
     <string name="import_select_folder">Чтобы добавить эту папку, выберите её в системном окне.\n%1$s</string>
     <string name="import_wrong_folder">Выбрана другая папка. Выберите папку из файла.\n%1$s</string>
     <string name="import_choose_folder">Выбрать папку</string>
-    <string name="import_no_access">Нет доступа</string>
-    <string name="import_read_access">Доступ на чтение</string>
+    <string name="import_skip_folder">Пропустить папку</string>
+    <string name="import_folder_skipped">Папка %1$s не будет импортирована.</string>
+    <string name="import_folder_selected">Папка %1$s выбрана. После применения импорта она будет доступна для поиска.</string>
     <string name="import_picker_missing">На устройстве нет приложения для выбора папок</string>
     <string name="import_on">Включено</string>
     <string name="import_off">Выключено</string>

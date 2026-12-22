@@ -18,15 +18,16 @@ internal data class ImportChange(
     val replacement: String,
 )
 
-internal data class ImportFolderRequest(
+internal data class ImportFolderReview(
     val uri: String,
     val message: String,
+    val offerAccess: Boolean,
 )
 
 internal data class SettingsImportSummary(
     val changes: List<ImportChange>,
     val warnings: List<String>,
-    val requests: List<ImportFolderRequest>,
+    val folders: List<ImportFolderReview>,
 )
 
 internal fun SettingsUiState.importSummary(
@@ -135,10 +136,10 @@ internal fun SettingsUiState.importSummary(
         }
     }
     val released = old.folders - new.folders.toSet()
-    val skipped = review.settings.folders.distinct() - new.folders.toSet()
+    val unavailable = review.eligibleSettings.folders.distinct() - new.folders.toSet()
     if (released.isNotEmpty()) warnings += context.getString(R.string.import_released, paths(released))
     val full = new.folders.size >= MAX_INDEXED_FOLDERS
-    val (requestable, excluded) = skipped.partition { value ->
+    val (requestable, excluded) = unavailable.partition { value ->
         val uri = Uri.parse(value)
         !full && uri.scheme == "content" && !uri.authority.isNullOrBlank() &&
             uri.pathSegments.size == 2 && uri.pathSegments.first() == "tree" && uri.pathSegments.last().isNotBlank()
@@ -146,12 +147,15 @@ internal fun SettingsUiState.importSummary(
     if (excluded.isNotEmpty()) {
         warnings += context.getString(if (full) R.string.import_folder_limit else R.string.import_skipped, paths(excluded))
     }
-    val requests = requestable.map { uri ->
-        val message = if (review.mismatchedFolder == uri) R.string.import_wrong_folder else R.string.import_select_folder
-        ImportFolderRequest(uri, context.getString(message, paths(listOf(uri))))
-    }
-    for (uri in review.selectedFolders) {
-        changes += ImportChange(paths(listOf(uri)), text(R.string.import_no_access), text(R.string.import_read_access))
+    val folders = review.settings.folders.distinct().mapNotNull { uri ->
+        val message = when {
+            uri in review.skippedFolders -> R.string.import_folder_skipped
+            uri in review.selectedFolders -> R.string.import_folder_selected
+            uri !in requestable -> return@mapNotNull null
+            review.mismatchedFolder == uri -> R.string.import_wrong_folder
+            else -> R.string.import_select_folder
+        }
+        ImportFolderReview(uri, context.getString(message, paths(listOf(uri))), uri in requestable)
     }
     compare(R.string.file_access_folders, old.folders, new.folders, ::paths)
     compare(R.string.file_sources, old.fileAccessMode, new.fileAccessMode) { text(if (it == FileAccessMode.FOLDERS) R.string.file_access_folders else R.string.file_access_shared) }
@@ -226,5 +230,5 @@ internal fun SettingsUiState.importSummary(
     toggle(R.string.settings_animation_power_saver, a.powerSaver, b.powerSaver)
     toggle(R.string.settings_animation_while_plugged_in, a.applyWhilePluggedIn, b.applyWhilePluggedIn)
     compare(R.string.settings_animation_threshold, a.batteryThreshold, b.batteryThreshold) { context.getString(R.string.settings_animation_threshold_percent, it) }
-    return SettingsImportSummary(changes, warnings, requests)
+    return SettingsImportSummary(changes, warnings, folders)
 }

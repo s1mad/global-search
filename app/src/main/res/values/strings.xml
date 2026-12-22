@@ -31,8 +31,9 @@
     <string name="import_select_folder">To include this folder, select it in Android.\n%1$s</string>
     <string name="import_wrong_folder">You selected a different folder. Select this one instead.\n%1$s</string>
     <string name="import_choose_folder">Select folder</string>
-    <string name="import_no_access">No access</string>
-    <string name="import_read_access">Read access</string>
+    <string name="import_skip_folder">Skip folder</string>
+    <string name="import_folder_skipped">%1$s won’t be imported.</string>
+    <string name="import_folder_selected">%1$s selected. Apply the import to make it searchable.</string>
     <string name="import_picker_missing">No folder picker available</string>
     <string name="import_on">On</string>
     <string name="import_off">Off</string>

@@ -82,7 +82,7 @@ class SettingsViewModel
             editor.update { state ->
                 val review = state.pendingImport as? SettingsImport.Ready ?: return@update state
                 val available = review.availableFolders
-                if (requested !in review.settings.folders || requested in available || available.size >= MAX_INDEXED_FOLDERS) return@update state
+                if (requested !in review.eligibleSettings.folders || requested in available || available.size >= MAX_INDEXED_FOLDERS) return@update state
                 val next = if (requested == selected) {
                     review.copy(
                         availableFolders = review.settings.folders
@@ -160,6 +160,19 @@ class SettingsViewModel
                     editor.update { it.copy(animationBatteryThreshold = null) }
                 }
 
+                is SettingsEvent.SkipImportFolder -> {
+                    editor.update { state ->
+                        val review = state.pendingImport as? SettingsImport.Ready ?: return@update state
+                        if (event.uri !in review.eligibleSettings.folders || event.uri in review.availableFolders) return@update state
+                        state.copy(
+                            pendingImport = review.copy(
+                                skippedFolders = review.skippedFolders + event.uri,
+                                mismatchedFolder = review.mismatchedFolder.takeUnless { it == event.uri },
+                            ),
+                        )
+                    }
+                }
+
                 SettingsEvent.DismissSettingsImport -> {
                     editor.update { it.copy(pendingImport = null) }
                 }
@@ -168,10 +181,16 @@ class SettingsViewModel
                     viewModelScope.launch {
                         val review = event.review
                         if (review != editor.value.pendingImport) return@launch
-                        val needsFolderAccess = folders.restoreSettings(review.settings, review.availableFolders, review.selectedFolders)
+                        val needsFolderAccess = folders.restoreSettings(review.eligibleSettings, review.availableFolders, review.selectedFolders)
                         if (needsFolderAccess == null) {
-                            val available = folders.previewFolders(review.settings)
-                            editor.update { if (it.pendingImport == review) it.copy(pendingImport = SettingsImport.Ready(review.settings, available, review.revision + 1)) else it }
+                            val available = folders.previewFolders(review.eligibleSettings)
+                            val refreshed = review.copy(
+                                availableFolders = available,
+                                revision = review.revision + 1,
+                                selectedFolders = emptySet(),
+                                mismatchedFolder = null,
+                            )
+                            editor.update { if (it.pendingImport == review) it.copy(pendingImport = refreshed) else it }
                             return@launch
                         }
                         editor.update {

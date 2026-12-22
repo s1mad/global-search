@@ -271,6 +271,29 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun skippedFolderStaysExcludedIfAccessChangesBeforeApplying() = runTest {
+        val model = start()
+        val before = preferences.state.value
+        val folder = "folder:skipped"
+        val imported = before.copy(palette = ThemePalette.GREEN, folders = listOf(folder))
+        model.reviewSettingsImport(SettingsImport.Ready(imported))
+        model.onEvent(SettingsEvent.SkipImportFolder(folder))
+        model.reviewImportFolder(folder, folder)
+        runCurrent()
+        val review = model.uiState.value.editor.pendingImport as SettingsImport.Ready
+        assertEquals(setOf(folder), review.skippedFolders)
+        assertTrue(review.availableFolders.isEmpty())
+        assertEquals(before, preferences.state.value)
+        assertTrue(permissions.grantRequests.isEmpty())
+        permissions.grants += folder
+        model.onEvent(SettingsEvent.ImportSettings(review))
+        runCurrent()
+        assertEquals(imported.copy(folders = emptyList()), preferences.state.value)
+        assertTrue(permissions.grantRequests.isEmpty())
+        assertEquals(false, model.uiState.value.editor.importNeedsFolderAccess)
+    }
+
+    @Test
     fun failedGrantRollsBackEarlierGrantsAndRequiresAnotherReview() = runTest {
         val model = start()
         val before = preferences.state.value

@@ -31,6 +31,8 @@ sealed interface SettingsEvent {
 
     data object CommitAnimationBatteryThreshold : SettingsEvent
 
+    data class SkipImportFolder(val uri: String) : SettingsEvent
+
     data object DismissSettingsImport : SettingsEvent
 
     data class ImportSettings(val review: SettingsImport.Ready) : SettingsEvent

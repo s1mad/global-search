@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -84,6 +85,7 @@ import com.simad.global_search.feature.search.ui.layout.rememberSearchSectionLay
 import com.simad.global_search.feature.search.ui.presentation.calculationProblemText
 import com.simad.global_search.feature.search.ui.state.SearchScreenState
 import com.simad.global_search.feature.search.ui.state.rememberSearchGridGeneration
+import com.simad.global_search.ui.components.InfoDialog
 import com.simad.global_search.ui.components.inputBottomInsets
 import com.simad.global_search.ui.components.rankStartsAtLayoutStart
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
@@ -132,6 +134,26 @@ internal fun SearchScreen(
     val focusedDraft = calculation.drafts.drafts
         .firstOrNull { it.id == calculation.focusedDraftId }
         .takeIf { calculation.workspaceVisible }
+
+    var pendingDraftId by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    fun removeDraft(id: Int) {
+        if (focusedDraft?.id == id) editor.focus.requestFocus()
+        viewport.cancelReveal(SearchGridItem.Draft(id).key())
+        editor.drafts.remove(id)
+        inputActions.removeDraft(id)
+    }
+    if (active && calculation.workspaceVisible && calculation.drafts.drafts.any { it.id == pendingDraftId }) {
+        val id = requireNotNull(pendingDraftId)
+        InfoDialog(
+            title = stringResource(R.string.confirm_remove_calculation),
+            text = stringResource(R.string.confirm_remove_calculation_message),
+            dismiss = { pendingDraftId = null },
+            confirmLabel = stringResource(R.string.discard_draft),
+            confirm = { removeDraft(id) },
+            overKeyboard = true,
+        )
+    }
 
     val layout = uiState.sections
     val rankAtStart = rankStartsAtLayoutStart(uiState.preferences.leftHanded, LocalLayoutDirection.current)
@@ -297,10 +319,7 @@ internal fun SearchScreen(
                             onFocus = { inputActions.focusDraft(draft.id) },
                             onInput = { editor.editDraft(draft.id, it, inputActions) },
                             onRemove = {
-                                if (focusedDraft?.id == draft.id) editor.focus.requestFocus()
-                                viewport.cancelReveal(item.key())
-                                editor.drafts.remove(draft.id)
-                                inputActions.removeDraft(draft.id)
+                                if (draft.text.isNotBlank()) pendingDraftId = draft.id else removeDraft(draft.id)
                             },
                             modifier = draftModifier,
                         )

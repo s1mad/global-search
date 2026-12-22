@@ -89,6 +89,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
     backStack: MutableList<Route>,
     sessionId: Int? = null,
     onRootBack: (() -> Unit)? = null,
+    onInterceptSystemBack: (() -> Unit)? = null,
     entryDecorators: List<NavEntryDecorator<Route>> = emptyList(),
     transferInputDuringTransition: (Route, Route) -> Boolean = { _, _ -> false },
     content: @Composable (Route, () -> Unit) -> Unit,
@@ -238,8 +239,11 @@ internal fun <Route : NavKey> AnimatedPageHost(
     }
     key(sessionId) {
         val canGoBack = parentActive && backStack.size > 1
-        BackHandler(enabled = canGoBack && !backAnimation, onBack = ::requestBack)
-        PredictiveBackHandler(enabled = canGoBack && backAnimation) { events ->
+        BackHandler(
+            enabled = parentActive && (onInterceptSystemBack != null || (canGoBack && !backAnimation)),
+            onBack = onInterceptSystemBack ?: ::requestBack,
+        )
+        PredictiveBackHandler(enabled = canGoBack && backAnimation && onInterceptSystemBack == null) { events ->
             navigateBack(previewGesture = true) { update -> events.collect { update(it) } }
         }
     }

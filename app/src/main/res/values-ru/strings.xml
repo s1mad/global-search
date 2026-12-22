@@ -229,6 +229,11 @@
     <string name="swap_units">Поменять единицы измерения местами</string>
     <string name="conversion_choose_currency">Выбрать валюту</string>
     <string name="add_calculation">Ещё. Добавить расчёт</string>
+    <string name="confirm_remove_calculation">Удалить вычисление?</string>
+    <string name="confirm_remove_calculation_message">Выражение и его результат будут удалены.</string>
+    <string name="confirm_discard_service">Сбросить изменения?</string>
+    <string name="confirm_discard_service_message">Изменения сервиса не сохранятся.</string>
+    <string name="discard_draft">Сбросить</string>
     <string name="remove_calculation">Удалить расчёт %1$d</string>
     <string name="calculation_expression">Выражение</string>
     <string name="math_plus">Плюс</string>

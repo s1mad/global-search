@@ -24,6 +24,7 @@ import com.simad.global_search.feature.settings.ui.pages.SettingsPage
 import com.simad.global_search.feature.settings.ui.services.ServiceDetails
 import com.simad.global_search.feature.settings.ui.services.ServiceEditor
 import com.simad.global_search.feature.settings.ui.services.rememberServiceEditorEntry
+import com.simad.global_search.ui.components.InfoDialog
 import com.simad.global_search.ui.navigation.AnimatedPageHost
 import com.simad.global_search.ui.navigation.LocalScreenActive
 
@@ -42,9 +43,12 @@ internal fun SettingsNavigation(
     val backStack = rememberNavBackStack(*path.toTypedArray())
     val editorDestination = backStack.lastOrNull { it is ServiceEditorDestination } as? ServiceEditorDestination
     val editor = editorDestination?.let { rememberServiceEditorEntry(destination = it, state = state) }
+    var confirmDiscard by rememberSaveable(editorDestination) { mutableStateOf(false) }
+    val interceptEditorBack = editor?.hasNonEmptyChanges == true && backStack.last() == editorDestination
     AnimatedPageHost(
         backStack = backStack,
         onRootBack = onDismiss,
+        onInterceptSystemBack = if (interceptEditorBack) ({ confirmDiscard = true }) else null,
         transferInputDuringTransition = { _, to -> to is SettingsDestination.EditAliases },
     ) { route, animatedBack ->
         fun navigate(destination: SettingsDestination) {
@@ -75,7 +79,9 @@ internal fun SettingsNavigation(
                                 navigate(SettingsDestination.PickServiceApp(editor = destination))
                             }
                         },
-                        onBack = animatedBack,
+                        onBack = {
+                            if (draft.hasNonEmptyChanges) confirmDiscard = true else animatedBack()
+                        },
                         onSave = {
                             onEvent(SettingsEvent.SaveService(it))
                             animatedBack()
@@ -85,6 +91,16 @@ internal fun SettingsNavigation(
                             animatedBack()
                         },
                     )
+                    if (confirmDiscard && LocalScreenActive.current && route == backStack.last()) {
+                        InfoDialog(
+                            title = stringResource(R.string.confirm_discard_service),
+                            text = stringResource(R.string.confirm_discard_service_message),
+                            dismiss = { confirmDiscard = false },
+                            confirmLabel = stringResource(R.string.discard_draft),
+                            confirm = animatedBack,
+                            overKeyboard = true,
+                        )
+                    }
                 }
             }
 

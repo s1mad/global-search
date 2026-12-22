@@ -120,6 +120,7 @@ class SettingsImportPageTest {
         compose.onNodeWithText(context.getString(R.string.import_choose_folder)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.settings_import_replace)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
+        compose.onNodeWithText(context.getString(R.string.import_review)).assertDoesNotExist()
         assertEquals(listOf(SettingsEvent.DismissSettingsImport), events)
     }
 

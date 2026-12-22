@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.ContactsContract.Contacts
 import androidx.core.net.toUri
 import com.simad.global_search.feature.search.model.ResultAction
 
@@ -28,6 +29,11 @@ internal fun ResultAction.externalIntent(): Intent? = when (this) {
         .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
 
     is ResultAction.ShowPlace -> Intent(Intent.ACTION_VIEW, "geo:0,0?q=${Uri.encode(query)}".toUri())
+
+    is ResultAction.OpenContact -> Intent(
+        Intent.ACTION_VIEW,
+        lookupKey?.let { Contacts.getLookupUri(id, it) } ?: ContentUris.withAppendedId(Contacts.CONTENT_URI, id),
+    )
 
     is ResultAction.Dial -> numbers.singleOrNull()?.let { Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null)) }
 

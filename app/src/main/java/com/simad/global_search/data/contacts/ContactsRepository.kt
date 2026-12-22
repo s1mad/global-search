@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.Contacts
 import androidx.core.content.ContextCompat
 import com.simad.global_search.core.search.SearchDocument
 import com.simad.global_search.core.search.SearchSource
@@ -38,6 +39,7 @@ class ContactsRepository
         @ApplicationScope private val scope: CoroutineScope,
         @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     ) {
+        private val indexLimit = 10_000
         private val mutex = Mutex()
         private val _index = MutableStateFlow(ContactIndexSnapshot())
         internal val index = _index.asStateFlow()
@@ -107,7 +109,7 @@ class ContactsRepository
                             val nameColumn = cursor.getColumnIndexOrThrow(Phone.DISPLAY_NAME)
                             val numberColumn = cursor.getColumnIndexOrThrow(Phone.NUMBER)
                             val normalizedColumn = cursor.getColumnIndex(Phone.NORMALIZED_NUMBER)
-                            while (cursor.moveToNext() && contacts.size < 10_000) {
+                            while (cursor.moveToNext() && contacts.size < indexLimit) {
                                 signal.throwIfCanceled()
                                 val name = cursor.getString(nameColumn).orEmpty()
                                 val number = cursor.getString(numberColumn).orEmpty()
@@ -130,15 +132,60 @@ class ContactsRepository
                             }
                             contacts
                         } ?: throw IOException("Contacts query returned no cursor")
+                    val remaining = indexLimit - results.size
+                    val withoutPhone = if (remaining > 0) {
+                        try {
+                            readContactsWithoutPhone(remaining)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                    } else {
+                        emptyList()
+                    }
+                    val entries = results + withoutPhone.orEmpty()
                     _index.value = ContactIndexSnapshot(
-                        entries = results.distinctBy { it.id },
-                        issue = if (results.size >= 10_000) IndexIssue.Limited else null,
+                        entries = entries.distinctBy { it.id },
+                        issue = when {
+                            withoutPhone == null -> IndexIssue.Unavailable
+                            entries.size >= indexLimit -> IndexIssue.Limited
+                            else -> null
+                        },
                         indexed = true,
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     _index.value = ContactIndexSnapshot(issue = IndexIssue.Unavailable, indexed = true)
+                }
+            }
+        }
+
+        private suspend fun readContactsWithoutPhone(limit: Int): List<IndexedContact>? = context.contentResolver.readProvider(
+            Contacts.CONTENT_URI,
+            arrayOf(Contacts._ID, Contacts.DISPLAY_NAME, Contacts.LOOKUP_KEY),
+            selection = "${Contacts.HAS_PHONE_NUMBER} = ?",
+            selectionArgs = arrayOf("0"),
+            sortOrder = Contacts.DISPLAY_NAME + " COLLATE LOCALIZED ASC",
+        ) { cursor, signal ->
+            buildList {
+                while (size < limit && cursor.moveToNext()) {
+                    signal.throwIfCanceled()
+                    val name = cursor.getString(1).orEmpty()
+                    if (name.isBlank()) continue
+                    val contactId = cursor.getLong(0)
+                    val id = "contact:$contactId"
+                    add(
+                        IndexedContact(
+                            id = id,
+                            contactId = contactId,
+                            name = name,
+                            number = null,
+                            document = SearchDocument.create(id = id, labels = listOf(name)),
+                            lookupKey = cursor.getString(2),
+                        ),
+                    )
                 }
             }
         }

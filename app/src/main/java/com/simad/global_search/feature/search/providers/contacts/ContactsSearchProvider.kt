@@ -62,16 +62,24 @@ class ContactsSearchProvider
                         }.sortedByDescending { it.second }
                     val (best, score) = ranked.first()
                     if (score <= 0) return@mapNotNull null
-                    val rawNumbers = ranked.map { it.first.number }.distinct()
+                    val rawNumbers = ranked.mapNotNull { it.first.number }.distinct()
                     val numbers = ranked
                         .mapNotNull { (contact) ->
-                            ContactNumber.from(display = contact.number, normalized = contact.normalizedNumber)
+                            contact.number?.let { ContactNumber.from(display = it, normalized = contact.normalizedNumber) }
                         }.distinctBy { it.international ?: it.dial }
                     if (target != null && numbers.isEmpty()) return@mapNotNull null
-                    val action = if (actionsEnabled && numbers.isNotEmpty()) {
-                        ResultAction.ContactMenu(numbers = numbers, messagesOnly = target != null, messengers = messengers)
-                    } else {
-                        ResultAction.Dial(numbers = rawNumbers, requiresAccess = true)
+                    val action = when {
+                        actionsEnabled && numbers.isNotEmpty() -> {
+                            ResultAction.ContactMenu(numbers = numbers, messagesOnly = target != null, messengers = messengers)
+                        }
+
+                        rawNumbers.isEmpty() -> {
+                            ResultAction.OpenContact(id, best.lookupKey)
+                        }
+
+                        else -> {
+                            ResultAction.Dial(numbers = rawNumbers, requiresAccess = true)
+                        }
                     }
                     SearchResult(
                         id = "contact:$id",

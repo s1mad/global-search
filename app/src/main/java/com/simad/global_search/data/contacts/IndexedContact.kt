@@ -6,7 +6,8 @@ data class IndexedContact(
     val id: String,
     val contactId: Long,
     val name: String,
-    val number: String,
+    val number: String?,
     val document: SearchDocument,
     val normalizedNumber: String? = null,
+    val lookupKey: String? = null,
 )

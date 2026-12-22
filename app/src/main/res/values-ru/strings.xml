@@ -292,6 +292,7 @@
     <string name="date_calculations_help">Введите запрос в основной строке поиска.\n\nПосчитать дни или недели до даты или с неё\n«сколько недель до 15 мая»\n«дней с 29 декабря»\n\nНайти разницу между датами\n«разница между 01.05.2027 и 15.05.2027»\n\nПрибавить или вычесть дни, недели, месяцы или годы\n«01.05.2027 + 3 недели»\n«через 1 месяц и 10 дней»\n«2 недели назад»\n\nУзнать день недели\n«какой день недели 01.05.2027»\n\nЕсли год опущен, «до» берёт ближайшую дату, а «с» — последнюю прошедшую.</string>
     <string name="contact_actions">Действия контакта</string>
     <string name="contact_call">Позвонить</string>
+    <string name="open_contact">Открыть контакт</string>
     <string name="contact_message">Написать</string>
     <string name="contact_sms">SMS</string>
     <string name="more_results">Ещё</string>

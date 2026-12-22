@@ -60,7 +60,9 @@ internal fun InstalledAppPicker(
     val gridState = rememberLazyGridState()
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var fieldHeight by remember { mutableIntStateOf(0) }
-    val overlap = with(LocalDensity.current) { fieldHeight.toDp() }
+    val density = LocalDensity.current
+    val overlap = with(density) { fieldHeight.toDp() }
+    val gridBottomGap = AppDimensions.BottomSpacing / density.fontScale.coerceIn(1f, 2f)
     val focusRequester = remember { FocusRequester() }
     val filter = query.text.trim()
     val apps = remember(state.device.apps, state.preferences.aliases, filter, excludedApps) {
@@ -119,7 +121,7 @@ internal fun InstalledAppPicker(
                 start = AppDimensions.SettingsSideInset,
                 end = AppDimensions.SettingsSideInset,
                 top = AppDimensions.SettingsHeaderGap,
-                bottom = overlap + AppDimensions.BottomSpacing,
+                bottom = overlap + gridBottomGap,
             ),
         ) {
             items(

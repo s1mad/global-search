@@ -37,9 +37,9 @@ import com.simad.global_search.feature.search.ui.layout.SearchSectionLayout
 import com.simad.global_search.feature.search.ui.layout.key
 import com.simad.global_search.feature.search.ui.layout.searchReachPadding
 import com.simad.global_search.feature.search.ui.state.SearchViewportState
-import com.simad.global_search.ui.components.IconTileLabelLineHeight
 import com.simad.global_search.ui.components.extendBottomViewport
 import com.simad.global_search.ui.components.iconTileHeight
+import com.simad.global_search.ui.components.iconTileLineHeight
 import com.simad.global_search.ui.components.iconTileSize
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.LocalIconSize
@@ -83,7 +83,7 @@ internal fun SearchResultsGrid(
         enabled = active,
         keyboardDismissal = keyboardDismissal,
         onDragStart = viewport::cancelAutoScroll,
-        resultLabelInset = if (bottomTile) with(density) { IconTileLabelLineHeight.toDp() } else 0.dp,
+        resultLabelInset = if (bottomTile) density.iconTileLineHeight() else 0.dp,
         onOpenSettings = onOpenSettings,
     ) { gesture, indicator ->
         val overlap = if (indicator == null) fieldOverlap else 0

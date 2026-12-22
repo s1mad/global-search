@@ -57,6 +57,7 @@ import com.simad.global_search.ui.theme.animateLayoutSize
 import com.simad.global_search.ui.theme.animationsEnabled
 import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchResultColor
+import com.simad.global_search.ui.withCompactLineSpacing
 
 internal data class CalculationResponse(
     val answers: List<CalculationAnswerDisplay>,
@@ -188,7 +189,7 @@ private fun CalculationProblemContent(
         contentAlignment = Alignment.CenterStart,
     ) {
         ResultTextSpacing(message, style, height - AppDimensions.BottomSpacing * 2) { tight ->
-            AnimatedText(text = message, style = style.resultStyle(tight))
+            AnimatedText(text = message, style = style.withCompactLineSpacing(tight))
         }
     }
 }
@@ -237,22 +238,22 @@ private fun CalculationAnswerContent(
                 CalculationAnswer(
                     title = answer.title,
                     fraction = answer.fraction,
-                    titleStyle = titleStyle.resultStyle(tight),
-                    fractionStyle = detailStyle.resultStyle(tight),
+                    titleStyle = titleStyle.withCompactLineSpacing(tight),
+                    fractionStyle = detailStyle.withCompactLineSpacing(tight),
                     fractionColor = detailColor,
                 )
                 if (answer.subtitle != null) {
                     AnimatedText(
                         text = answer.subtitle,
                         color = detailColor,
-                        style = detailStyle.resultStyle(tight),
+                        style = detailStyle.withCompactLineSpacing(tight),
                     )
                 }
                 if (answer.scientific != null) {
                     AnimatedText(
                         text = answer.scientific,
                         color = if (selected) detailColor.copy(alpha = 0.76f) else detailColor,
-                        style = detailStyle.resultStyle(tight),
+                        style = detailStyle.withCompactLineSpacing(tight),
                     )
                 }
             }

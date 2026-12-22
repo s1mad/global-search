@@ -28,6 +28,7 @@ import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.animationsEnabled
+import com.simad.global_search.ui.withCompactLineSpacing
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -67,8 +68,8 @@ internal fun ConversionStatusSearchElement(
                 detailStyle = typography.bodySmall,
             ) { tight ->
                 Column {
-                    AnimatedText(text = status.title, style = typography.bodyMedium.resultStyle(tight))
-                    status.detail?.let { AnimatedText(text = it, style = typography.bodySmall.resultStyle(tight)) }
+                    AnimatedText(text = status.title, style = typography.bodyMedium.withCompactLineSpacing(tight))
+                    status.detail?.let { AnimatedText(text = it, style = typography.bodySmall.withCompactLineSpacing(tight)) }
                 }
             }
         }

@@ -4,13 +4,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -35,8 +38,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.test.platform.app.InstrumentationRegistry
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AnimationPreferences
@@ -74,6 +81,7 @@ import com.simad.global_search.feature.settings.ui.pages.SettingsPage
 import com.simad.global_search.platform.access.AccessPurpose
 import com.simad.global_search.platform.access.SearchAccessRequest
 import com.simad.global_search.ui.theme.LocalAnimationPolicy
+import com.simad.global_search.ui.theme.SearchTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -81,6 +89,49 @@ import org.junit.Test
 
 class SettingsElementUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun onlyWrappedSettingsLabelsUseCompactSpacingAtLargeFontSizes() {
+        val scale = mutableStateOf(1f)
+        val wrappedTitle = "Две колонки для файлов"
+        val shortTitle = "Файлы"
+        val wrappedSubtitle = "Выбранные папки для поиска файлов"
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale.value)) {
+                SearchTheme(palette = SearchPreferences().palette) {
+                    Column(Modifier.width(220.dp)) {
+                        SettingsElement(
+                            title = wrappedTitle,
+                            action = SettingsElementAction.Switch(checked = true, onCheckedChange = {}),
+                        )
+                        SettingsElement(title = shortTitle, subtitle = wrappedSubtitle, action = null)
+                    }
+                }
+            }
+        }
+
+        fun layout(text: String): TextLayoutResult {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose
+                .onNodeWithText(text, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            return layouts.single()
+        }
+
+        val titleHeight = layout(wrappedTitle).layoutInput.style.lineHeight
+        val subtitleHeight = layout(wrappedSubtitle).layoutInput.style.lineHeight
+        assertTrue(titleHeight != 1.em)
+        assertTrue(subtitleHeight != 1.em)
+
+        compose.runOnIdle { scale.value = 2f }
+
+        assertTrue(layout(wrappedTitle).lineCount > 1)
+        assertEquals(1.em, layout(wrappedTitle).layoutInput.style.lineHeight)
+        assertTrue(layout(wrappedSubtitle).lineCount > 1)
+        assertEquals(1.em, layout(wrappedSubtitle).layoutInput.style.lineHeight)
+        assertEquals(1, layout(shortTitle).lineCount)
+        assertEquals(titleHeight, layout(shortTitle).layoutInput.style.lineHeight)
+    }
 
     @Test
     fun openingColumnSettingsRevealsTheWholePreview() {

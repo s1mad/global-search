@@ -31,6 +31,7 @@ import com.simad.global_search.ui.components.scaledIconSize
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.MotionCrossfade
+import com.simad.global_search.ui.withCompactLineSpacing
 import kotlinx.coroutines.delay
 
 private const val SEARCH_NOTICE_DELAY_MS = 120L
@@ -91,7 +92,7 @@ private fun EmptyNoticeContent(
             AnimatedText(
                 text = text,
                 modifier = if (message == R.string.search_in_progress) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = style.resultStyle(tight),
+                style = style.withCompactLineSpacing(tight),
                 color = colors.onSurface,
                 textAlign = TextAlign.Center,
             )

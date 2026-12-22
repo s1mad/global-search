@@ -33,12 +33,10 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
@@ -53,14 +51,7 @@ import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchResultColor
-
-private val CompactLineHeight = LineHeightStyle(
-    alignment = LineHeightStyle.Alignment.Center,
-    trim = LineHeightStyle.Trim.Both,
-    mode = LineHeightStyle.Mode.PerLine,
-)
-
-internal fun TextStyle.resultStyle(compact: Boolean): TextStyle = if (compact) copy(lineHeight = 1.em, lineHeightStyle = CompactLineHeight) else this
+import com.simad.global_search.ui.withCompactLineSpacing
 
 internal fun resultTextGap(compact: Boolean) = if (compact) 0.dp else AppDimensions.ItemGap
 
@@ -251,7 +242,7 @@ private fun ResultRowLayout(
         ): Int {
             val measured = measurer.measure(
                 text = label,
-                style = titleStyle.resultStyle(compact),
+                style = titleStyle.withCompactLineSpacing(compact),
                 maxLines = if (detail != null || hasCaption) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
                 constraints = bounds,
@@ -259,7 +250,7 @@ private fun ResultRowLayout(
             if (detail == null) return measured.size.height
             val secondary = measurer.measure(
                 text = detail,
-                style = subtitleStyle.resultStyle(compact),
+                style = subtitleStyle.withCompactLineSpacing(compact),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 constraints = bounds,
@@ -275,7 +266,7 @@ private fun ResultRowLayout(
             minimum
         }
         val height = with(density) { maxOf(minimum, own, other).toDp() }
-        content(height, titleStyle.resultStyle(compact), subtitleStyle.resultStyle(compact), resultTextGap(compact))
+        content(height, titleStyle.withCompactLineSpacing(compact), subtitleStyle.withCompactLineSpacing(compact), resultTextGap(compact))
     }
 }
 

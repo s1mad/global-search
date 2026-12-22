@@ -416,7 +416,6 @@
     <string name="default_search_title">Глобальный поиск по умолчанию</string>
     <string name="default_search_help">Некоторые лаунчеры позволяют выбрать поставщика поиска. Найдите «Поставщик поиска» или «Панель поиска на рабочем столе» в настройках телефона или рабочего стола и выберите Global Search, если он есть в списке.\n\nНа Xiaomi с HyperOS откройте «Настройки рабочего стола» → «Панель поиска на рабочем столе». Включите панель, нажмите «Поставщик поиска» и выберите Global Search, если он есть в списке.\n\nНекоторые лаунчеры не позволяют менять поставщика. В этом случае Global Search можно открыть с ярлыка приложения.</string>
     <string name="import_access_title">Доступ после импорта</string>
-    <string name="import_permission_needed">Нужен доступ</string>
     <string name="import_permission_granted">Доступ выдан</string>
     <string name="import_permission_not_granted">Доступ не выдан</string>
     <string name="import_permission_wrong_folder">Выбрана другая папка</string>

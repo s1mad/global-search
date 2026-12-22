@@ -1,6 +1,8 @@
 package com.simad.global_search
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +13,7 @@ import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.ThemePalette
+import com.simad.global_search.data.device.DeviceData
 import com.simad.global_search.data.device.DevicePermissions
 import com.simad.global_search.data.preferences.SettingsImport
 import com.simad.global_search.feature.settings.presentation.ImportedAccessItem
@@ -41,10 +44,11 @@ class SettingsImportPageTest {
         review: SettingsImport.Ready,
     ) {
         val editor = mutableStateOf(SettingsEditorState())
+        val permissions = mutableStateOf(DevicePermissions())
         compose.setContent {
             SearchTheme(palette = current.palette) {
                 SettingsNavigation(
-                    state = SettingsUiState(preferences = current, editor = editor.value),
+                    state = SettingsUiState(preferences = current, device = DeviceData(permissions = permissions.value), editor = editor.value),
                     onEvent = {
                         events += it
                         editor.value = when (it) {
@@ -67,6 +71,9 @@ class SettingsImportPageTest {
                             val access = requireNotNull(editor.value.importAccess)
                             val denied = ImportedAccessItem.Folder(action.uri) to ImportedAccessStatus.NotGranted
                             editor.value = editor.value.copy(importAccess = access.copy(statuses = access.statuses + denied))
+                        }
+                        if (action is SettingsSystemAction.GrantImportedSource && action.item.source == SearchSource.CONTACTS) {
+                            permissions.value = permissions.value.copy(contacts = true)
                         }
                     },
                     onDismiss = {},
@@ -128,10 +135,14 @@ class SettingsImportPageTest {
         compose.onNodeWithText(context.getString(R.string.import_no_changes)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.settings_import_replace)).performClick()
         compose.onNodeWithText(context.getString(R.string.import_access_title)).assertIsDisplayed()
-        compose
-            .onNodeWithContentDescription(
-                context.getString(R.string.import_permission_allow, context.getString(SearchSource.CONTACTS.title)),
-            ).assertIsDisplayed()
+        val button = compose.onNodeWithContentDescription(
+            context.getString(R.string.import_permission_allow, context.getString(SearchSource.CONTACTS.title)),
+        )
+        button.performClick()
+        button.assertDoesNotExist()
+        val granted = context.getString(R.string.import_permission_granted)
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, granted)).assertIsDisplayed()
+        compose.onNodeWithText(granted).assertDoesNotExist()
     }
 
     @Test

@@ -259,7 +259,7 @@ private fun Modifier.settingsRowInteraction(action: SettingsElementAction?): Mod
 }
 
 @Composable
-private fun SettingsElementText(
+internal fun SettingsElementText(
     title: String,
     subtitle: String?,
     modifier: Modifier = Modifier,

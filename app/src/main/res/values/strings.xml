@@ -411,7 +411,6 @@
     <string name="default_search_title">Default global search</string>
     <string name="default_search_help">Some launchers let you choose a search provider. Look for “Search provider” or “Home screen search bar” in your phone or home screen settings and choose Global Search if it appears in the list.\n\nOn Xiaomi with HyperOS, open Home screen settings → Home screen search bar. Turn on the bar, tap Search provider and choose Global Search if it is listed.\n\nSome launchers do not let you change the provider. You can still open Global Search from its app icon.</string>
     <string name="import_access_title">Access after import</string>
-    <string name="import_permission_needed">Access required</string>
     <string name="import_permission_granted">Access granted</string>
     <string name="import_permission_not_granted">Access not granted</string>
     <string name="import_permission_wrong_folder">A different folder was selected</string>

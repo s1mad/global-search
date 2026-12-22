@@ -275,24 +275,30 @@ internal fun <T : Any> ReorderRows(
                                 contentDescription = null,
                                 tint = if (focused) colors.onPrimary else colors.onPrimaryContainer,
                             )
+                            val menuCorner = AppDimensions.ActionOuterCorner
+                            val menuInset = AppDimensions.SettingsGroupGap
                             DropdownMenu(
                                 expanded = menuOpen,
                                 onDismissRequest = { menuOpen = false },
-                                shape = handleShape,
+                                shape = RoundedCornerShape(menuCorner),
                             ) {
-                                for ((direction, title) in listOf(-1 to R.string.reorder_move_up, 1 to R.string.reorder_move_down)) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(title)) },
-                                        modifier = Modifier
-                                            .padding(horizontal = AppDimensions.ItemGap * 2)
-                                            .clip(RoundedCornerShape(AppDimensions.GroupInnerCorner)),
-                                        enabled = ids.indexOf(id) + direction in ids.indices,
-                                        onClick = {
-                                            menuOpen = false
-                                            val moved = moveReorderItem(latestIds, id, direction)
-                                            if (moved != latestIds) latestReorder(moved)
-                                        },
-                                    )
+                                val itemShape = RoundedCornerShape(menuCorner - menuInset)
+                                Column(
+                                    modifier = Modifier.padding(horizontal = menuInset),
+                                    verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsRowGap),
+                                ) {
+                                    for ((direction, title) in listOf(-1 to R.string.reorder_move_up, 1 to R.string.reorder_move_down)) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(title)) },
+                                            modifier = Modifier.clip(itemShape),
+                                            enabled = ids.indexOf(id) + direction in ids.indices,
+                                            onClick = {
+                                                menuOpen = false
+                                                val moved = moveReorderItem(latestIds, id, direction)
+                                                if (moved != latestIds) latestReorder(moved)
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }

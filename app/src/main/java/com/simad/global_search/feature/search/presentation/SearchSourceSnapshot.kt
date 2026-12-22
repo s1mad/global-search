@@ -4,7 +4,6 @@ import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.data.device.canSearch
 import com.simad.global_search.data.device.fileSearchMode
-import com.simad.global_search.data.device.requiresSearchAccess
 import com.simad.global_search.data.index.IndexIssue
 import com.simad.global_search.feature.search.model.ResultAction
 import com.simad.global_search.feature.search.model.SearchAnalysis
@@ -27,10 +26,11 @@ internal data class SearchSourceSnapshot(
 
 internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnapshot> {
     val filter = sourceFilter
-    val enabled = preferences.enabled.filter(filter::includesSearchSource)
-    val requested = filter?.takeIf { it.requiresSearchAccess }
+    val enabled = preferences.enabled.filter { source ->
+        (filter == null || filter in preferences.enabled) && filter.includesSearchSource(source)
+    }
     val fileMode = device.permissions.fileSearchMode(preferences)
-    return (enabled + listOfNotNull(requested)).associateWith { source ->
+    return (enabled + listOfNotNull(filter)).associateWith { source ->
         val provider = results.providers[source]
         val indexGeneration = when (source) {
             SearchSource.FILES -> device.status.fileIndexGeneration

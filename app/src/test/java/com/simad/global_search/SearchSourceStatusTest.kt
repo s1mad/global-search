@@ -35,6 +35,19 @@ import org.junit.Test
 
 class SearchSourceStatusTest {
     @Test
+    fun disabledCalculatorPrefixOffersToEnableInsteadOfShowingConversions() {
+        val calculator = SearchSource.CALCULATOR
+        val converter = SearchSource.CONVERTER
+        val search = state(converter).withResult(converter).filtered(calculator)
+
+        val section = search.layout().sections.single()
+        assertEquals(calculator, section.source)
+        assertTrue(section.items.isEmpty())
+        assertEquals(SearchSectionAction.Access(SearchAccessAction.Enable), section.action)
+        assertNull(search.layout().emptyMessage)
+    }
+
+    @Test
     fun pendingEditsReplaceEmptyResultsUntilTheCurrentSearchFinishes() {
         val empty = state(apps).filtered(apps).copy(input = SearchInput("apps: xx"), displayReady = true).prepareSections()
         val pending = empty.copy(input = SearchInput("apps: xxx"), resultsCurrent = false)

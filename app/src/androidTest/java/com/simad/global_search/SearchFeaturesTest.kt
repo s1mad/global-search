@@ -1157,7 +1157,10 @@ class SearchFeaturesTest {
         field.performClick().performTextReplacement("com.android.settings")
         val app = compose.onNodeWithText("Settings").assertIsDisplayed()
         val gap = field.fetchSemanticsNode().boundsInRoot.top - app.fetchSemanticsNode().boundsInRoot.bottom
-        org.junit.Assert.assertTrue(gap in 0f..(24 * activity.resources.displayMetrics.density))
+        val density = activity.resources.displayMetrics.density
+        val fontScale = activity.resources.configuration.fontScale
+            .coerceIn(1f, 2f)
+        org.junit.Assert.assertEquals(AppDimensions.BottomSpacing.value * density / fontScale, gap, 1f)
         app.performClick()
         compose.onNodeWithText("Alternative names").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()

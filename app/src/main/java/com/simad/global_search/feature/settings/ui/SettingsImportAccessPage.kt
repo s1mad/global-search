@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -130,7 +129,7 @@ private fun ImportAccessAction(
             FilledTonalButton(
                 onClick = onClick,
                 modifier = Modifier.fillMaxWidth().heightIn(min = AppDimensions.ActionMinHeight).semantics { contentDescription = description },
-                shape = RoundedCornerShape(AppDimensions.GroupOuterCorner - AppDimensions.CardInset),
+                shape = CircleShape,
                 contentPadding = PaddingValues(horizontal = AppDimensions.CardInset, vertical = AppDimensions.SettingsGroupGap),
             ) {
                 AnimatedText(text = label, style = MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.Center))

@@ -13,6 +13,7 @@ internal enum class AccessPurpose {
     RecoverResult,
     EnableSource,
     CalendarWidget,
+    HomeCalendarWidget,
     FileContents,
     SelectedFolders,
     AddFolder,

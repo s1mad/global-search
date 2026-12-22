@@ -22,6 +22,7 @@ internal fun SettingsSourceOrder(
     order: List<SearchSource>,
     targets: Map<SearchSource, SettingsItem>,
     checked: (SearchSource) -> Boolean,
+    available: (SearchSource) -> Boolean,
     onToggle: (SearchSource, Boolean) -> Unit,
     onReorder: (List<SearchSource>) -> Unit,
     onMove: (SearchSource, Int) -> Unit,
@@ -39,6 +40,7 @@ internal fun SettingsSourceOrder(
         val item = targets.getValue(source)
         SettingsElement(
             title = item.title.resolve(LocalContext.current),
+            subtitle = if (available(source)) null else stringResource(R.string.search_access_missing),
             leading = handle,
             shape = shape,
             highlight = settingsTargetHighlight(item.id),

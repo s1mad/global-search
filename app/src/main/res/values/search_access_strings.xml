@@ -13,6 +13,9 @@
     <string name="search_access_storage_help">Allow Global Search to find files across shared storage. On the Android screen, turn on access to manage all files.</string>
     <string name="search_access_open_settings">Open settings</string>
     <string name="search_access_choose_folder">Choose folder</string>
+    <string name="search_access_missing">Access not granted</string>
+    <string name="search_access_hide_widget">Hide calendar widget</string>
+    <string name="search_access_hide_widget_hint">You can turn the widget back on in Calendar settings.</string>
     <string name="search_access_hide">Hide from search</string>
     <string name="search_access_hide_hint">You can turn this source back on in Global Search settings under Sources &amp; order.</string>
     <string name="search_access_system_unavailable">This device could not open the system screen for this access.</string>

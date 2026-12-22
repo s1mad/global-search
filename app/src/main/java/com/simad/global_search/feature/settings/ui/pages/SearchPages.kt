@@ -41,6 +41,7 @@ internal fun sourcesPage(): SettingsPage = listPage(SettingsSection.SOURCES) {
             order = preferences.order,
             targets = targets,
             checked = state::sourceChecked,
+            available = state::sourceAvailable,
             onToggle = { source, enabled -> onEvent(SettingsEvent.SourceEnabled(source, enabled)) },
             onReorder = { onEvent(SettingsEvent.SourceOrder(it)) },
             onMove = { source, delta -> onEvent(SettingsEvent.MoveSource(source, delta)) },

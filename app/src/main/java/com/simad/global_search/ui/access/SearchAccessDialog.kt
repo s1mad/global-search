@@ -37,7 +37,7 @@ internal fun SearchAccessDialog(
     val sourceLabel = stringResource(data.source.title)
     val message = stringResource(data.text)
     val settingsHint = if (data.settingsHint) stringResource(R.string.search_access_permission_settings, data.permissionGroup ?: sourceLabel) else null
-    val hideHint = if (data.hideHint) stringResource(R.string.search_access_hide_hint) else null
+    val hideHint = data.hideHint?.let { stringResource(it) }
     val body = when {
         settingsHint != null && hideHint != null -> stringResource(R.string.search_access_body_with_two_hints, message, settingsHint, hideHint)
         settingsHint != null -> stringResource(R.string.search_access_body_with_hint, message, settingsHint)

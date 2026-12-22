@@ -13,6 +13,9 @@
     <string name="search_access_storage_help">Разрешите Global Search искать файлы во всей общей памяти. На экране Android включите доступ для управления всеми файлами.</string>
     <string name="search_access_open_settings">Открыть настройки</string>
     <string name="search_access_choose_folder">Выбрать папку</string>
+    <string name="search_access_missing">Нет доступа</string>
+    <string name="search_access_hide_widget">Скрыть виджет календаря</string>
+    <string name="search_access_hide_widget_hint">Виджет можно снова включить в настройках календаря.</string>
     <string name="search_access_hide">Не показывать в поиске</string>
     <string name="search_access_hide_hint">Источник можно снова включить в настройках Global Search, в разделе «Источники и порядок».</string>
     <string name="search_access_system_unavailable">На этом устройстве не удалось открыть системный экран для этого доступа.</string>

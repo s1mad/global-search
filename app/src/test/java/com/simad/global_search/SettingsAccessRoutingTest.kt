@@ -20,7 +20,8 @@ class SettingsAccessRoutingTest {
     @Test
     fun sourceToggleRequestsAccessOnlyWhenEnablingUnavailableSource() {
         val state = SettingsUiState()
-        assertFalse(state.sourceChecked(SearchSource.CONTACTS))
+        assertTrue(state.sourceChecked(SearchSource.CONTACTS))
+        assertFalse(state.sourceAvailable(SearchSource.CONTACTS))
         assertEquals(
             SearchAccessRequest(SearchSource.CONTACTS, AccessPurpose.EnableSource),
             state.accessRequestFor(SettingsEvent.SourceEnabled(SearchSource.CONTACTS, true)),
@@ -32,12 +33,12 @@ class SettingsAccessRoutingTest {
     }
 
     @Test
-    fun calendarToggleUsesSourceEnabledAndPermission() {
+    fun calendarToggleShowsSavedChoiceAndRequestsAccessWhenEnabled() {
         val granted = SettingsUiState(device = DeviceData(permissions = DevicePermissions(calendar = true)))
         assertTrue(granted.calendarWidgetChecked)
         assertNull(granted.accessRequestFor(SettingsEvent.CalendarWidget(true)))
         val disabled = granted.copy(preferences = granted.preferences.copy(enabled = granted.preferences.enabled - SearchSource.CALENDAR))
-        assertFalse(disabled.calendarWidgetChecked)
+        assertTrue(disabled.calendarWidgetChecked)
         assertEquals(
             SearchAccessRequest(SearchSource.CALENDAR, AccessPurpose.CalendarWidget),
             disabled.accessRequestFor(SettingsEvent.CalendarWidget(true)),

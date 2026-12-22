@@ -10,6 +10,7 @@ import com.simad.global_search.platform.access.AccessStage
 import com.simad.global_search.platform.access.SearchAccessRequest
 import com.simad.global_search.platform.access.accessDialogData
 import com.simad.global_search.platform.access.completeAccess
+import com.simad.global_search.platform.access.hideAccess
 import com.simad.global_search.platform.access.initialAccessStage
 import com.simad.global_search.platform.access.permissionFallback
 import com.simad.global_search.platform.access.permissionGroupLabel
@@ -98,7 +99,17 @@ class SearchAccessPolicyTest {
         )
         assertEquals(listOf(AccessAction.Folder, AccessAction.SharedSettings, AccessAction.Hide, AccessAction.Close), data.actions.map { it.action })
         assertEquals(listOf(true, false, false, false), data.actions.map { it.primary })
-        assertTrue(data.hideHint)
+        assertEquals(R.string.search_access_hide_hint, data.hideHint)
+    }
+
+    @Test
+    fun hidingTheHomeCalendarWidgetKeepsCalendarSearchEnabled() {
+        val request = SearchAccessRequest(SearchSource.CALENDAR, AccessPurpose.HomeCalendarWidget)
+        val preferences = SearchPreferences()
+        val data = accessDialogData(request, null, false, false, false, true, null)
+        assertEquals(R.string.search_access_hide_widget, data.actions.single { it.action == AccessAction.Hide }.label)
+        assertEquals(R.string.search_access_hide_widget_hint, data.hideHint)
+        assertEquals(preferences.copy(calendarWidgetEnabled = false), hideAccess(request, preferences))
     }
 
     @Test
@@ -141,6 +152,6 @@ class SearchAccessPolicyTest {
         )
         assertEquals(listOf(AccessAction.AppSettings, AccessAction.Hide, AccessAction.Close), data.actions.map { it.action })
         assertTrue(data.settingsHint)
-        assertTrue(data.hideHint)
+        assertEquals(R.string.search_access_hide_hint, data.hideHint)
     }
 }

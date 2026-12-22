@@ -18,7 +18,7 @@ internal data class AccessDialogData(
     val text: Int,
     val actions: List<AccessDialogAction>,
     val settingsHint: Boolean,
-    val hideHint: Boolean,
+    val hideHint: Int?,
     val permissionGroup: String?,
 )
 
@@ -65,7 +65,8 @@ internal fun accessDialogData(
     appSettingsAvailable: Boolean,
     permissionGroup: String?,
 ): AccessDialogData {
-    val canHide = request.purpose == AccessPurpose.Search || request.purpose == AccessPurpose.RecoverResult
+    val homeWidget = request.purpose == AccessPurpose.HomeCalendarWidget
+    val canHide = homeWidget || request.purpose == AccessPurpose.Search || request.purpose == AccessPurpose.RecoverResult
     val text = message ?: when (request.source) {
         SearchSource.CALENDAR -> R.string.search_access_calendar_help
 
@@ -95,11 +96,19 @@ internal fun accessDialogData(
             } else {
                 add(AccessDialogAction(AccessAction.Permission, R.string.search_access_allow, primary = true))
             }
-            if (canHide) add(AccessDialogAction(AccessAction.Hide, R.string.search_access_hide))
+            if (canHide) {
+                val label = if (homeWidget) R.string.search_access_hide_widget else R.string.search_access_hide
+                add(AccessDialogAction(AccessAction.Hide, label))
+            }
         }
         add(AccessDialogAction(AccessAction.Close, R.string.close_help))
     }
-    return AccessDialogData(request.source, text, actions, settingsRequired && message == null, canHide && message == null, permissionGroup)
+    val hideHint = when {
+        !canHide || message != null -> null
+        homeWidget -> R.string.search_access_hide_widget_hint
+        else -> R.string.search_access_hide_hint
+    }
+    return AccessDialogData(request.source, text, actions, settingsRequired && message == null, hideHint, permissionGroup)
 }
 
 internal fun qualifiesAccess(
@@ -129,4 +138,13 @@ internal fun completeAccess(
         AccessPurpose.FileContents -> withMode.copy(enabled = withMode.enabled + SearchSource.FILES, fileContents = true)
         else -> withMode
     }
+}
+
+internal fun hideAccess(
+    request: SearchAccessRequest,
+    value: SearchPreferences,
+): SearchPreferences = if (request.purpose == AccessPurpose.HomeCalendarWidget) {
+    value.copy(calendarWidgetEnabled = false)
+} else {
+    value.copy(enabled = value.enabled - request.source)
 }

@@ -83,10 +83,10 @@ data class SettingsUiState(
 
     internal fun sourceAvailable(source: SearchSource): Boolean = device.permissions.canSearch(source, preferences)
 
-    internal fun sourceChecked(source: SearchSource): Boolean = source in preferences.enabled && sourceAvailable(source)
+    internal fun sourceChecked(source: SearchSource): Boolean = source in preferences.enabled
 
     internal val calendarWidgetChecked: Boolean
-        get() = preferences.calendarWidgetEnabled && sourceChecked(SearchSource.CALENDAR)
+        get() = preferences.calendarWidgetEnabled
 
     internal val fileContentsChecked: Boolean
         get() = preferences.fileContents
@@ -101,13 +101,13 @@ data class SettingsUiState(
             null
         }
 
-        is SettingsEvent.CalendarWidget -> if (event.enabled && !sourceChecked(SearchSource.CALENDAR)) {
+        is SettingsEvent.CalendarWidget -> if (event.enabled && (!sourceChecked(SearchSource.CALENDAR) || !sourceAvailable(SearchSource.CALENDAR))) {
             SearchAccessRequest(SearchSource.CALENDAR, AccessPurpose.CalendarWidget)
         } else {
             null
         }
 
-        is SettingsEvent.FileContents -> if (event.enabled && !sourceChecked(SearchSource.FILES)) {
+        is SettingsEvent.FileContents -> if (event.enabled && (!sourceChecked(SearchSource.FILES) || !sourceAvailable(SearchSource.FILES))) {
             SearchAccessRequest(SearchSource.FILES, AccessPurpose.FileContents)
         } else {
             null

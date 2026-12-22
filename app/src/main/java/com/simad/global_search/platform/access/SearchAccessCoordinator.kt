@@ -227,7 +227,7 @@ internal class SearchAccessCoordinator(
             }
 
             AccessAction.Hide -> {
-                preferences.update { it.copy(enabled = it.enabled - request.source) }
+                preferences.update { hideAccess(request, it) }
                 operation = null
                 return
             }

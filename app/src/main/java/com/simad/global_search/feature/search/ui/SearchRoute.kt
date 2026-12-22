@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.feature.search.execution.ContactMenuChoices
@@ -195,7 +196,14 @@ internal fun SearchRoute(
             viewModel.resultForKeyboardSelection(displayedState = state, result = result)?.let { activate(it.selection()) }
         },
         onOpenSettings = { onNavigateToSettings(null) },
-        onConfigureAccess = { onAccessRequest(SearchAccessRequest(it, AccessPurpose.Search)) },
+        onConfigureAccess = { source ->
+            val purpose = if (source == SearchSource.CALENDAR && state.input.text.isBlank()) {
+                AccessPurpose.HomeCalendarWidget
+            } else {
+                AccessPurpose.Search
+            }
+            onAccessRequest(SearchAccessRequest(source, purpose))
+        },
         resultActions = SearchResultActions(
             execute = { activate(it) },
             convert = { result, action ->

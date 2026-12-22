@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -40,12 +41,14 @@ internal fun ConversionStatusSearchElement(
 ) {
     val loading = status.loading
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(AppDimensions.ActionOuterCorner)
     Surface(
         modifier = modifier
             .then(if (selected == null) Modifier else Modifier.semantics { this.selected = selected })
             .fillMaxWidth()
+            .clip(shape)
             .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)),
-        shape = RoundedCornerShape(AppDimensions.ActionOuterCorner),
+        shape = shape,
         color = if (loading) colors.surfaceContainerLow else colors.errorContainer,
         contentColor = if (loading) colors.onSurfaceVariant else colors.onErrorContainer,
     ) {

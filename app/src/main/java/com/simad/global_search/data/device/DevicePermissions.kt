@@ -13,12 +13,6 @@ data class DevicePermissions(
     val sms: Boolean = false,
 )
 
-internal val SearchSource.requiresSearchAccess: Boolean
-    get() = when (this) {
-        SearchSource.CALENDAR, SearchSource.CONTACTS, SearchSource.FILES, SearchSource.SMS -> true
-        else -> false
-    }
-
 internal fun DevicePermissions.canSearch(
     source: SearchSource,
     preferences: SearchPreferences,

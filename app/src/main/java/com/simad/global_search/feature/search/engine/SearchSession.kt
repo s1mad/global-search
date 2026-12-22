@@ -4,7 +4,6 @@ import com.simad.global_search.core.search.MatchOptions
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SettingId
-import com.simad.global_search.data.device.requiresSearchAccess
 import com.simad.global_search.feature.search.model.OpenAppSetting
 import com.simad.global_search.feature.search.model.SearchInput
 import com.simad.global_search.feature.search.model.SearchProviderPhase
@@ -26,9 +25,10 @@ internal data class SearchSession(
     val inputRevision: Long = 0,
 ) {
     val source: SearchSource?
-        get() = input.parsed.source?.takeIf { it in configuration.enabled || it.requiresSearchAccess }
+        get() = input.parsed.source
 
-    fun includes(candidate: SearchSource): Boolean = candidate in configuration.enabled && source.includesSearchSource(candidate)
+    fun includes(candidate: SearchSource): Boolean = candidate in configuration.enabled &&
+        (source == null || source in configuration.enabled) && source.includesSearchSource(candidate)
 
     fun emptyState() = SearchState(
         query = input.parsed.query,

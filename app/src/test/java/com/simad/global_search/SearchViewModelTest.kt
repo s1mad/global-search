@@ -27,6 +27,7 @@ import com.simad.global_search.feature.search.model.SearchRequest
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.model.SearchResultDetails
 import com.simad.global_search.feature.search.model.selection
+import com.simad.global_search.feature.search.presentation.SearchAccessAction
 import com.simad.global_search.feature.search.presentation.SearchEvent
 import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.feature.search.presentation.SearchResultCard
@@ -1386,11 +1387,10 @@ class SearchViewModelTest {
         )
         preferences.update { it.copy(enabled = it.enabled - SearchSource.APPS) }
         runCurrent()
-        assertNull(model.uiState.value.sourceFilter)
-        assertFalse(
-            model.uiState.value.results.sections
-                .containsKey(SearchSource.APPS),
-        )
+        val disabled = model.uiState.value
+        assertEquals(SearchSource.APPS, disabled.sourceFilter)
+        assertTrue(disabled.results.sections.isEmpty())
+        assertEquals(SearchAccessAction.Enable, disabled.sources.getValue(SearchSource.APPS).accessAction)
         assertEquals(
             "apps: camera",
             model.uiState.value.input.text,
@@ -1398,6 +1398,11 @@ class SearchViewModelTest {
         preferences.update { it.copy(enabled = it.enabled + SearchSource.APPS) }
         runCurrent()
         assertEquals(SearchSource.APPS, model.uiState.value.sourceFilter)
+        assertNull(
+            model.uiState.value.sources
+                .getValue(SearchSource.APPS)
+                .accessAction,
+        )
     }
 
     @Test

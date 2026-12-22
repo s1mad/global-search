@@ -118,7 +118,7 @@ class SearchCoordinatorTest {
     }
 
     @Test
-    fun disabledOrdinaryPrefixFallsBackToEnabledSources() = runTest {
+    fun disabledOrdinaryPrefixStaysScopedWithoutRunningOtherProviders() = runTest {
         val coordinator = SearchCoordinator(
             SearchSource.entries.map { provider(it) }.toSet(),
             StandardTestDispatcher(testScheduler),
@@ -138,11 +138,8 @@ class SearchCoordinatorTest {
             ).map { it.state }
             .toList()
             .last()
-        assertNull(last.sourceFilter)
-        assertEquals(
-            enabled,
-            last.sections.keys,
-        )
+        assertEquals(SearchSource.SETTINGS, last.sourceFilter)
+        assertTrue(last.sections.isEmpty())
         assertEquals(
             "Ada",
             last.query,

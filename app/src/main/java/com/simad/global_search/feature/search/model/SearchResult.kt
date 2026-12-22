@@ -62,6 +62,7 @@ sealed interface SearchResultDetails {
     data class File(
         val category: FileCategory,
         val excerpt: FileExcerpt? = null,
+        val parentPath: String? = null,
     ) : SearchResultDetails
 
     data class FileExcerpt(

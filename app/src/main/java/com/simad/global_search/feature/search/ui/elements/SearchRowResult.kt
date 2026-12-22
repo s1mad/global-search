@@ -61,6 +61,7 @@ internal fun SearchRowResult(
         copied = card.badge == SearchRowBadge.Copied,
         resultQuery = resultQuery,
         subtitle = card.subtitle?.localized(),
+        subtitleStartsWithEllipsis = card.subtitle is SearchCardText.FilePath,
         caption = if (variant == SearchElementVariant.Row) card.caption?.localized() else null,
         selected = selected,
         preserveGroupShape = card.preserveGridShape && variant == SearchElementVariant.Grid,
@@ -91,6 +92,10 @@ internal fun SearchRowResult(
 internal fun SearchCardText.localized(): String = when (this) {
     is SearchCardText.Plain -> {
         text
+    }
+
+    is SearchCardText.FilePath -> {
+        path
     }
 
     is SearchCardText.Localized -> {

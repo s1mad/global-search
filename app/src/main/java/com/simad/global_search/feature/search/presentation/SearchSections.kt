@@ -161,6 +161,7 @@ internal fun SearchUiState.searchSections(
         val accessOnly = access != null && this.sources[source]?.issue == null
         if (deferNewAccess && accessOnly && items.isEmpty() && source !in previousNoticeSources) return@mapNotNull null
         if (!hasSourceNotice(source) && items.isEmpty() && !workspace) return@mapNotNull null
+        val duplicateNames = if (source == SearchSource.FILES) items.groupingBy { it.title }.eachCount() else emptyMap()
         val columns = preferences.resultColumns.forSource(source)
         val indicators = if (source == calendar) calendarIndicators else emptyMap()
         val isExpanded = source in expanded
@@ -168,7 +169,9 @@ internal fun SearchUiState.searchSections(
         val enabled = hasCurrentResults(source)
         SearchSection(
             source = source,
-            items = items.map { result -> presentResult(result, indicators[result.id]) },
+            items = items.map { result ->
+                presentResult(result, indicators[result.id], showFilePath = duplicateNames.getOrDefault(result.title, 0) > 1)
+            },
             columns = columns,
             groupCalendarByDate = source == calendar && groupCalendarByDate,
             drafts = if (workspace) calculation.drafts.drafts else emptyList(),

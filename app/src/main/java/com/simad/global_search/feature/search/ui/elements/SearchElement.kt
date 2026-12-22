@@ -98,6 +98,7 @@ internal fun SearchElement(
     preserveGroupShape: Boolean = false,
     shrinkSubtitleToFit: Boolean = false,
     subtitleMatches: List<IntRange> = emptyList(),
+    subtitleStartsWithEllipsis: Boolean = false,
     caption: String? = null,
     neighborTitle: String? = null,
     neighborSubtitle: String? = null,
@@ -202,6 +203,7 @@ internal fun SearchElement(
                             resultQuery = resultQuery,
                             matches = subtitleMatches,
                             shrinkToFit = shrinkSubtitleToFit,
+                            startsWithEllipsis = subtitleStartsWithEllipsis,
                             style = subtitleStyle,
                             color = subtitleColor,
                         )
@@ -292,6 +294,7 @@ private fun SearchElementSubtitle(
     text: String,
     matches: List<IntRange>,
     shrinkToFit: Boolean,
+    startsWithEllipsis: Boolean,
     style: TextStyle,
     color: Color,
     resultQuery: String?,
@@ -309,7 +312,7 @@ private fun SearchElementSubtitle(
             style = if (shrinkToFit) fittedSubtitleStyle(display, style, constraints.maxWidth) else style,
             color = color,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            overflow = if (startsWithEllipsis) TextOverflow.StartEllipsis else TextOverflow.Ellipsis,
         )
     }
 }

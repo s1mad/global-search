@@ -1,5 +1,6 @@
 package com.simad.global_search
 
+import com.simad.global_search.core.search.FileCategory
 import com.simad.global_search.core.search.MatchOptions
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.FileAccessMode
@@ -18,10 +19,13 @@ import com.simad.global_search.feature.search.model.SearchInput
 import com.simad.global_search.feature.search.model.SearchProviderPhase
 import com.simad.global_search.feature.search.model.SearchProviderSnapshot
 import com.simad.global_search.feature.search.model.SearchResult
+import com.simad.global_search.feature.search.model.SearchResultDetails
 import com.simad.global_search.feature.search.model.SearchResultOrigin
 import com.simad.global_search.feature.search.model.SearchState
 import com.simad.global_search.feature.search.presentation.SearchAccessAction
+import com.simad.global_search.feature.search.presentation.SearchCardText
 import com.simad.global_search.feature.search.presentation.SearchExpansion
+import com.simad.global_search.feature.search.presentation.SearchRowCard
 import com.simad.global_search.feature.search.presentation.SearchSectionAction
 import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.collapseSection
@@ -387,6 +391,34 @@ class SearchSourceStatusTest {
             assertNull(resultForKeyboardSelection(search, latest, results.first()))
             assertNull(latest.prepareSections().expandSection(files))
         }
+    }
+
+    @Test
+    fun displayedFilesShowParentPathsOnlyForDuplicateNames() {
+        val search = state(files).filtered(files)
+
+        fun file(
+            name: String,
+            path: String,
+        ) = SearchResult(
+            id = "$path/$name",
+            title = name,
+            subtitle = "",
+            source = files,
+            score = 1,
+            action = ResultAction.OpenDocument("content://files/$path/$name", "text/plain"),
+            details = SearchResultDetails.File(FileCategory.Other, parentPath = path),
+        )
+        val results = listOf(file("invoice.txt", "Docs/North"), file("invoice.txt", "Docs/South"), file("notes.txt", "Docs/South"))
+        val provider = SearchProviderSnapshot(SearchProviderPhase.Ready, results)
+        val cards = search
+            .copy(results = search.results.copy(providers = mapOf(files to provider)))
+            .layout()
+            .sections
+            .single()
+            .items
+            .map { (it.card as SearchRowCard).subtitle }
+        assertEquals(listOf(SearchCardText.FilePath("Docs/North"), SearchCardText.FilePath("Docs/South"), null), cards)
     }
 
     @Test

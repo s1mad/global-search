@@ -246,6 +246,11 @@
     <string name="swap_units">Swap units</string>
     <string name="conversion_choose_currency">Choose currency</string>
     <string name="add_calculation">More. Add calculation</string>
+    <string name="confirm_remove_calculation">Remove calculation?</string>
+    <string name="confirm_remove_calculation_message">The expression and its result will be removed.</string>
+    <string name="confirm_discard_service">Discard changes?</string>
+    <string name="confirm_discard_service_message">Your edits to this service will be lost.</string>
+    <string name="discard_draft">Discard</string>
     <string name="remove_calculation">Remove calculation %1$d</string>
     <string name="calculation_expression">Expression</string>
     <string name="math_plus">Plus</string>

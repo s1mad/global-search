@@ -40,6 +40,15 @@ internal class ServiceEditorDraft(
     val opensApp: Boolean
         get() = target is SearchServiceDestination.App
 
+    val hasNonEmptyChanges: Boolean
+        get() {
+            val template = (target as? SearchServiceDestination.Url)?.template.orEmpty()
+            val editedName = name.text != initialName
+            val editedUrl = url.text != template
+            return chosenAppComponent != null ||
+                ((editedName || editedUrl) && (name.text.isNotBlank() || url.text.isNotBlank()))
+        }
+
     val urlProblem: WebTemplates.Problem?
         get() = url.text
             .trim()

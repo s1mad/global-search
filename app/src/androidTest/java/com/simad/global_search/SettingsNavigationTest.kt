@@ -169,6 +169,32 @@ class SettingsNavigationTest {
     }
 
     @Test
+    fun leavingANonEmptyWebsiteDraftRequiresConfirmation() {
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(),
+                    onEvent = {},
+                    onSystemAction = {},
+                    onDismiss = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.SERVICES),
+                )
+            }
+        }
+        compose.onNodeWithText("Add service").performClick()
+        compose.onNodeWithText("Add a website").performClick()
+        val name = "Custom website"
+        compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(name)
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Discard changes?").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText(name).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        compose.onNodeWithText("Add a website").assertIsDisplayed()
+    }
+
+    @Test
     fun tappingTwoAppTilesBeforeThePickerClosesAddsOnlyTheFirst() {
         val apps = listOf("Reader", "Notes").map { label ->
             AppEntry(ComponentName("example.apps", "example.apps.$label"), label, emptyMap())

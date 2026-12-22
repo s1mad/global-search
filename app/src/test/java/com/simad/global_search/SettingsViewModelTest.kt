@@ -253,16 +253,6 @@ class SettingsViewModelTest {
             model.uiState.value.editor.importAccess
                 ?.items,
         )
-        model.onEvent(SettingsEvent.SkipImportedAccess(access))
-        runCurrent()
-        assertEquals(
-            ImportedAccessStatus.NotGranted,
-            model.uiState.value.editor.importAccess
-                ?.statuses
-                ?.get(access),
-        )
-        assertTrue(permissions.grantRequests.isEmpty())
-
         model.completeImportedFolder(folder, null)
         runCurrent()
         assertEquals(

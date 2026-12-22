@@ -13,6 +13,7 @@ import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.data.device.DevicePermissions
 import com.simad.global_search.data.preferences.SettingsImport
+import com.simad.global_search.feature.settings.presentation.ImportedAccessItem
 import com.simad.global_search.feature.settings.presentation.ImportedAccessStatus
 import com.simad.global_search.feature.settings.presentation.SettingsEditorState
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
@@ -51,11 +52,6 @@ class SettingsImportPageTest {
                                 SettingsEditorState(importAccess = review.neededAccess(DevicePermissions()))
                             }
 
-                            is SettingsEvent.SkipImportedAccess -> {
-                                val access = requireNotNull(editor.value.importAccess)
-                                editor.value.copy(importAccess = access.copy(statuses = access.statuses + (it.item to ImportedAccessStatus.NotGranted)))
-                            }
-
                             SettingsEvent.DismissSettingsImport -> {
                                 editor.value.copy(pendingImport = null)
                             }
@@ -65,7 +61,14 @@ class SettingsImportPageTest {
                             }
                         }
                     },
-                    onSystemAction = { actions += it },
+                    onSystemAction = { action ->
+                        actions += action
+                        if (action is SettingsSystemAction.SelectImportFolder) {
+                            val access = requireNotNull(editor.value.importAccess)
+                            val denied = ImportedAccessItem.Folder(action.uri) to ImportedAccessStatus.NotGranted
+                            editor.value = editor.value.copy(importAccess = access.copy(statuses = access.statuses + denied))
+                        }
+                    },
                     onDismiss = {},
                 )
             }
@@ -109,16 +112,13 @@ class SettingsImportPageTest {
         val folder = root + "Pictures"
         show(original, SettingsImport.Ready(original.copy(folders = listOf(folder)), emptyList()))
         val chooseFolder = context.getString(R.string.import_permission_choose, "Pictures")
-        val skipFolder = context.getString(R.string.import_permission_skip, "Pictures")
         compose.onNodeWithContentDescription(chooseFolder).assertDoesNotExist()
-        compose.onNodeWithContentDescription(skipFolder).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.settings_import_replace)).performClick()
         compose.onNodeWithText(context.getString(R.string.import_access_title)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(skipFolder).performClick()
+        compose.onNodeWithText(context.getString(R.string.search_access_choose_folder)).performClick()
         compose.onNodeWithText(context.getString(R.string.import_permission_not_granted)).assertIsDisplayed()
-        assertTrue(actions.isEmpty())
-        compose.onNodeWithContentDescription(context.getString(R.string.import_permission_retry, "Pictures")).performClick()
-        assertEquals(listOf(SettingsSystemAction.SelectImportFolder(folder)), actions)
+        compose.onNodeWithContentDescription(chooseFolder).performClick()
+        assertEquals(List(2) { SettingsSystemAction.SelectImportFolder(folder) }, actions)
     }
 
     @Test

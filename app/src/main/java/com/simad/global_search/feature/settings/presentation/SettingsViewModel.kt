@@ -170,10 +170,6 @@ class SettingsViewModel
                     editor.update { it.copy(animationBatteryThreshold = null) }
                 }
 
-                is SettingsEvent.SkipImportedAccess -> {
-                    updateImportedAccess(event.item, ImportedAccessStatus.NotGranted)
-                }
-
                 SettingsEvent.FinishImportedAccess -> {
                     editor.update { it.copy(importAccess = null) }
                 }

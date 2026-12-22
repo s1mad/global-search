@@ -420,8 +420,7 @@
     <string name="import_permission_granted">Доступ выдан</string>
     <string name="import_permission_not_granted">Доступ не выдан</string>
     <string name="import_permission_wrong_folder">Выбрана другая папка</string>
-    <string name="import_permission_skip">Пропустить %1$s</string>
+    <string name="import_permission_grant">Выдать доступ</string>
     <string name="import_permission_choose">Выбрать %1$s</string>
     <string name="import_permission_allow">Выдать доступ: %1$s</string>
-    <string name="import_permission_retry">Повторить: %1$s</string>
 </resources>

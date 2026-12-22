@@ -415,8 +415,7 @@
     <string name="import_permission_granted">Access granted</string>
     <string name="import_permission_not_granted">Access not granted</string>
     <string name="import_permission_wrong_folder">A different folder was selected</string>
-    <string name="import_permission_skip">Skip %1$s</string>
+    <string name="import_permission_grant">Grant access</string>
     <string name="import_permission_choose">Choose %1$s</string>
     <string name="import_permission_allow">Grant %1$s access</string>
-    <string name="import_permission_retry">Try %1$s again</string>
 </resources>

@@ -106,7 +106,6 @@ internal fun SettingsNavigation(
                         state = state,
                         access = visibleAccess,
                         onBack = animatedBack,
-                        onSkip = { onEvent(SettingsEvent.SkipImportedAccess(it)) },
                         onRequest = { item ->
                             when (item) {
                                 is ImportedAccessItem.Folder -> onSystemAction(SettingsSystemAction.SelectImportFolder(item.uri))

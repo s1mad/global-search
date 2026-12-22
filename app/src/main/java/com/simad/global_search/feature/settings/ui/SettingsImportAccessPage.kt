@@ -1,21 +1,28 @@
 package com.simad.global_search.feature.settings.ui
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import com.simad.global_search.R
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.feature.settings.presentation.ImportedAccess
@@ -27,6 +34,7 @@ import com.simad.global_search.feature.settings.ui.components.SettingsElement
 import com.simad.global_search.feature.settings.ui.components.SettingsElementShape
 import com.simad.global_search.feature.settings.ui.components.SettingsPageLayout
 import com.simad.global_search.feature.settings.ui.components.editorFooterModifier
+import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.SettingsActions
 import com.simad.global_search.ui.theme.AppDimensions
@@ -36,7 +44,6 @@ internal fun SettingsImportAccessPage(
     state: SettingsUiState,
     access: ImportedAccess,
     onBack: () -> Unit,
-    onSkip: (ImportedAccessItem) -> Unit,
     onRequest: (ImportedAccessItem) -> Unit,
 ) {
     val context = LocalContext.current
@@ -69,22 +76,13 @@ internal fun SettingsImportAccessPage(
                     action = null,
                     shape = SettingsElementShape.inGroup(index, access.items.size),
                     help = {
-                        if (granted) {
-                            AppSymbol(painterResource(R.drawable.symbol_check), contentDescription = null)
-                        } else {
-                            Row {
-                                if (status == null) {
-                                    ImportAccessIcon(R.drawable.symbol_close, stringResource(R.string.import_permission_skip, label)) { onSkip(item) }
-                                }
-                                val icon = if (status == null) R.drawable.symbol_open_in_new else R.drawable.symbol_retry
-                                val description = when {
-                                    status != null -> R.string.import_permission_retry
-                                    item is ImportedAccessItem.Folder -> R.string.import_permission_choose
-                                    else -> R.string.import_permission_allow
-                                }
-                                ImportAccessIcon(icon, stringResource(description, label)) { onRequest(item) }
-                            }
-                        }
+                        val folder = item is ImportedAccessItem.Folder
+                        ImportAccessAction(
+                            granted = granted,
+                            label = stringResource(if (folder) R.string.search_access_choose_folder else R.string.import_permission_grant),
+                            description = stringResource(if (folder) R.string.import_permission_choose else R.string.import_permission_allow, label),
+                            onClick = { onRequest(item) },
+                        )
                     },
                 )
             }
@@ -100,12 +98,36 @@ internal fun SettingsImportAccessPage(
 }
 
 @Composable
-private fun ImportAccessIcon(
-    @DrawableRes symbol: Int,
+private fun ImportAccessAction(
+    granted: Boolean,
     label: String,
+    description: String,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick) {
-        AppSymbol(painterResource(symbol), contentDescription = label)
+    Box(
+        modifier = Modifier.fillMaxWidth(0.48f).heightIn(min = AppDimensions.ActionMinHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (granted) {
+            Surface(
+                modifier = Modifier.size(AppDimensions.SearchServiceBadgeSize),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    AppSymbol(painterResource(R.drawable.symbol_check), contentDescription = null)
+                }
+            }
+        } else {
+            FilledTonalButton(
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth().heightIn(min = AppDimensions.ActionMinHeight).semantics { contentDescription = description },
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = AppDimensions.CardInset, vertical = AppDimensions.SettingsGroupGap),
+            ) {
+                AnimatedText(text = label, style = MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.Center))
+            }
+        }
     }
 }

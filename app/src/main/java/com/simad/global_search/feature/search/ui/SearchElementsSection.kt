@@ -94,6 +94,7 @@ internal data class SearchElementsSectionContent(
     val usesTiles: Boolean,
     val entries: List<SearchGridItem>,
     val appEdgeId: String?,
+    val columnSuggestion: (@Composable () -> Unit)?,
     val headerAction: SearchSectionActionSpec?,
     val footerAction: SearchSectionActionSpec?,
 )
@@ -150,10 +151,7 @@ internal fun LazyGridScope.SearchElementsSection(
             }
 
             is SearchGridItem.Header -> {
-                SearchSectionHeader(
-                    title = section.title,
-                    subtitle = section.subtitle,
-                    action = section.headerAction,
+                Column(
                     modifier = Modifier
                         .searchSectionMotion(
                             sectionMotion = motion,
@@ -162,7 +160,15 @@ internal fun LazyGridScope.SearchElementsSection(
                             priority = 2f,
                             layer = if (entry.source == SearchSource.APPS) SearchMotionLayer.APPS_HEADER else SearchMotionLayer.RESULT,
                         ).then(spacing),
-                )
+                ) {
+                    SearchSectionHeader(section.title, section.subtitle, section.headerAction)
+                }
+            }
+
+            SearchGridItem.ColumnSuggestion -> {
+                Box(modifier = Modifier.searchSectionMotion(motion, this, entry).then(spacing)) {
+                    section.columnSuggestion?.invoke()
+                }
             }
 
             is SearchGridItem.EndCollapse -> {

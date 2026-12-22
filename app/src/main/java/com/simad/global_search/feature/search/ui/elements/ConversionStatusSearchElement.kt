@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -26,8 +25,10 @@ import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.presentation.SearchConversionStatus
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.animationsEnabled
+import com.simad.global_search.ui.withCompactLineSpacing
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -56,11 +57,20 @@ internal fun ConversionStatusSearchElement(
             if (loading && animationsEnabled(AnimationType.TEXT)) {
                 ContainedLoadingIndicator(modifier = Modifier.size(24.dp))
             } else {
-                Icon(painter = painterResource(R.drawable.symbol_info), contentDescription = null)
+                AppSymbol(painter = painterResource(R.drawable.symbol_info), contentDescription = null)
             }
-            Column {
-                AnimatedText(text = status.title, style = MaterialTheme.typography.bodyMedium)
-                status.detail?.let { AnimatedText(text = it, style = MaterialTheme.typography.bodySmall) }
+            val typography = MaterialTheme.typography
+            ResultTextSpacing(
+                title = status.title,
+                titleStyle = typography.bodyMedium,
+                availableHeight = AppDimensions.ActionMinHeight,
+                details = listOfNotNull(status.detail),
+                detailStyle = typography.bodySmall,
+            ) { tight ->
+                Column {
+                    AnimatedText(text = status.title, style = typography.bodyMedium.withCompactLineSpacing(tight))
+                    status.detail?.let { AnimatedText(text = it, style = typography.bodySmall.withCompactLineSpacing(tight)) }
+                }
             }
         }
     }

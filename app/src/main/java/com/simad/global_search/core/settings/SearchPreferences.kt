@@ -25,6 +25,7 @@ data class SearchPreferences(
     val expandedResultLimit: Int = ResultExpansion.DEFAULT,
     val appRows: Int = AppGrid.DEFAULT_ROWS,
     val resultColumns: ResultColumns = ResultColumns(),
+    val columnSuggestionDismissed: Boolean = false,
     val hideSettingsButton: Boolean = false,
     val leftHanded: Boolean = false,
     val iconSize: Int = IconCorners.DEFAULT_SIZE,
@@ -47,5 +48,7 @@ data class SearchPreferences(
     val contactMessengers: Set<ContactMessenger> = ContactMessenger.entries.toSet(),
     val animation: AnimationPreferences = AnimationPreferences(),
 ) {
+    internal fun canSuggestSingleColumn(source: SearchSource): Boolean = source in ResultColumns.editableSources && resultColumns.forSource(source) == 2 && !columnSuggestionDismissed
+
     val showSettingsOnHome: Boolean get() = !hideSettingsButton
 }

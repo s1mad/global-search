@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -42,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
@@ -50,6 +48,7 @@ import com.simad.global_search.feature.search.presentation.CalculationAnswerDisp
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
 import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.MotionCrossfade
@@ -58,6 +57,7 @@ import com.simad.global_search.ui.theme.animateLayoutSize
 import com.simad.global_search.ui.theme.animationsEnabled
 import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchResultColor
+import com.simad.global_search.ui.withCompactLineSpacing
 
 internal data class CalculationResponse(
     val answers: List<CalculationAnswerDisplay>,
@@ -176,20 +176,21 @@ private fun CalculationProblemContent(
     compact: Boolean,
 ) {
     val typography = MaterialTheme.typography
+    val height = if (compact) AppDimensions.CalculationDraftProblemHeight else AppDimensions.CalculationProblemHeight
+    val style = if (compact) typography.bodyMedium else typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = if (compact) AppDimensions.CalculationDraftProblemHeight else AppDimensions.CalculationProblemHeight)
+            .heightIn(min = height)
             .padding(
                 horizontal = if (compact) AppDimensions.ScreenInset else AppDimensions.CalculationProblemInset,
                 vertical = AppDimensions.BottomSpacing,
             ),
         contentAlignment = Alignment.CenterStart,
     ) {
-        AnimatedText(
-            text = message,
-            style = if (compact) typography.bodyMedium else typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-        )
+        ResultTextSpacing(message, style, height - AppDimensions.BottomSpacing * 2) { tight ->
+            AnimatedText(text = message, style = style.withCompactLineSpacing(tight))
+        }
     }
 }
 
@@ -221,39 +222,48 @@ private fun CalculationAnswerContent(
         horizontalArrangement = Arrangement.spacedBy(AppDimensions.BottomSpacing),
         verticalAlignment = Alignment.Top,
     ) {
-        Column(
-            modifier = Modifier.weight(1f).heightIn(min = AppDimensions.BadgeSize),
-            verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap, Alignment.CenterVertically),
-        ) {
-            CalculationAnswer(
-                title = answer.title,
-                fraction = answer.fraction,
-                titleStyle = titleStyle,
-                fractionStyle = detailStyle,
-                fractionColor = detailColor,
-            )
-            if (answer.subtitle != null) {
-                AnimatedText(
-                    text = answer.subtitle,
-                    color = detailColor,
-                    style = detailStyle,
+        ResultTextSpacing(
+            title = answer.title,
+            titleStyle = titleStyle,
+            availableHeight = AppDimensions.BadgeSize,
+            modifier = Modifier.weight(1f),
+            details = listOfNotNull(answer.fraction, answer.subtitle, answer.scientific),
+            detailStyle = detailStyle,
+            gap = AppDimensions.ItemGap,
+        ) { tight ->
+            Column(
+                modifier = Modifier.heightIn(min = AppDimensions.BadgeSize),
+                verticalArrangement = Arrangement.spacedBy(resultTextGap(tight), Alignment.CenterVertically),
+            ) {
+                CalculationAnswer(
+                    title = answer.title,
+                    fraction = answer.fraction,
+                    titleStyle = titleStyle.withCompactLineSpacing(tight),
+                    fractionStyle = detailStyle.withCompactLineSpacing(tight),
+                    fractionColor = detailColor,
                 )
-            }
-            if (answer.scientific != null) {
-                AnimatedText(
-                    text = answer.scientific,
-                    color = if (selected) detailColor.copy(alpha = 0.76f) else detailColor,
-                    style = detailStyle,
-                )
+                if (answer.subtitle != null) {
+                    AnimatedText(
+                        text = answer.subtitle,
+                        color = detailColor,
+                        style = detailStyle.withCompactLineSpacing(tight),
+                    )
+                }
+                if (answer.scientific != null) {
+                    AnimatedText(
+                        text = answer.scientific,
+                        color = if (selected) detailColor.copy(alpha = 0.76f) else detailColor,
+                        style = detailStyle.withCompactLineSpacing(tight),
+                    )
+                }
             }
         }
         if (answer.copied != null) {
             CopyFeedback(copyDescription = copyDescription, copied = answer.copied, selected = selected, onCopy = onClick)
         } else {
-            Icon(
+            AppSymbol(
                 painter = painterResource(R.drawable.symbol_arrow_forward),
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
                 tint = colors.onSurfaceVariant,
             )
         }
@@ -302,7 +312,7 @@ private fun CopyFeedback(
             animationSpec = tween(durationMillis = 180),
             label = "copyFeedback",
         ) { isCopied ->
-            Icon(
+            AppSymbol(
                 painter = painterResource(if (isCopied) R.drawable.symbol_check else R.drawable.symbol_content_copy),
                 contentDescription = null,
             )

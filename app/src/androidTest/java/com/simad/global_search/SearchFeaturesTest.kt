@@ -1263,10 +1263,13 @@ class SearchFeaturesTest {
     fun commandColumnsDefaultToTwoAndRememberOne() {
         openAppSettings()
         compose.onNodeWithText("Search & history").performClick()
-        val commandColumns = compose.onNodeWithText("Two columns for commands")
+        val commands = hasText("Two columns for commands")
+        val commandColumns = compose.onNode(commands)
+        compose.onNode(hasScrollAction()).performScrollToNode(commands)
         commandColumns.assertIsOn().performClick().assertIsOff()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Search & history").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(commands)
         commandColumns.assertIsOff().performClick().assertIsOn()
     }
 

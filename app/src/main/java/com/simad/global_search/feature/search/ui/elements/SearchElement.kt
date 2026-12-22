@@ -2,13 +2,15 @@ package com.simad.global_search.feature.search.ui.elements
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -32,12 +35,15 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
 import com.simad.global_search.feature.search.ui.layout.SearchElementHeight
 import com.simad.global_search.feature.search.ui.layout.SearchElementShape
+import com.simad.global_search.feature.search.ui.layout.resultRowHeight
 import com.simad.global_search.feature.search.ui.layout.toComposeShape
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.animatedGroupedRowShape
@@ -45,6 +51,34 @@ import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.motionColorAsState
 import com.simad.global_search.ui.theme.searchResultColor
+import com.simad.global_search.ui.withCompactLineSpacing
+
+internal fun resultTextGap(compact: Boolean) = if (compact) 0.dp else AppDimensions.ItemGap
+
+@Composable
+internal fun ResultTextSpacing(
+    title: String,
+    titleStyle: TextStyle,
+    availableHeight: Dp,
+    modifier: Modifier = Modifier,
+    details: List<String> = emptyList(),
+    detailStyle: TextStyle = titleStyle,
+    gap: Dp = 0.dp,
+    content: @Composable (Boolean) -> Unit,
+) {
+    val density = LocalDensity.current
+    if (density.resultRowHeight() == SearchElementHeight) {
+        Box(modifier) { content(false) }
+        return
+    }
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val bounds = Constraints(maxWidth = constraints.maxWidth)
+        val height = measurer.measure(title, titleStyle, constraints = bounds).size.height +
+            details.sumOf { measurer.measure(it, detailStyle, constraints = bounds).size.height + with(density) { gap.roundToPx() } }
+        content(height > with(density) { availableHeight.roundToPx() })
+    }
+}
 
 internal enum class SearchElementVariant {
     Row,
@@ -57,7 +91,7 @@ internal fun SearchElement(
     shape: SearchElementShape,
     title: String,
     subtitle: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     copied: Boolean = false,
@@ -65,6 +99,8 @@ internal fun SearchElement(
     shrinkSubtitleToFit: Boolean = false,
     subtitleMatches: List<IntRange> = emptyList(),
     caption: String? = null,
+    neighborTitle: String? = null,
+    neighborSubtitle: String? = null,
     resultQuery: String? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
@@ -99,59 +135,138 @@ internal fun SearchElement(
         color = container,
         contentColor = foreground,
     ) {
-        Row(
-            modifier = Modifier
-                .height(SearchElementHeight)
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    onLongClickLabel = onLongClickLabel,
-                ).semantics {
-                    this.selected = selected
-                    if (copyStatus != null) {
-                        stateDescription = copyStatus
-                        liveRegion = LiveRegionMode.Polite
-                    }
-                }.padding(horizontal = AppDimensions.CardInset),
-            horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SearchBadge(
-                modifier = Modifier.size(AppDimensions.BadgeSize).clearAndSetSemantics {},
-                selected = selected,
-                content = leading,
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
+        ResultRowLayout(
+            titleStyle = if (grid) typography.bodyMedium else typography.bodyLarge,
+            subtitleStyle = if (grid) typography.bodySmall else typography.bodyMedium,
+            title = title,
+            subtitle = subtitle,
+            hasCaption = caption != null,
+            neighborTitle = neighborTitle,
+            neighborSubtitle = neighborSubtitle,
+        ) { height, titleStyle, subtitleStyle, gap ->
+            Row(
+                modifier = Modifier
+                    .height(height)
+                    .then(
+                        if (onClick == null) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .combinedClickable(
+                                    role = Role.Button,
+                                    onClick = onClick,
+                                    onLongClick = onLongClick,
+                                    onLongClickLabel = onLongClickLabel,
+                                ).semantics {
+                                    this.selected = selected
+                                    if (copyStatus != null) {
+                                        stateDescription = copyStatus
+                                        liveRegion = LiveRegionMode.Polite
+                                    }
+                                }
+                        },
+                    ).padding(horizontal = AppDimensions.CardInset),
+                horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
-                    verticalAlignment = Alignment.CenterVertically,
+                SearchBadge(
+                    modifier = Modifier
+                        .width(AppDimensions.BadgeSize)
+                        .padding(vertical = AppDimensions.CardInset)
+                        .fillMaxHeight()
+                        .clearAndSetSemantics {},
+                    selected = selected,
+                    content = leading,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    AnimatedText(
-                        text = title,
-                        crossfadeKey = resultQuery,
-                        style = if (grid) typography.bodyMedium else typography.bodyLarge,
-                        maxLines = if (subtitle == null && caption == null) 2 else 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = caption != null),
-                    )
-                    if (caption != null) SearchElementCaption(caption, subtitleColor)
-                }
-                if (subtitle != null) {
-                    SearchElementSubtitle(
-                        text = subtitle,
-                        resultQuery = resultQuery,
-                        matches = subtitleMatches,
-                        shrinkToFit = shrinkSubtitleToFit,
-                        style = if (grid) typography.bodySmall else typography.bodyMedium,
-                        color = subtitleColor,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AnimatedText(
+                            text = title,
+                            crossfadeKey = resultQuery,
+                            style = titleStyle,
+                            maxLines = if (subtitle == null && caption == null) 2 else 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = caption != null),
+                        )
+                        if (caption != null) SearchElementCaption(caption, subtitleColor)
+                    }
+                    if (subtitle != null) {
+                        SearchElementSubtitle(
+                            text = subtitle,
+                            resultQuery = resultQuery,
+                            matches = subtitleMatches,
+                            shrinkToFit = shrinkSubtitleToFit,
+                            style = subtitleStyle,
+                            color = subtitleColor,
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ResultRowLayout(
+    titleStyle: TextStyle,
+    subtitleStyle: TextStyle,
+    title: String,
+    subtitle: String?,
+    hasCaption: Boolean,
+    neighborTitle: String?,
+    neighborSubtitle: String?,
+    content: @Composable (Dp, TextStyle, TextStyle, Dp) -> Unit,
+) {
+    val density = LocalDensity.current
+    if (density.resultRowHeight() == SearchElementHeight) {
+        content(SearchElementHeight, titleStyle, subtitleStyle, AppDimensions.ItemGap)
+        return
+    }
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val inset = with(density) { AppDimensions.CardInset.roundToPx() }
+        val badge = with(density) { AppDimensions.BadgeSize.roundToPx() }
+        val minimum = with(density) { SearchElementHeight.roundToPx() }
+        val bounds = Constraints(maxWidth = (constraints.maxWidth - badge - inset * 3).coerceAtLeast(1))
+
+        fun textHeight(
+            label: String,
+            detail: String?,
+            compact: Boolean,
+        ): Int {
+            val measured = measurer.measure(
+                text = label,
+                style = titleStyle.withCompactLineSpacing(compact),
+                maxLines = if (detail != null || hasCaption) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+                constraints = bounds,
+            )
+            if (detail == null) return measured.size.height
+            val secondary = measurer.measure(
+                text = detail,
+                style = subtitleStyle.withCompactLineSpacing(compact),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                constraints = bounds,
+            )
+            return measured.size.height + secondary.size.height + with(density) { resultTextGap(compact).roundToPx() }
+        }
+
+        val compact = textHeight(title, subtitle, false) + inset > minimum
+        val own = if (compact) textHeight(title, subtitle, true) + inset else minimum
+        val other = if (neighborTitle != null && textHeight(neighborTitle, neighborSubtitle, false) + inset > minimum) {
+            textHeight(neighborTitle, neighborSubtitle, true) + inset
+        } else {
+            minimum
+        }
+        val height = with(density) { maxOf(minimum, own, other).toDp() }
+        content(height, titleStyle.withCompactLineSpacing(compact), subtitleStyle.withCompactLineSpacing(compact), resultTextGap(compact))
     }
 }
 
@@ -169,7 +284,7 @@ private fun SearchElementCaption(
     )
 }
 
-private val MinimumSubtitleSize = 10.sp
+internal val MinimumSubtitleSize = 10.sp
 private val SubtitleSizeStep = 0.5.sp
 
 @Composable

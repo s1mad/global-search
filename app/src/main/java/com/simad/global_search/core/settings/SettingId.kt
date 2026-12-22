@@ -61,6 +61,8 @@ internal enum class SettingId(
         "история поиска",
     ),
     PRIORITIZE_CALCULATIONS("prioritizeCalculations"),
+    ONE_COLUMN("oneColumn"),
+    TWO_COLUMNS("twoColumns"),
     CONTACT_COLUMNS("contactColumns"),
     COMMAND_COLUMNS("commandColumns"),
     FILE_COLUMNS("fileColumns"),

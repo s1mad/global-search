@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.animationsEnabled
@@ -248,7 +248,7 @@ internal fun <T : Any> ReorderRows(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
+                            AppSymbol(
                                 painter = painterResource(R.drawable.symbol_drag_handle),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,

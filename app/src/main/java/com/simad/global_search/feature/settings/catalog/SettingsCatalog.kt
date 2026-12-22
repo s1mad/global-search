@@ -175,13 +175,15 @@ internal object SettingsCatalog {
                 add(SettingsItem(SettingId.WEB_ROWS.id, settingsText(R.string.settings_web_rows)))
                 add(SettingsItem(SettingId.EXPANDED_RESULTS.id, settingsText(R.string.expanded_results), destination = SettingsSection.EXPANDED_RESULTS))
                 add(SettingsItem(SettingId.SHOW_SETTINGS_ON_HOME.id, settingsText(R.string.show_settings_on_home)))
-                ResultColumns.editableSources.forEach { source ->
-                    val (setting, title) = when (source) {
-                        SearchSource.CONTACTS -> SettingId.CONTACT_COLUMNS to R.string.contact_columns
-                        SearchSource.FILES -> SettingId.FILE_COLUMNS to R.string.file_columns
-                        SearchSource.SMS -> SettingId.SMS_COLUMNS to R.string.sms_columns
-                        SearchSource.SETTINGS -> SettingId.SETTING_COLUMNS to R.string.setting_columns
-                        SearchSource.ACTIONS -> SettingId.COMMAND_COLUMNS to R.string.command_columns
+                add(SettingsItem(SettingId.ONE_COLUMN.id, settingsText(R.string.all_one_column)))
+                add(SettingsItem(SettingId.TWO_COLUMNS.id, settingsText(R.string.all_two_columns)))
+                ResultColumns.settingBySource.forEach { (source, setting) ->
+                    val title = when (source) {
+                        SearchSource.CONTACTS -> R.string.contact_columns
+                        SearchSource.FILES -> R.string.file_columns
+                        SearchSource.SMS -> R.string.sms_columns
+                        SearchSource.SETTINGS -> R.string.setting_columns
+                        SearchSource.ACTIONS -> R.string.command_columns
                         else -> return@forEach
                     }
                     add(SettingsItem(setting.id, settingsText(title)))

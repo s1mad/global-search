@@ -157,6 +157,10 @@ class SearchViewModel
             }
         }
 
+        internal fun dismissColumnSuggestion() {
+            preferences.update { it.copy(columnSuggestionDismissed = true) }
+        }
+
         internal fun expandSection(source: SearchSource) {
             val current = _uiState.value
             val expansion = current.expandSection(source) ?: return

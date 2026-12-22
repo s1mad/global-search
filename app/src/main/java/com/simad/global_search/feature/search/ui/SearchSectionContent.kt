@@ -12,6 +12,7 @@ import com.simad.global_search.feature.search.ui.layout.SearchSectionLayout
 
 @Composable
 internal fun SearchSectionLayout.content(
+    columnActions: ColumnSuggestionActions?,
     onConfigureAccess: () -> Unit,
     onAddDraft: () -> Unit,
     onExpand: () -> Unit,
@@ -23,6 +24,7 @@ internal fun SearchSectionLayout.content(
         title = title,
         subtitle = if (header.issue == IndexIssue.Unavailable) stringResource(R.string.search_source_failed) else null,
         usesTiles = usesTiles,
+        columnSuggestion = columnActions?.let { actions -> { ColumnSuggestionCard(source, actions) } },
         entries = visualItems,
         appEdgeId = keyboardResults.takeIf { source == SearchSource.APPS && it.size == AppGrid.COLUMNS }?.last()?.id,
         headerAction = when (val action = section.action) {

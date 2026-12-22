@@ -1,6 +1,5 @@
 package com.simad.global_search.feature.search.ui.elements
 
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +15,7 @@ import com.simad.global_search.feature.search.model.ResultChoice
 import com.simad.global_search.feature.search.presentation.SearchConversionCard
 import com.simad.global_search.feature.search.presentation.SearchConversionCell
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.ContextMenuDialog
 import com.simad.global_search.ui.components.ContextMenuOption
 import com.simad.global_search.ui.components.ContextMenuTitleIcon
@@ -63,7 +63,7 @@ internal fun SearchConversionResult(
         title = stringResource(if (card.currency) R.string.conversion_choose_currency else R.string.conversion_choose_unit),
         onDismiss = { picker = null },
         titleLeading = {
-            ContextMenuTitleIcon { Icon(painter = painterResource(R.drawable.symbol_swap_horiz), contentDescription = null) }
+            ContextMenuTitleIcon { AppSymbol(painter = painterResource(R.drawable.symbol_swap_horiz), contentDescription = null) }
         },
         options = if (side == null) {
             emptyList()

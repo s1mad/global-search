@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,6 +49,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -58,6 +59,7 @@ import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.presentation.SearchConversionStatus
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.MotionCrossfade
@@ -223,7 +225,7 @@ private fun ConversionSwap(
         shape = RoundedCornerShape(AppDimensions.BadgeCorner),
         colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
     ) {
-        Icon(
+        AppSymbol(
             painter = painterResource(R.drawable.symbol_swap_horiz),
             contentDescription = description,
             modifier = Modifier.rotate(rotation),
@@ -349,14 +351,15 @@ private fun ConversionBadge(
                 ConversionBadgeState.UNIT -> AnimatedText(
                     text = unit,
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp),
+                    lineHeight = 1.2.em,
+                    autoSize = with(LocalDensity.current) { TextAutoSize.StepBased(minFontSize = 9.dp.toSp(), maxFontSize = 13.sp) },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                ConversionBadgeState.COPYING -> Icon(painter = painterResource(R.drawable.symbol_content_copy), contentDescription = null)
+                ConversionBadgeState.COPYING -> AppSymbol(painter = painterResource(R.drawable.symbol_content_copy), contentDescription = null)
 
-                ConversionBadgeState.COPIED -> Icon(painter = painterResource(R.drawable.symbol_check), contentDescription = null)
+                ConversionBadgeState.COPIED -> AppSymbol(painter = painterResource(R.drawable.symbol_check), contentDescription = null)
             }
         }
     }

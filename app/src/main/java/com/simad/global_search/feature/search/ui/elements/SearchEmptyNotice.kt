@@ -27,9 +27,11 @@ import androidx.compose.ui.text.style.TextAlign
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.scaledIconSize
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.AppMotion
 import com.simad.global_search.ui.theme.MotionCrossfade
+import com.simad.global_search.ui.withCompactLineSpacing
 import kotlinx.coroutines.delay
 
 private const val SEARCH_NOTICE_DELAY_MS = 120L
@@ -68,6 +70,7 @@ private fun EmptyNoticeContent(
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val iconSize = scaledIconSize(AppDimensions.SearchEmptyIconSize, AppDimensions.SearchEmptyHeight)
     Column(
         modifier = modifier.fillMaxWidth().heightIn(min = AppDimensions.SearchEmptyHeight).padding(horizontal = AppDimensions.ScreenInset),
         verticalArrangement = Arrangement.spacedBy(AppDimensions.SearchEmptyContentGap, Alignment.CenterVertically),
@@ -76,15 +79,23 @@ private fun EmptyNoticeContent(
         Icon(
             painter = painterResource(if (message == R.string.search_in_progress) R.drawable.symbol_playlist_search else R.drawable.symbol_playlist_remove),
             contentDescription = null,
-            modifier = Modifier.size(AppDimensions.SearchEmptyIconSize),
+            modifier = Modifier.size(iconSize),
             tint = colors.onSurfaceVariant,
         )
-        AnimatedText(
-            text = stringResource(message),
-            modifier = if (message == R.string.search_in_progress) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurface,
-            textAlign = TextAlign.Center,
-        )
+        val text = stringResource(message)
+        val style = MaterialTheme.typography.bodyLarge
+        ResultTextSpacing(
+            title = text,
+            titleStyle = style,
+            availableHeight = AppDimensions.SearchEmptyHeight - AppDimensions.SearchEmptyContentGap - iconSize,
+        ) { tight ->
+            AnimatedText(
+                text = text,
+                modifier = if (message == R.string.search_in_progress) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = style.withCompactLineSpacing(tight),
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }

@@ -4,6 +4,7 @@ import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.SearchResultItem
+import com.simad.global_search.feature.search.presentation.SearchRowCard
 import com.simad.global_search.feature.search.presentation.SearchSection
 import com.simad.global_search.feature.search.presentation.SearchSectionAction
 import com.simad.global_search.feature.search.presentation.SearchSections
@@ -14,6 +15,7 @@ internal class SearchSectionLayout(
     val header: SearchGridItem.Header,
     val footer: SearchGridItem.EndCollapse?,
     val section: SearchSection,
+    showColumnSuggestion: Boolean,
     rankStartsAtStart: Boolean,
     placeRows: (List<SearchGridItem>) -> List<SearchGridItem>,
 ) {
@@ -31,6 +33,7 @@ internal class SearchSectionLayout(
         keyboardResults = events?.map { it.value } ?: results.map { it.result }
         visualItems = placeRows(
             buildList {
+                if (showColumnSuggestion) add(SearchGridItem.ColumnSuggestion)
                 footer?.let(::add)
                 if (events != null) {
                     addAll(events)
@@ -81,6 +84,7 @@ private fun MutableList<SearchGridItem>.addResultRows(
                         rowCount = rowCount,
                         columns = columns,
                         column = column,
+                        neighbor = if (columns == 2 && rowResults.size == 2) rowResults[1 - rankInRow].card as? SearchRowCard else null,
                         shape = searchElementShape(
                             openAbove = rankInRow >= cellsAbove,
                             openBelow = index == 0,
@@ -166,6 +170,7 @@ private fun calendarRows(
 
 internal fun SearchSections.sectionLayouts(
     rankStartsAtStart: Boolean,
+    suggestion: SearchSource? = null,
     placeRows: (SearchSection, List<SearchGridItem>) -> List<SearchGridItem> = { _, items -> items },
 ): List<SearchSectionLayout> = sections.mapIndexed { index, section ->
     val next = sections.getOrNull(index + 1)
@@ -181,6 +186,7 @@ internal fun SearchSections.sectionLayouts(
         ),
         footer = SearchGridItem.EndCollapse(source = source, sectionGapAbove = index > 0).takeIf { section.collapseAtEnd },
         section = section,
+        showColumnSuggestion = source == suggestion,
         rankStartsAtStart = rankStartsAtStart,
         placeRows = { placeRows(section, it) },
     )

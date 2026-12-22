@@ -32,6 +32,7 @@ import com.simad.global_search.ui.components.ContextMenuOption
 import com.simad.global_search.ui.components.SearchServiceIcon
 import com.simad.global_search.ui.components.TileSearchElement
 import com.simad.global_search.ui.components.background
+import com.simad.global_search.ui.components.scaledIconSize
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.LocalIconGeneration
 import com.simad.global_search.ui.theme.animationsEnabled
@@ -70,7 +71,7 @@ internal fun SearchAppTile(
             ),
             onDismiss = { expanded = false },
             title = result.title,
-            titleLeading = { AppIcon(component = app.component, size = AppDimensions.MenuTitleIconSize) },
+            titleLeading = { AppIcon(component = app.component, size = scaledIconSize(AppDimensions.MenuTitleIconSize, AppDimensions.BadgeSize)) },
             closeWidth = AppDimensions.AppMenuCloseWidth,
         )
     }
@@ -103,7 +104,7 @@ internal fun SearchWebTile(
             options = browsers.map { browser ->
                 ContextMenuOption(
                     title = browser.label,
-                    leadingIcon = { AppIcon(component = browser.component, size = AppDimensions.MenuActionIconSize) },
+                    leadingIcon = { AppIcon(component = browser.component, size = scaledIconSize()) },
                 ) { actions.execute(result.selection(ResultChoice.Browser(browser.component.packageName))) }
             },
             onDismiss = { browsers = emptyList() },

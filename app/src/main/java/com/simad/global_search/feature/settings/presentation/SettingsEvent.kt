@@ -97,6 +97,8 @@ sealed interface SettingsEvent {
 
     data class WebRows(val count: Int) : PreferenceChange
 
+    data class AllColumns(val count: Int) : PreferenceChange
+
     data class Columns(
         val source: SearchSource,
         val count: Int,

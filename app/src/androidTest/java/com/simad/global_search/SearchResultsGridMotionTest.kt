@@ -122,6 +122,7 @@ import com.simad.global_search.feature.search.presentation.SearchUiState
 import com.simad.global_search.feature.search.presentation.collapseSection
 import com.simad.global_search.feature.search.presentation.expandSection
 import com.simad.global_search.feature.search.presentation.normalizeCalculation
+import com.simad.global_search.feature.search.ui.ColumnSuggestionActions
 import com.simad.global_search.feature.search.ui.SearchScreen
 import com.simad.global_search.feature.search.ui.elements.SearchEmptyNotice
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
@@ -1272,29 +1273,31 @@ class SearchResultsGridMotionTest {
     }
 
     @Test
-    fun tabLeavesTheLastResultAndEnterClearsTheQueryWhenTheButtonIsFocused() {
+    fun tabLeavesTheLastResultAndEnterActivatesTheFocusedColumnAction() {
+        val setting = result(SearchSource.SETTINGS, "A setting whose long title cannot fit in a narrow column")
         val opened = mutableListOf<SearchResult>()
-        val queries = mutableListOf<String>()
+        val configured = mutableListOf<SearchSource>()
         showSearch(
-            results = mutableStateOf(listOf(app(1))),
+            results = mutableStateOf(listOf(setting)),
             active = true,
             onExecute = { opened += it },
-            onEvent = { if (it is SearchEvent.QueryChanged) queries += it.query },
+            columnActions = ColumnSuggestionActions(open = { configured += it }, dismiss = {}),
         )
         val field = compose.onNode(hasSetTextAction())
+        val configure = compose.onNodeWithText("Column settings")
+        configure.assertIsDisplayed()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val clear = compose.onNodeWithContentDescription(instrumentation.targetContext.getString(R.string.clear_query))
         field.assertIsFocused()
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
         field.assertIsNotFocused()
         for (step in 1..6) {
-            if (clear.fetchSemanticsNode().config[SemanticsProperties.Focused]) break
+            if (configure.fetchSemanticsNode().config[SemanticsProperties.Focused]) break
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
         }
-        clear.assertIsFocused()
+        configure.assertIsFocused()
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
         compose.runOnIdle {
-            assertEquals(listOf(""), queries)
+            assertEquals(listOf(SearchSource.SETTINGS), configured)
             assertTrue(opened.isEmpty())
         }
     }
@@ -4481,6 +4484,7 @@ class SearchResultsGridMotionTest {
         showMessage: (SearchMessage) -> Unit = {},
         onAppInfo: (ComponentName) -> Unit = {},
         onRequestCalendar: () -> Unit = {},
+        columnActions: ColumnSuggestionActions? = null,
         settingsHidden: Boolean = false,
         onOpenSettings: () -> Unit = {},
         viewportHeight: Dp = Dp.Unspecified,
@@ -4601,6 +4605,7 @@ class SearchResultsGridMotionTest {
                                 next != null
                             },
                             screenState = screenState,
+                            columnActions = columnActions,
                             active = active,
                             resultActions = SearchResultActions(
                                 execute = { selection ->

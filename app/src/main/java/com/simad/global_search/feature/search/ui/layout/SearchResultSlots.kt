@@ -17,11 +17,12 @@ import com.simad.global_search.feature.search.presentation.SearchSections
 internal fun rememberSearchSectionLayouts(
     sections: SearchSections,
     rankStartsAtStart: Boolean,
+    suggestion: SearchSource? = null,
 ): List<SearchSectionLayout> {
     val history = remember { SearchRowSlotHistory() }
     val direction = LocalLayoutDirection.current
-    val layouts = remember(sections.sections, rankStartsAtStart, direction) {
-        sections.sectionLayouts(rankStartsAtStart) { section, items ->
+    val layouts = remember(sections.sections, rankStartsAtStart, direction, suggestion) {
+        sections.sectionLayouts(rankStartsAtStart, suggestion) { section, items ->
             val previous = history.layouts.firstOrNull { it.section.source == section.source }
             if (section.source == SearchSource.APPS || section.source == SearchSource.WEB) {
                 items.reuseTileSlots(

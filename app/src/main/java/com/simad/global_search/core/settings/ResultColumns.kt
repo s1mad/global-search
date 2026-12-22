@@ -36,12 +36,26 @@ data class ResultColumns(
         }
     }
 
+    internal val commonCount: Int?
+        get() = editableSources.map(::forSource).distinct().singleOrNull()
+
+    internal fun withAllColumns(count: Int): ResultColumns = editableSources.fold(this) { columns, source ->
+        columns.withColumns(source, count)
+    }
+
     internal fun normalized(): ResultColumns = editableSources.fold(this) { columns, source ->
         columns.withColumns(source = source, count = columns.forSource(source))
     }
 
     companion object {
         val range = 1..2
-        val editableSources = listOf(SearchSource.CONTACTS, SearchSource.FILES, SearchSource.SMS, SearchSource.SETTINGS, SearchSource.ACTIONS)
+        internal val settingBySource = mapOf(
+            SearchSource.CONTACTS to SettingId.CONTACT_COLUMNS,
+            SearchSource.FILES to SettingId.FILE_COLUMNS,
+            SearchSource.SMS to SettingId.SMS_COLUMNS,
+            SearchSource.SETTINGS to SettingId.SETTING_COLUMNS,
+            SearchSource.ACTIONS to SettingId.COMMAND_COLUMNS,
+        )
+        val editableSources = settingBySource.keys.toList()
     }
 }

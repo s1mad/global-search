@@ -2,18 +2,17 @@ package com.simad.global_search.feature.settings.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -30,15 +29,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import com.simad.global_search.R
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.ui.withCompactLineSpacing
 
 internal sealed interface SettingsElementAction {
     data class Chevron(
@@ -260,24 +265,45 @@ private fun SettingsElementText(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap)) {
-        AnimatedText(text = title, style = MaterialTheme.typography.bodyLarge)
+        SettingsRowLabel(text = title, style = MaterialTheme.typography.bodyLarge)
         if (!subtitle.isNullOrBlank()) {
-            val colors = MaterialTheme.colorScheme
-            AnimatedText(
+            SettingsRowLabel(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
 @Composable
+private fun SettingsRowLabel(
+    text: String,
+    style: TextStyle,
+    color: Color = Color.Unspecified,
+) {
+    if (LocalDensity.current.fontScale <= 1f) {
+        AnimatedText(text = text, style = style, color = color)
+        return
+    }
+
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val wrapped = measurer
+            .measure(
+                text = text,
+                style = style,
+                constraints = Constraints(maxWidth = constraints.maxWidth),
+            ).lineCount > 1
+        AnimatedText(text = text, style = style.withCompactLineSpacing(wrapped), color = color)
+    }
+}
+
+@Composable
 private fun SettingsChevron() {
-    Icon(
+    AppSymbol(
         painter = painterResource(R.drawable.symbol_chevron_right),
         contentDescription = null,
-        modifier = Modifier.size(AppDimensions.MenuActionIconSize),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

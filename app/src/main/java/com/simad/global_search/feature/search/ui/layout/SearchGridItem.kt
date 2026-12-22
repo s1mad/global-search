@@ -8,9 +8,12 @@ import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.presentation.SearchAccessAction
 import com.simad.global_search.feature.search.presentation.SearchDraft
 import com.simad.global_search.feature.search.presentation.SearchResultItem
+import com.simad.global_search.feature.search.presentation.SearchRowCard
 
 internal sealed interface SearchGridItem {
     data object Bottom : SearchGridItem
+
+    data object ColumnSuggestion : SearchGridItem
 
     data class EmptyCells(
         val source: SearchSource,
@@ -26,6 +29,7 @@ internal sealed interface SearchGridItem {
         val column: Int,
         val shape: SearchElementShape,
         val slotKey: String? = null,
+        val neighbor: SearchRowCard? = null,
     ) : SearchGridItem {
         val value get() = item.result
     }
@@ -76,6 +80,7 @@ internal sealed interface SearchGridItem {
 
 internal fun SearchGridItem.key(): String = when (this) {
     SearchGridItem.Bottom -> "results_bottom"
+    SearchGridItem.ColumnSuggestion -> "column_suggestion"
     is SearchGridItem.EmptyCells -> "empty_cells_${source}_$row"
     is SearchGridItem.Result -> slotKey ?: value.id
     is SearchGridItem.CalendarEvent -> slotKey ?: "agenda_${value.id}"

@@ -7,6 +7,7 @@ import com.simad.global_search.core.math.currency.CurrencyPair
 import com.simad.global_search.core.math.currency.QuickCurrency
 import com.simad.global_search.core.search.FileCategory
 import com.simad.global_search.core.search.SearchSource
+import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.data.calendar.CalendarResultDetails
@@ -104,6 +105,35 @@ class SearchViewModelTest {
     @After
     fun clear() {
         models.forEach { it.viewModelScope.cancel() }
+    }
+
+    @Test
+    fun dismissingAColumnSuggestionSuppressesItAcrossSources() = runTest {
+        val model = model()
+        val initial = preferences.state.value
+        model.dismissColumnSuggestion()
+        val dismissed = initial.copy(columnSuggestionDismissed = true)
+        assertEquals(dismissed, preferences.state.value)
+        assertFalse(ResultColumns.editableSources.any(dismissed::canSuggestSingleColumn))
+        model.dismissColumnSuggestion()
+        assertEquals(dismissed, preferences.state.value)
+    }
+
+    @Test
+    fun commonColumnChoicesApplyToMixedListsAndAllowLaterOverrides() {
+        val initial = preferences.state.value
+        val mixed = SettingsChanges.apply(initial, SettingsEvent.Columns(SearchSource.CONTACTS, 1))
+        assertNull(mixed.resultColumns.commonCount)
+        assertFalse(mixed.canSuggestSingleColumn(SearchSource.CONTACTS))
+        assertTrue(mixed.canSuggestSingleColumn(SearchSource.FILES))
+        val single = SettingsChanges.apply(mixed, SettingsEvent.AllColumns(1))
+        assertEquals(1, single.resultColumns.commonCount)
+        assertFalse(SearchSource.entries.any(single::canSuggestSingleColumn))
+        val override = SettingsChanges.apply(single, SettingsEvent.Columns(SearchSource.SMS, 2))
+        assertEquals(ResultColumns(1, 1, 1, 1, 2), override.resultColumns)
+        assertNull(override.resultColumns.commonCount)
+        assertEquals(listOf(SearchSource.SMS), SearchSource.entries.filter(override::canSuggestSingleColumn))
+        assertEquals(initial, SettingsChanges.apply(override, SettingsEvent.AllColumns(2)))
     }
 
     @Test

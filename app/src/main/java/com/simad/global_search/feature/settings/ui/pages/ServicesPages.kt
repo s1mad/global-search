@@ -43,7 +43,15 @@ internal fun servicesPage(): SettingsPage = listPage(SettingsSection.SERVICES, h
             settingsBlock(key = "active_services", reorderable = true) {
                 val moveLater = stringResource(R.string.move_service_later)
                 val moveEarlier = stringResource(R.string.move_service_earlier)
-                ReorderRows(ids = services.keys.toList(), reorder = { onEvent(SettingsEvent.ServiceOrder(it)) }, handleSize = scaledIconSize(AppDimensions.SearchServiceBadgeSize, AppDimensions.BadgeSize)) { id, shape, handle ->
+                ReorderRows(
+                    ids = services.keys.toList(),
+                    reorder = { onEvent(SettingsEvent.ServiceOrder(it)) },
+                    handleSize = scaledIconSize(AppDimensions.SearchServiceBadgeSize, AppDimensions.BadgeSize),
+                    label = { id ->
+                        val row = services.getValue(id)
+                        SettingsCatalog.serviceItem(row.service, row.presentation::titleFor).title.resolve(LocalContext.current)
+                    },
+                ) { id, shape, handle ->
                     val (service, editable, moves, presentation) = services.getValue(id)
                     val label = SettingsCatalog.serviceItem(service, presentation::titleFor).title.resolve(LocalContext.current)
                     SettingsElement(

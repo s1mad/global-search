@@ -37,6 +37,9 @@
     <string name="contacts">Контакты</string>
     <string name="files">Файлы</string>
     <string name="web">Интернет</string>
+    <string name="reorder_item">Изменить порядок: %1$s</string>
+    <string name="reorder_move_up">Переместить выше</string>
+    <string name="reorder_move_down">Переместить ниже</string>
     <string name="move_farther_from_input">Переместить дальше от поля</string>
     <string name="move_closer_to_input">Переместить ближе к полю</string>
     <string name="search_languages">Языки поиска</string>

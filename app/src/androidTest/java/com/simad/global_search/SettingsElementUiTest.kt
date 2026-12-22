@@ -11,6 +11,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -37,9 +38,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -257,6 +260,26 @@ class SettingsElementUiTest {
         source.assertIsOff()
         compose.onNodeWithText("Source", useUnmergedTree = true).performTouchInput { click() }
         source.assertIsOn()
+    }
+
+    @Test
+    fun reorderMenuCanBeOpenedAndActivatedWithTheKeyboard() {
+        val order = mutableStateOf(listOf("Apps", "Contacts"))
+        compose.setContent {
+            MaterialTheme {
+                ReorderRows(ids = order.value, reorder = { order.value = it }) { title, shape, handle ->
+                    SettingsElement(title, action = null, shape = shape, leading = handle)
+                }
+            }
+        }
+
+        val handle = compose.onNodeWithContentDescription("Reorder Contacts")
+        handle.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        handle.performKeyInput { pressKey(Key.Enter) }
+        val move = compose.onNodeWithText("Move up").assertIsEnabled()
+        move.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        move.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf("Contacts", "Apps"), order.value) }
     }
 
     @Test

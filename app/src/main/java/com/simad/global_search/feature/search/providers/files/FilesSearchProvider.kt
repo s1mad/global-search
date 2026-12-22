@@ -84,6 +84,7 @@ class FilesSearchProvider internal constructor(
                         action = action,
                         details = SearchResultDetails.File(
                             category = file.category,
+                            parentPath = file.parentPath ?: file.uri.path?.substringBeforeLast('/', missingDelimiterValue = ""),
                             excerpt = file.content.takeIf { contentMatch && it.isNotBlank() }?.let {
                                 SearchResultDetails.FileExcerpt(content = it, query = filter.text)
                             },

@@ -50,6 +50,7 @@ internal sealed interface SearchResultCard {
 internal fun SearchUiState.presentResult(
     result: SearchResult,
     calendarIndicator: CalendarIndicator? = null,
+    showFilePath: Boolean = false,
 ): SearchResultItem {
     val copied = copiedResult?.takeIf { it.id == result.id }
     val card = when (result.source) {
@@ -75,7 +76,7 @@ internal fun SearchUiState.presentResult(
         SearchSource.CALCULATOR, SearchSource.CONVERTER -> result.conversionCard(preferences.suggestedCurrencies, copied)
             ?: SearchResultCard.Calculation(result.answerDisplay(copied))
 
-        SearchSource.FILES -> result.fileCard(copied != null) ?: result.commandCard()
+        SearchSource.FILES -> result.fileCard(copied != null, showFilePath) ?: result.commandCard()
 
         SearchSource.CONTACTS -> result.contactCard(copied != null)
 

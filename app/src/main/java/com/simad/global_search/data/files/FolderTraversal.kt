@@ -1,42 +1,60 @@
 package com.simad.global_search.data.files
 
 internal class FolderTraversal {
-    private val children = mutableMapOf<String, List<String>>()
+    private val children = mutableMapOf<String, List<Child>>()
+
+    private data class Child(
+        val id: String,
+        val name: String,
+    )
+
+    private data class Directory(
+        val id: String,
+        val depth: Int,
+        val path: String,
+    )
+
     private val files = mutableSetOf<String>()
 
     fun includeFile(id: String): Boolean = files.add(id)
 
-    inner class Directories(root: String) {
-        private val queue = ArrayDeque<Pair<String, Int>>().apply { add(root to 0) }
+    inner class Directories(
+        root: String,
+        rootPath: String = root,
+    ) {
+        private val queue = ArrayDeque<Directory>().apply { add(Directory(root, 0, rootPath)) }
         private val discovered = mutableSetOf(root)
-        private val pending = mutableListOf<String>()
-        private var depth = 0
+        private val pending = mutableListOf<Child>()
+        private var current = Directory(root, 0, rootPath)
+        val path: String get() = current.path
         private var truncated = false
         var limited = false
             private set
 
         fun next(): String? {
             while (queue.isNotEmpty()) {
-                val (id, level) = queue.removeFirst()
-                depth = level
+                current = queue.removeFirst()
                 pending.clear()
                 truncated = false
-                val cached = children[id] ?: return id
-                cached.forEach(::add)
+                val cached = children[current.id] ?: return current.id
+                cached.forEach { add(it.id, it.name) }
             }
             return null
         }
 
-        fun add(id: String) {
+        fun add(
+            id: String,
+            name: String = id,
+        ) {
             if (id in discovered) return
-            if (depth >= 12 || discovered.size >= 1000) {
+            if (current.depth >= 12 || discovered.size >= 1000) {
                 truncated = true
                 limited = true
                 return
             }
-            pending.add(id)
+            pending.add(Child(id, name))
             discovered.add(id)
-            queue.add(id to depth + 1)
+            queue.add(Directory(id, current.depth + 1, "${current.path}/$name"))
         }
 
         fun complete(id: String) {

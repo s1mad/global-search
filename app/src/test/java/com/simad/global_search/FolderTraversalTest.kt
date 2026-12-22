@@ -33,6 +33,21 @@ class FolderTraversalTest {
     }
 
     @Test
+    fun pathUsesDirectoryNamesWhenAnOverlappingGrantReusesTraversal() {
+        val scan = FolderTraversal()
+        val selected = scan.Directories("child", "Selected")
+        assertEquals("child", selected.next())
+        selected.add("subfolder-id", "North")
+        selected.complete("child")
+        val parent = scan.Directories("parent", "Root")
+        assertEquals("parent", parent.next())
+        parent.add("child", "Selected")
+        parent.complete("parent")
+        assertEquals("subfolder-id", parent.next())
+        assertEquals("Root/Selected/North", parent.path)
+    }
+
+    @Test
     fun eitherGrantAloneCanStillReachTheChild() {
         for (root in listOf("parent", "child")) {
             val scan = FolderTraversal()

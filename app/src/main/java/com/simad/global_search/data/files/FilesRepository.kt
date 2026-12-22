@@ -1,8 +1,10 @@
 package com.simad.global_search.data.files
 
 import android.content.Context
+import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import com.simad.global_search.R
 import com.simad.global_search.core.search.SearchNormalizer
 import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.startup.InitialDraw
@@ -156,12 +158,13 @@ class FilesRepository
             var limited = folders.size > MAX_INDEXED_FOLDERS
             val contentBudget = FileContentBudget()
             val providers = mutableMapOf<String, FolderTraversal>()
-            for (folder in folders.take(MAX_INDEXED_FOLDERS)) {
+            for ((position, folder) in folders.take(MAX_INDEXED_FOLDERS).withIndex()) {
                 currentCoroutineContext().ensureActive()
                 try {
                     val tree = folder.toUri()
                     val provider = providers.getOrPut(requireNotNull(tree.authority)) { FolderTraversal() }
-                    val directories = provider.Directories(DocumentsContract.getTreeDocumentId(tree))
+                    val rootId = DocumentsContract.getTreeDocumentId(tree)
+                    val directories = provider.Directories(rootId, folderPath(tree, rootId, position))
                     while (results.size < 5000) {
                         currentCoroutineContext().ensureActive()
                         val parent = directories.next() ?: break
@@ -186,7 +189,7 @@ class FilesRepository
                                     val mime = cursor.getString(2) ?: "application/octet-stream"
                                     val modified = cursor.getLong(3).takeIf { it > 0 }
                                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                        directories.add(id)
+                                        directories.add(id, name)
                                     } else if (provider.includeFile(id)) {
                                         val uri = DocumentsContract.buildDocumentUriUsingTree(
                                             tree,
@@ -202,6 +205,7 @@ class FilesRepository
                                             name = name,
                                             mime = mime,
                                             root = folder,
+                                            parentPath = directories.path,
                                             modified = modified,
                                             content = content,
                                             contentTerms = if (content.isEmpty()) "" else SearchNormalizer.normalize(content).normalized,
@@ -227,6 +231,33 @@ class FilesRepository
                 else -> null
             }
             return FolderIndexResult(results, issue)
+        }
+
+        private suspend fun folderPath(
+            tree: Uri,
+            id: String,
+            position: Int,
+        ): String {
+            if (tree.authority == "com.android.externalstorage.documents" && ':' in id) {
+                val volume = id.substringBefore(':')
+                val path = id.substringAfter(':').trimEnd('/')
+                if (volume == "primary") return path.ifEmpty { context.getString(R.string.folder_internal_storage) }
+                return if (path.isEmpty()) volume else "$volume/$path"
+            }
+            val name = try {
+                context.contentResolver.readProvider(
+                    DocumentsContract.buildDocumentUriUsingTree(tree, id),
+                    arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                ) { cursor, signal ->
+                    signal.throwIfCanceled()
+                    if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            return name?.takeIf(String::isNotBlank) ?: context.getString(R.string.folder_number, position + 1)
         }
 
         fun allowedRoots(): Set<String> = permissions.readableFolders()

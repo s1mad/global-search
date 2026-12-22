@@ -27,6 +27,8 @@ internal data class SearchRowCard(
 internal sealed interface SearchCardText {
     data class Plain(val text: String) : SearchCardText
 
+    data class FilePath(val path: String) : SearchCardText
+
     data class Localized(
         @StringRes val id: Int,
     ) : SearchCardText
@@ -68,7 +70,10 @@ internal data class SearchMenuChoice(
     val choice: ResultChoice,
 )
 
-internal fun SearchResult.fileCard(copied: Boolean): SearchRowCard? {
+internal fun SearchResult.fileCard(
+    copied: Boolean,
+    showPath: Boolean,
+): SearchRowCard? {
     val location = when (action) {
         is ResultAction.OpenSharedFile -> R.string.copy_file_path
         is ResultAction.OpenDocument -> R.string.copy_document_uri
@@ -82,12 +87,13 @@ internal fun SearchResult.fileCard(copied: Boolean): SearchRowCard? {
             ?.uppercase(Locale.ROOT),
     )
     val excerpt = fileExcerpt
-    val subtitle = excerpt?.takeIf(String::isNotBlank)
+    val path = file?.parentPath?.takeIf { showPath && it.isNotBlank() }
+    val subtitle = path ?: excerpt?.takeIf(String::isNotBlank)
     return SearchRowCard(
         title = SearchCardText.Plain(title),
-        subtitle = subtitle?.let(SearchCardText::Plain),
+        subtitle = path?.let(SearchCardText::FilePath) ?: subtitle?.let(SearchCardText::Plain),
         badge = if (copied) SearchRowBadge.Copied else badge,
-        subtitleMatches = subtitle?.let { subtitleMatchRanges(it, file?.excerpt?.query) }.orEmpty(),
+        subtitleMatches = if (path == null && subtitle != null) subtitleMatchRanges(subtitle, file?.excerpt?.query) else emptyList(),
         menu = SearchRowMenu(
             label = R.string.file_actions,
             badge = badge.copy(extension = null),

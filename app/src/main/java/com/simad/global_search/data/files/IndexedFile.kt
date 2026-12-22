@@ -12,6 +12,7 @@ data class IndexedFile(
     val modified: Long? = null,
     val content: String = "",
     val contentTerms: String = "",
+    val parentPath: String? = null,
 ) {
     val category = FileCategory.classify(name, mime)
     val id = uri.toString()

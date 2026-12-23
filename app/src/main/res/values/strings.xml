@@ -56,6 +56,9 @@
     <string name="contacts">Contacts</string>
     <string name="files">Files</string>
     <string name="web">Web</string>
+    <string name="reorder_item">Reorder %1$s</string>
+    <string name="reorder_move_up">Move up</string>
+    <string name="reorder_move_down">Move down</string>
     <string name="move_farther_from_input">Move farther from input</string>
     <string name="move_closer_to_input">Move closer to input</string>
     <string name="search_languages">Search languages</string>

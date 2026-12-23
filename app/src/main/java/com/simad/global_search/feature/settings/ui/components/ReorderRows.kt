@@ -3,6 +3,7 @@ package com.simad.global_search.feature.settings.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -10,10 +11,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +38,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,6 +49,10 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
@@ -92,11 +108,13 @@ internal class ReorderViewport(
 
 internal val LocalReorderViewport = staticCompositionLocalOf<ReorderViewport?> { null }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun <T : Any> ReorderRows(
     ids: List<T>,
     reorder: (List<T>) -> Unit,
     handleSize: Dp = AppDimensions.BadgeSize,
+    label: @Composable (T) -> String = { it.toString() },
     content: @Composable (T, SettingsElementShape, @Composable () -> Unit) -> Unit,
 ) {
     val animated = animationsEnabled(AnimationType.APPEARANCE)
@@ -203,14 +221,26 @@ internal fun <T : Any> ReorderRows(
                 ) {
                     content(id, rowShape) {
                         var handleCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                        var menuOpen by remember { mutableStateOf(false) }
+                        var focused by remember { mutableStateOf(false) }
+                        val description = stringResource(R.string.reorder_item, label(id))
+                        val colors = MaterialTheme.colorScheme
+                        val handleShape = RoundedCornerShape(AppDimensions.BadgeCorner)
+                        val handleInteraction = if (ids.size > 1) {
+                            Modifier
+                                .onFocusChanged { focused = it.isFocused }
+                                .semantics { contentDescription = description }
+                                .clickable(role = Role.Button) { menuOpen = true }
+                        } else {
+                            Modifier.pointerInput(id) { detectTapGestures {} }
+                        }
                         Box(
                             modifier = Modifier
                                 .size(handleSize)
                                 .testTag("reorder_handle")
-                                .background(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(AppDimensions.BadgeCorner),
-                                ).then(
+                                .clip(handleShape)
+                                .background(if (focused) colors.primary else colors.primaryContainer)
+                                .then(
                                     if (viewport != null) Modifier.onGloballyPositioned { handleCoordinates = it } else Modifier,
                                 ).pointerInput(id, viewport, gap) {
                                     detectDragGestures(
@@ -243,16 +273,48 @@ internal fun <T : Any> ReorderRows(
                                         }
                                         moveBy(id, delta.y)
                                     }
-                                }.pointerInput(id) {
-                                    detectTapGestures {}
-                                },
+                                }.then(handleInteraction),
                             contentAlignment = Alignment.Center,
                         ) {
                             AppSymbol(
                                 painter = painterResource(R.drawable.symbol_drag_handle),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                tint = if (focused) colors.onPrimary else colors.onPrimaryContainer,
                             )
+                            val menuInset = AppDimensions.SettingsGroupGap / 2
+                            DropdownMenuPopup(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false },
+                            ) {
+                                Surface(
+                                    modifier = Modifier.padding(vertical = AppDimensions.ItemGap),
+                                    shape = handleShape,
+                                    color = MenuDefaults.containerColor,
+                                    tonalElevation = MenuDefaults.TonalElevation,
+                                    shadowElevation = MenuDefaults.ShadowElevation,
+                                ) {
+                                    val itemShape = RoundedCornerShape(AppDimensions.BadgeCorner - menuInset)
+                                    Column(
+                                        modifier = Modifier
+                                            .padding(menuInset)
+                                            .verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsRowGap),
+                                    ) {
+                                        for ((direction, title) in listOf(-1 to R.string.reorder_move_up, 1 to R.string.reorder_move_down)) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(title)) },
+                                                modifier = Modifier.clip(itemShape),
+                                                enabled = ids.indexOf(id) + direction in ids.indices,
+                                                onClick = {
+                                                    menuOpen = false
+                                                    val moved = moveReorderItem(latestIds, id, direction)
+                                                    if (moved != latestIds) latestReorder(moved)
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

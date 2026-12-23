@@ -30,6 +30,7 @@ internal fun SettingsSourceOrder(
     ReorderRows(
         ids = order,
         reorder = onReorder,
+        label = { targets.getValue(it).title.resolve(LocalContext.current) },
     ) {
         source,
         shape,

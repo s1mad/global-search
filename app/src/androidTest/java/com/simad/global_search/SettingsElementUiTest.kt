@@ -1,5 +1,6 @@
 package com.simad.global_search
 
+import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -260,6 +262,31 @@ class SettingsElementUiTest {
     }
 
     @Test
+    fun reorderMenuCanBeOpenedAndActivatedWithTheKeyboard() {
+        val order = mutableStateOf(listOf("Apps", "Contacts"))
+        compose.setContent {
+            MaterialTheme {
+                ReorderRows(ids = order.value, reorder = { order.value = it }) { title, shape, handle ->
+                    SettingsElement(title, action = null, shape = shape, leading = handle)
+                }
+            }
+        }
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+        val handle = compose.onNodeWithContentDescription("Reorder Contacts")
+        handle.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        handle.assertIsFocused()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+
+        val move = compose.onNodeWithText("Move up").assertIsEnabled()
+        move.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        move.assertIsFocused()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+        compose.runOnIdle { assertEquals(listOf("Contacts", "Apps"), order.value) }
+    }
+
+    @Test
     fun searchTargetRevealsAnOffscreenSetting() {
         displaySettings(page = SettingsSection.SEARCH, targetSetting = SettingId.SEARCH_HISTORY.id, onEvent = {})
         compose.onNodeWithText("Search history").assertIsDisplayed()
@@ -450,6 +477,8 @@ class SettingsElementUiTest {
         } finally {
             compose.mainClock.autoAdvance = true
         }
+        compose.onNodeWithText("Move up").assertDoesNotExist()
+        compose.onNodeWithText("Move down").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(listOf(SettingsEvent.ServiceOrder(listOf(moving.id, services[0].id, services[2].id))), events)
         }

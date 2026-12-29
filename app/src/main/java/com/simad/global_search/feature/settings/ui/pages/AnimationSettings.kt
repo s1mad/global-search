@@ -1,13 +1,6 @@
 package com.simad.global_search.feature.settings.ui.pages
 
-import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationPreferences
 import com.simad.global_search.core.settings.AnimationType
@@ -19,7 +12,7 @@ import com.simad.global_search.feature.settings.ui.components.SettingsElementAct
 import com.simad.global_search.feature.settings.ui.components.SettingsListScope
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
-import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.feature.settings.ui.components.settingsHeading
 import com.simad.global_search.ui.theme.LocalAnimationPolicy
 
 internal fun SettingsListScope.animationSettings() {
@@ -56,7 +49,7 @@ internal fun SettingsListScope.animationSettings() {
         }
     }
 
-    animationHeading(R.string.settings_animation_automation)
+    settingsHeading(R.string.settings_animation_automation, separated = true)
     settingsGroup {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.ANIMATIONS_POWER_SAVER.id),
@@ -102,7 +95,7 @@ internal fun SettingsListScope.animationSettings() {
         )
     }
 
-    animationHeading(R.string.settings_animation_automatic_types)
+    settingsHeading(R.string.settings_animation_automatic_types, separated = true)
     settingsGroup {
         AnimationType.entries.forEach { type ->
             this += SettingsRow(
@@ -119,18 +112,5 @@ internal fun SettingsListScope.animationSettings() {
                 },
             )
         }
-    }
-}
-
-private fun SettingsListScope.animationHeading(
-    @StringRes title: Int,
-) {
-    settingsBlock(key = "animation-heading:$title", separated = true) {
-        Text(
-            text = stringResource(title),
-            modifier = Modifier.padding(horizontal = AppDimensions.ScreenInset).semantics { heading() },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.titleSmall,
-        )
     }
 }

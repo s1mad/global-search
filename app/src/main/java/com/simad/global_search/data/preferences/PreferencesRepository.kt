@@ -8,7 +8,9 @@ interface PreferencesRepository {
     val state: StateFlow<SearchPreferences>
     val activity: StateFlow<SearchActivityHistory>
 
-    fun clearActivity()
+    fun clearHistory()
+
+    fun clearLaunchStatistics()
 
     fun update(transform: (SearchPreferences) -> SearchPreferences)
 

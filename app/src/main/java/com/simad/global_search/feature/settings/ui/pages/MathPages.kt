@@ -4,6 +4,7 @@ import androidx.compose.ui.res.stringResource
 import com.simad.global_search.R
 import com.simad.global_search.core.math.currency.QuickCurrency
 import com.simad.global_search.core.math.currency.RateSource
+import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.SettingId
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
@@ -12,10 +13,13 @@ import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.ui.components.SettingsElementAction
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
+import com.simad.global_search.feature.settings.ui.components.settingsHeading
 import com.simad.global_search.ui.components.rememberCurrencyMenu
 
 internal fun mathPage(): SettingsPage = listPage(SettingsSection.MATH, help = R.string.currency_settings_help) {
+    settingsHeading(R.string.calculator)
     settingsGroup {
+        this += sourceSwitchRow(SearchSource.CALCULATOR, R.string.settings_show_calculator)
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.DATE_CALCULATIONS.id),
             help = R.string.date_calculations_help,
@@ -25,6 +29,10 @@ internal fun mathPage(): SettingsPage = listPage(SettingsSection.MATH, help = R.
                 }
             },
         )
+    }
+    settingsHeading(R.string.unit_converter, separated = true)
+    settingsGroup {
+        this += sourceSwitchRow(SearchSource.CONVERTER, R.string.settings_show_converter)
         this += SettingsRow(
             item = SettingsCatalog.item(SettingsSlot.QuickCurrency.name),
             action = {
@@ -67,6 +75,7 @@ internal fun mathPage(): SettingsPage = listPage(SettingsSection.MATH, help = R.
             )
         }
     }
+    relatedSettings()
 }
 
 internal fun suggestedCurrenciesPage(): SettingsPage = listPage(SettingsSection.SUGGESTED_CURRENCIES, help = R.string.suggested_currencies_help) {

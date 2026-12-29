@@ -23,7 +23,7 @@ class DefaultSearchSettingsTest {
     }
 
     @Test
-    fun providerHelpOpensFromTheLastSettingsRow() {
+    fun defaultProviderLaunchKeepsFocusAndSettingsHaveNoProviderHelp() {
         repeat(3) {
             launch()
             compose.onNode(hasSetTextAction()).assertIsFocused()
@@ -31,20 +31,9 @@ class DefaultSearchSettingsTest {
         }
         compose.openGlobalSearchSettings()
 
-        val title = context.getString(R.string.default_search_title)
-        val helpButton = hasContentDescription(context.getString(R.string.help_about, title)) and hasClickAction()
-        val dialogContent = hasAnyAncestor(isDialog())
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(helpButton)
-        compose.onNodeWithText(title).assertIsDisplayed()
-        compose.onNode(hasText(title) and hasClickAction()).assertDoesNotExist()
-        compose.onNode(helpButton).performClick()
-
-        compose.onNode(hasText(title) and dialogContent).assertIsDisplayed()
-        compose.onNode(hasText(context.getString(R.string.default_search_help)) and dialogContent).assertIsDisplayed()
-        compose.onAllNodes(dialogContent and hasClickAction()).assertCountEquals(1)
-        compose.onNode(hasText(context.getString(R.string.close_help)) and dialogContent).performClick()
-        compose.onNode(isDialog()).assertDoesNotExist()
-        compose.onNode(helpButton).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.settings_search_sources)).assertIsDisplayed()
+        compose.onNodeWithText("Default global search").assertDoesNotExist()
+        compose.onNodeWithText("Android app permissions").assertDoesNotExist()
     }
 
     private fun launch() {

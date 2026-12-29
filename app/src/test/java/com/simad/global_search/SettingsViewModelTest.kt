@@ -193,8 +193,13 @@ class SettingsViewModelTest {
         assertEquals(disabled, preferences.state.value)
         assertEquals(activity, preferences.activity.value)
 
-        model.onEvent(SettingsEvent.ClearActivity)
-        assertEquals(SearchActivityHistory(), preferences.activity.value)
+        model.onEvent(SettingsEvent.ClearActivity.History)
+        assertEquals(activity.copy(history = emptyList()), preferences.activity.value)
+        assertEquals(disabled, preferences.state.value)
+
+        preferences.activity.value = activity
+        model.onEvent(SettingsEvent.ClearActivity.LaunchStatistics)
+        assertEquals(activity.copy(usage = emptyMap()), preferences.activity.value)
         assertEquals(disabled, preferences.state.value)
     }
 

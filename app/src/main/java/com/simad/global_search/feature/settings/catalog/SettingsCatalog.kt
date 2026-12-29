@@ -12,7 +12,6 @@ import com.simad.global_search.core.settings.CalendarColorSource
 import com.simad.global_search.core.settings.CalendarDisplay
 import com.simad.global_search.core.settings.ContactMessenger
 import com.simad.global_search.core.settings.FileAccessMode
-import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.core.settings.ResultExpansion
 import com.simad.global_search.core.settings.SearchLanguage
 import com.simad.global_search.core.settings.SearchService
@@ -44,16 +43,22 @@ internal object SettingsCatalog {
 
     fun title(section: SettingsSection): Int = when (section) {
         SettingsSection.MAIN -> R.string.settings_title
-        SettingsSection.SOURCES -> R.string.settings_sources
-        SettingsSection.SERVICES -> R.string.settings_services
+        SettingsSection.SOURCES -> R.string.settings_search_sources
+        SettingsSection.SOURCE_ORDER -> R.string.settings_source_order
+        SettingsSection.APPS -> R.string.apps
+        SettingsSection.SMS -> R.string.sms_source
+        SettingsSection.COMMANDS -> R.string.commands
+        SettingsSection.SETTINGS_RESULTS -> R.string.settings_in_results
+        SettingsSection.TRANSFER -> R.string.settings_transfer
+        SettingsSection.SERVICES -> R.string.web
         SettingsSection.SERVICE_CATALOG -> R.string.add_service
         SettingsSection.PREVIOUS_SERVICES -> R.string.previous_search_services
         SettingsSection.MATH -> R.string.settings_math
         SettingsSection.SUGGESTED_CURRENCIES -> R.string.suggested_currencies
-        SettingsSection.CALENDAR -> R.string.calendar_settings_title
+        SettingsSection.CALENDAR -> R.string.settings_calendar
         SettingsSection.ALIASES -> R.string.settings_aliases
-        SettingsSection.APPEARANCE -> R.string.settings_appearance
-        SettingsSection.SEARCH -> R.string.settings_search
+        SettingsSection.APPEARANCE -> R.string.settings_display_and_controls
+        SettingsSection.SEARCH -> R.string.settings_search_and_results
         SettingsSection.EXPANDED_RESULTS -> R.string.expanded_results
         SettingsSection.CALENDAR_PAST -> R.string.calendar_past
         SettingsSection.CALENDAR_PREVIEW -> R.string.upcoming_events
@@ -61,7 +66,6 @@ internal object SettingsCatalog {
         SettingsSection.CALENDAR_COLORS -> R.string.calendar_event_colors
         SettingsSection.ACCESS -> R.string.contacts
         SettingsSection.FILES -> R.string.files
-        SettingsSection.FILE_SOURCES -> R.string.file_sources
         SettingsSection.FILE_FOLDERS -> R.string.file_folders
         SettingsSection.MESSENGERS -> R.string.contact_messengers
         SettingsSection.LANGUAGES -> R.string.search_languages
@@ -74,28 +78,79 @@ internal object SettingsCatalog {
         SettingsItem(SettingsSlot.ThemeColors.option(palette), settingsText(palette.title), context = settingsText(R.string.color_palette))
     }
 
+    val sourceGroups = listOf(
+        listOf(SettingsSection.APPS, SettingsSection.FILES, SettingsSection.ACCESS, SettingsSection.SMS, SettingsSection.CALENDAR),
+        listOf(SettingsSection.MATH, SettingsSection.COMMANDS, SettingsSection.SETTINGS_RESULTS, SettingsSection.SERVICES),
+    )
+
+    fun sourcesOn(section: SettingsSection): List<SearchSource> = when (section) {
+        SettingsSection.APPS -> listOf(SearchSource.APPS)
+        SettingsSection.FILES -> listOf(SearchSource.FILES)
+        SettingsSection.ACCESS -> listOf(SearchSource.CONTACTS)
+        SettingsSection.SMS -> listOf(SearchSource.SMS)
+        SettingsSection.CALENDAR -> listOf(SearchSource.CALENDAR)
+        SettingsSection.MATH -> listOf(SearchSource.CALCULATOR, SearchSource.CONVERTER)
+        SettingsSection.COMMANDS -> listOf(SearchSource.ACTIONS)
+        SettingsSection.SETTINGS_RESULTS -> listOf(SearchSource.SETTINGS)
+        SettingsSection.SERVICES -> listOf(SearchSource.WEB)
+        else -> error("No search sources for $section")
+    }
+
+    private fun sourceSwitch(source: SearchSource) = SettingsItem(
+        "source:${source.name}",
+        settingsText(source.title),
+        context = settingsText(R.string.settings_search_sources),
+    )
+
     private val pages: Map<SettingsSection, List<SettingsItem>> by lazy {
         linkedMapOf(
-            SettingsSection.MAIN to buildList {
-                add(SettingsItem(SettingId.SEARCH.id, settingsText(R.string.settings_search), destination = SettingsSection.SEARCH))
-                add(SettingsItem(SettingId.SOURCES.id, settingsText(R.string.settings_sources), destination = SettingsSection.SOURCES))
-                add(SettingsItem(SettingId.ALIASES.id, settingsText(R.string.settings_aliases), destination = SettingsSection.ALIASES))
-                add(SettingsItem(SettingId.APPEARANCE.id, settingsText(R.string.settings_appearance), destination = SettingsSection.APPEARANCE))
-                add(SettingsItem(SettingId.HAND.id, settingsText(R.string.settings_handedness)))
-                add(SettingsItem(SettingId.SERVICES.id, settingsText(R.string.settings_services), destination = SettingsSection.SERVICES))
-                add(SettingsItem(SettingId.MATH.id, settingsText(R.string.settings_math), destination = SettingsSection.MATH))
-                add(SettingsItem(SettingId.CALENDAR.id, settingsText(R.string.settings_calendar), destination = SettingsSection.CALENDAR))
-                add(SettingsItem(SettingId.CONTACTS.id, settingsText(R.string.contacts), destination = SettingsSection.ACCESS))
-                add(SettingsItem(SettingId.FILES.id, settingsText(R.string.files), destination = SettingsSection.FILES))
-                add(SettingsItem("SettingsFileActions:secondary", settingsText(R.string.export_settings)))
-                add(SettingsItem("SettingsFileActions:primary", settingsText(R.string.import_settings)))
+            SettingsSection.MAIN to listOf(
+                SettingsItem(SettingId.SOURCES.id, settingsText(R.string.settings_search_sources), destination = SettingsSection.SOURCES),
+                SettingsItem(SettingId.SEARCH.id, settingsText(R.string.settings_search_and_results), destination = SettingsSection.SEARCH),
+                SettingsItem(SettingId.APPEARANCE.id, settingsText(R.string.settings_display_and_controls), destination = SettingsSection.APPEARANCE),
+                SettingsItem("transfer", settingsText(R.string.settings_transfer), destination = SettingsSection.TRANSFER),
+            ),
+            SettingsSection.TRANSFER to listOf(
+                SettingsItem("SettingsFileActions:secondary", settingsText(R.string.export_settings)),
+                SettingsItem("SettingsFileActions:primary", settingsText(R.string.import_settings)),
+            ),
+            SettingsSection.SOURCES to sourceGroups.flatten().map { section ->
+                val id = when (section) {
+                    SettingsSection.SERVICES -> SettingId.SERVICES.id
+                    SettingsSection.MATH -> SettingId.MATH.id
+                    SettingsSection.CALENDAR -> SettingId.CALENDAR.id
+                    SettingsSection.ACCESS -> SettingId.CONTACTS.id
+                    SettingsSection.FILES -> SettingId.FILES.id
+                    else -> "provider:${section.name}"
+                }
+                SettingsItem(id, settingsText(title(section)), destination = section)
             },
-            SettingsSection.SOURCES to buildList {
-                SearchSource.entries.forEach { source -> add(SettingsItem("source:${source.name}", settingsText(source.title), context = settingsText(R.string.settings_sources))) }
-                add(SettingsItem(SettingsSlot.CommandsHelp.name, settingsText(R.string.commands_help_title)))
-                add(SettingsItem(SettingId.PRIORITIZE_CALCULATIONS.id, settingsText(R.string.prioritize_calculations)))
-            },
+            SettingsSection.SOURCE_ORDER to listOf(
+                SettingsItem(SettingId.PRIORITIZE_CALCULATIONS.id, settingsText(R.string.prioritize_calculations)),
+            ),
+            SettingsSection.APPS to listOf(
+                sourceSwitch(SearchSource.APPS),
+                SettingsItem(SettingId.APP_ROWS.id, settingsText(R.string.settings_app_rows)),
+                SettingsItem(SettingId.ALIASES.id, settingsText(R.string.settings_aliases), destination = SettingsSection.ALIASES),
+            ),
+            SettingsSection.SMS to listOf(
+                sourceSwitch(SearchSource.SMS),
+                SettingsItem("smsAccess", settingsText(R.string.settings_sms_access)),
+                SettingsItem(SettingId.SMS_COLUMNS.id, settingsText(R.string.sms_columns)),
+            ),
+            SettingsSection.COMMANDS to listOf(
+                sourceSwitch(SearchSource.ACTIONS),
+                SettingsItem(SettingId.COMMAND_COLUMNS.id, settingsText(R.string.command_columns)),
+                SettingsItem(SettingsSlot.CommandsHelp.name, settingsText(R.string.commands_help_title)),
+            ),
+            SettingsSection.SETTINGS_RESULTS to listOf(
+                sourceSwitch(SearchSource.SETTINGS),
+                SettingsItem(SettingId.SHOW_SETTINGS_ON_HOME.id, settingsText(R.string.show_settings_on_home)),
+                SettingsItem(SettingId.SETTING_COLUMNS.id, settingsText(R.string.setting_columns)),
+            ),
             SettingsSection.SERVICES to listOf(
+                sourceSwitch(SearchSource.WEB),
+                SettingsItem(SettingId.WEB_ROWS.id, settingsText(R.string.settings_web_rows)),
                 SettingsItem("add_service", settingsText(R.string.add_service), destination = SettingsSection.SERVICE_CATALOG),
                 SettingsItem("previous_services", settingsText(R.string.previous_search_services), destination = SettingsSection.PREVIOUS_SERVICES),
             ),
@@ -106,6 +161,8 @@ internal object SettingsCatalog {
             },
             SettingsSection.PREVIOUS_SERVICES to emptyList(),
             SettingsSection.MATH to buildList {
+                add(sourceSwitch(SearchSource.CALCULATOR))
+                add(sourceSwitch(SearchSource.CONVERTER))
                 val choiceContext = settingsText(title(SettingsSection.MATH))
                 add(SettingsItem(SettingId.DATE_CALCULATIONS.id, settingsText(R.string.date_calculations)))
                 add(SettingsItem(SettingsSlot.QuickCurrency.name, settingsText(R.string.quick_currency)))
@@ -128,6 +185,7 @@ internal object SettingsCatalog {
                 }
             },
             SettingsSection.CALENDAR to buildList {
+                add(sourceSwitch(SearchSource.CALENDAR))
                 add(SettingsItem(SettingsSlot.CalendarAccess.name, settingsText(R.string.calendar_access)))
                 add(SettingsItem(SettingId.CALENDAR_WIDGET.id, settingsText(R.string.show_calendar)))
                 add(SettingsItem(SettingsSlot.UpcomingEvents.name, settingsText(R.string.upcoming_events), destination = SettingsSection.CALENDAR_PREVIEW))
@@ -143,6 +201,7 @@ internal object SettingsCatalog {
             },
             SettingsSection.ALIASES to emptyList(),
             SettingsSection.APPEARANCE to buildList {
+                add(SettingsItem(SettingId.HAND.id, settingsText(R.string.settings_handedness)))
                 Appearance.entries.forEach { mode -> add(SettingsItem(SettingsSlot.ThemeMode.option(mode), settingsText(mode.title), context = settingsText(R.string.settings_appearance))) }
                 addAll(palettes.values)
                 add(SettingsItem(SettingId.ICON_SIZE.id, settingsText(R.string.icon_size)))
@@ -171,32 +230,22 @@ internal object SettingsCatalog {
                 }
             },
             SettingsSection.SEARCH to buildList {
-                add(SettingsItem(SettingId.APP_ROWS.id, settingsText(R.string.settings_app_rows)))
-                add(SettingsItem(SettingId.WEB_ROWS.id, settingsText(R.string.settings_web_rows)))
+                add(SettingsItem("sourceOrder", settingsText(R.string.settings_source_order), destination = SettingsSection.SOURCE_ORDER, aliases = SettingId.SOURCES.aliases.toList()))
                 add(SettingsItem(SettingId.EXPANDED_RESULTS.id, settingsText(R.string.expanded_results), destination = SettingsSection.EXPANDED_RESULTS))
-                add(SettingsItem(SettingId.SHOW_SETTINGS_ON_HOME.id, settingsText(R.string.show_settings_on_home)))
                 add(SettingsItem(SettingId.ONE_COLUMN.id, settingsText(R.string.all_one_column)))
                 add(SettingsItem(SettingId.TWO_COLUMNS.id, settingsText(R.string.all_two_columns)))
-                ResultColumns.settingBySource.forEach { (source, setting) ->
-                    val title = when (source) {
-                        SearchSource.CONTACTS -> R.string.contact_columns
-                        SearchSource.FILES -> R.string.file_columns
-                        SearchSource.SMS -> R.string.sms_columns
-                        SearchSource.SETTINGS -> R.string.setting_columns
-                        SearchSource.ACTIONS -> R.string.command_columns
-                        else -> return@forEach
-                    }
-                    add(SettingsItem(setting.id, settingsText(title)))
-                }
                 add(SettingsItem(SettingId.LANGUAGES.id, settingsText(R.string.search_languages), destination = SettingsSection.LANGUAGES))
                 add(SettingsItem(SettingId.FUZZY.id, settingsText(R.string.typo_tolerance), destination = SettingsSection.FUZZY))
                 add(SettingsItem(SettingId.SEARCH_HISTORY.id, settingsText(R.string.search_history)))
+                add(SettingsItem(SettingsSlot.ClearHistory.name, settingsText(R.string.clear_search_history)))
                 add(SettingsItem(SettingId.USAGE_RANKING.id, settingsText(R.string.usage_ranking)))
-                add(SettingsItem(SettingsSlot.ClearActivity.name, settingsText(R.string.clear_activity)))
+                add(SettingsItem(SettingsSlot.ClearLaunchStatistics.name, settingsText(R.string.clear_launch_statistics)))
             },
             SettingsSection.EXPANDED_RESULTS to buildList {
-                val choiceContext = settingsText(title(SettingsSection.EXPANDED_RESULTS))
-                ResultExpansion.options.forEach { limit -> add(SettingsItem("expanded:$limit", SettingsText { limit.toString() }, context = choiceContext)) }
+                val choiceContext = settingsText(R.string.expanded_results)
+                ResultExpansion.options.forEach { limit ->
+                    add(SettingsItem("expanded:$limit", quantityText(R.plurals.expansion_rows, limit), context = choiceContext))
+                }
             },
             SettingsSection.CALENDAR_PAST to buildList {
                 val choiceContext = settingsText(title(SettingsSection.CALENDAR_PAST))
@@ -215,17 +264,19 @@ internal object SettingsCatalog {
                 CalendarColorSource.entries.forEach { source -> add(SettingsItem("calendarColor:${source.name}", settingsText(source.title), context = choiceContext)) }
             },
             SettingsSection.ACCESS to buildList {
-                add(SettingsItem(SettingsSlot.AppPermissions.name, settingsText(R.string.android_app_permissions)))
+                add(sourceSwitch(SearchSource.CONTACTS))
+                add(SettingsItem("contactsAccess", settingsText(R.string.settings_contacts_access)))
+                add(SettingsItem(SettingId.CONTACT_COLUMNS.id, settingsText(R.string.contact_columns)))
                 add(SettingsItem(SettingId.CONTACT_ACTIONS.id, settingsText(R.string.contact_actions)))
                 add(SettingsItem(SettingId.CONTACT_MESSENGERS.id, settingsText(R.string.contact_messengers), destination = SettingsSection.MESSENGERS))
             },
             SettingsSection.FILES to buildList {
-                add(SettingsItem(SettingsSlot.FileSources.name, settingsText(R.string.file_sources), destination = SettingsSection.FILE_SOURCES))
+                add(sourceSwitch(SearchSource.FILES))
+                add(SettingsItem(SettingId.FILE_COLUMNS.id, settingsText(R.string.file_columns)))
+                add(SettingsItem(SettingsSlot.FileSources.name, settingsText(R.string.file_sources)))
                 add(SettingsItem(SettingId.FILE_FOLDERS.id, settingsText(R.string.file_folders), destination = SettingsSection.FILE_FOLDERS))
                 add(SettingsItem(SettingId.FILE_CONTENTS.id, settingsText(R.string.search_document_contents)))
-            },
-            SettingsSection.FILE_SOURCES to buildList {
-                val choiceContext = settingsText(title(SettingsSection.FILE_SOURCES))
+                val choiceContext = settingsText(R.string.file_sources)
                 add(SettingsItem(FileAccessMode.FOLDERS.name, settingsText(R.string.file_access_folders), context = choiceContext))
                 add(SettingsItem(FileAccessMode.SHARED_STORAGE.name, settingsText(R.string.file_access_shared), context = choiceContext, requiresSharedStorage = true))
             },
@@ -271,6 +322,8 @@ internal object SettingsCatalog {
             }
         }
     }
+
+    fun itemsOn(section: SettingsSection): List<SettingsItem> = pages.getValue(section)
 
     fun item(id: String): SettingsItem = byId.getValue(id).item
 

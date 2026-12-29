@@ -1,14 +1,11 @@
 package com.simad.global_search.feature.settings.ui.pages
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.simad.global_search.R
 import com.simad.global_search.core.search.FuzzyMode
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.AppGrid
-import com.simad.global_search.core.settings.ResultColumns
 import com.simad.global_search.core.settings.ResultExpansion
 import com.simad.global_search.core.settings.SearchLanguage
 import com.simad.global_search.core.settings.SettingId
@@ -16,53 +13,37 @@ import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.catalog.SettingsSlot
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
-import com.simad.global_search.feature.settings.ui.components.ColumnPreviewSetting
 import com.simad.global_search.feature.settings.ui.components.SettingsElementAction
+import com.simad.global_search.feature.settings.ui.components.SettingsListScope
+import com.simad.global_search.feature.settings.ui.components.SettingsMessage
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.SettingsSourceOrder
 import com.simad.global_search.feature.settings.ui.components.rememberCommandsHelp
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
-import com.simad.global_search.ui.AnimatedText
-import com.simad.global_search.ui.theme.AppDimensions
+import com.simad.global_search.feature.settings.ui.components.settingsHeading
 import kotlin.math.roundToInt
 
-internal fun sourcesPage(): SettingsPage = listPage(SettingsSection.SOURCES) {
-    settingsBlock(key = SettingsSlot.SourcesHelp.name) {
-        AnimatedText(
-            text = stringResource(R.string.sources_order_help),
-            modifier = Modifier.padding(AppDimensions.CardInset),
-        )
-    }
-    val targets = SearchSource.entries.associateWith { source ->
-        SettingsCatalog.item("source:${source.name}")
-    }
-    settingsBlock(key = SettingsSlot.SourceOrder.name, targets = targets.values.toList()) {
+internal fun sourceOrderPage(): SettingsPage = listPage(SettingsSection.SOURCE_ORDER) {
+    settingsBlock(key = "orderHelp") { SettingsMessage(R.string.sources_order_help) }
+    settingsBlock(key = SettingsSlot.SourceOrder.name, separated = true) {
         SettingsSourceOrder(
             order = preferences.order,
-            targets = targets,
-            checked = state::sourceChecked,
-            available = state::sourceAvailable,
-            onToggle = { source, enabled -> onEvent(SettingsEvent.SourceEnabled(source, enabled)) },
             onReorder = { onEvent(SettingsEvent.SourceOrder(it)) },
             onMove = { source, delta -> onEvent(SettingsEvent.MoveSource(source, delta)) },
         )
     }
     settingsGroup(separated = true) {
         this += SettingsRow(
-            item = SettingsCatalog.item(SettingsSlot.CommandsHelp.name),
-            action = { SettingsElementAction.Chevron(onClick = rememberCommandsHelp()) },
-        )
-        this += SettingsRow(
             item = SettingsCatalog.item(SettingId.PRIORITIZE_CALCULATIONS.id),
             help = R.string.search_calculation_rank_help,
-            subtitle = { stringResource(R.string.prioritize_calculations_help) },
             action = { SettingsElementAction.Switch(preferences.prioritizeCalculations) { enabled -> onEvent(SettingsEvent.PrioritizeCalculations(enabled = enabled)) } },
         )
     }
 }
 
-internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
-    settingsGroup {
+internal fun appsPage(): SettingsPage = listPage(SettingsSection.APPS) {
+    settingsGroup { this += sourceSwitchRow(SearchSource.APPS) }
+    settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.APP_ROWS.id),
             help = R.string.search_app_rows_help,
@@ -77,6 +58,13 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
                 )
             },
         )
+        this += SettingsRow(SettingsCatalog.item(SettingId.ALIASES.id))
+    }
+    relatedSettings()
+}
+
+internal fun SettingsListScope.webRows() {
+    settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.WEB_ROWS.id),
             subtitle = { preferences.webRows.toString() },
@@ -91,30 +79,30 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
             },
         )
     }
-    settingsGroup(separated = true) {
+}
+
+internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
+    settingsGroup {
+        this += SettingsRow(SettingsCatalog.item(SettingId.LANGUAGES.id))
+        this += SettingsRow(
+            item = SettingsCatalog.item(SettingId.FUZZY.id),
+            help = R.string.search_fuzzy_help,
+            subtitle = { stringResource(preferences.fuzzy.title) },
+        )
+    }
+    settingsHeading(R.string.settings_results_heading, separated = true)
+    settingsGroup {
+        this += SettingsRow(SettingsCatalog.item("sourceOrder"))
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.EXPANDED_RESULTS.id),
             help = R.string.search_result_limit_help,
-            subtitle = { preferences.expandedResultLimit.toString() },
-        )
-        this += SettingsRow(
-            item = SettingsCatalog.item(SettingId.SHOW_SETTINGS_ON_HOME.id),
-            action = {
-                SettingsElementAction.Switch(preferences.showSettingsOnHome) { enabled ->
-                    onEvent(SettingsEvent.ShowSettingsOnHome(enabled = enabled))
-                }
-            },
+            subtitle = { pluralStringResource(R.plurals.expansion_rows, preferences.expandedResultLimit, preferences.expandedResultLimit) },
         )
     }
     dynamicBlock { bindings ->
         if (bindings.preferences.resultColumns.commonCount == null) {
             settingsBlock(key = "mixedColumns", separated = true) {
-                AnimatedText(
-                    text = stringResource(R.string.column_mixed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = AppDimensions.ScreenInset, vertical = AppDimensions.SettingsControlInset),
-                )
+                SettingsMessage(R.string.column_mixed)
             }
         }
     }
@@ -130,29 +118,11 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
             )
         }
     }
-    ResultColumns.settingBySource.forEach { (source, setting) ->
-        val item = SettingsCatalog.item(setting.id)
-        settingsBlock(key = item.id, separated = true, targets = listOf(item)) {
-            ColumnPreviewSetting(
-                item = item,
-                source = source,
-                count = preferences.resultColumns.forSource(source),
-                onChange = { onEvent(SettingsEvent.Columns(source, it)) },
-            )
-        }
-    }
-    settingsGroup(separated = true) {
-        this += SettingsRow(SettingsCatalog.item(SettingId.LANGUAGES.id))
-        this += SettingsRow(
-            item = SettingsCatalog.item(SettingId.FUZZY.id),
-            help = R.string.search_fuzzy_help,
-            subtitle = { stringResource(preferences.fuzzy.title) },
-        )
-    }
-    settingsGroup(separated = true) {
+    settingsHeading(R.string.settings_history_and_ranking, separated = true)
+    settingsGroup {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.SEARCH_HISTORY.id),
-            subtitle = { stringResource(R.string.search_history_description) },
+            help = R.string.search_history_description,
             action = {
                 SettingsElementAction.Switch(preferences.historyEnabled) { enabled ->
                     onEvent(SettingsEvent.History(enabled))
@@ -160,8 +130,14 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
             },
         )
         this += SettingsRow(
+            item = SettingsCatalog.item(SettingsSlot.ClearHistory.name),
+            action = { SettingsElementAction.Delete { onClearActivityClick(SettingsEvent.ClearActivity.History) } },
+        )
+    }
+    settingsGroup(separated = true) {
+        this += SettingsRow(
             item = SettingsCatalog.item(SettingId.USAGE_RANKING.id),
-            subtitle = { stringResource(R.string.usage_ranking_description) },
+            help = R.string.usage_ranking_description,
             action = {
                 SettingsElementAction.Switch(preferences.usageRanking) { enabled ->
                     onEvent(SettingsEvent.UsageRanking(enabled))
@@ -169,13 +145,13 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
             },
         )
         this += SettingsRow(
-            item = SettingsCatalog.item(SettingsSlot.ClearActivity.name),
-            action = { SettingsElementAction.Chevron(onClick = onClearActivityClick) },
+            item = SettingsCatalog.item(SettingsSlot.ClearLaunchStatistics.name),
+            action = { SettingsElementAction.Delete { onClearActivityClick(SettingsEvent.ClearActivity.LaunchStatistics) } },
         )
     }
 }
 
-internal fun expandedResultsPage(): SettingsPage = listPage(SettingsSection.EXPANDED_RESULTS) {
+internal fun expandedResultsPage(): SettingsPage = listPage(SettingsSection.EXPANDED_RESULTS, help = R.string.search_result_limit_help) {
     settingsGroup(singleChoice = true) {
         ResultExpansion.options.forEach { limit ->
             this += SettingsRow(
@@ -184,6 +160,34 @@ internal fun expandedResultsPage(): SettingsPage = listPage(SettingsSection.EXPA
             )
         }
     }
+}
+
+internal fun commandsPage(): SettingsPage = listPage(SettingsSection.COMMANDS) {
+    settingsGroup { this += sourceSwitchRow(SearchSource.ACTIONS) }
+    sourceColumns(SearchSource.ACTIONS)
+    settingsGroup(separated = true) {
+        this += SettingsRow(
+            item = SettingsCatalog.item(SettingsSlot.CommandsHelp.name),
+            action = { SettingsElementAction.Chevron(onClick = rememberCommandsHelp()) },
+        )
+    }
+    relatedSettings()
+}
+
+internal fun settingsResultsPage(): SettingsPage = listPage(SettingsSection.SETTINGS_RESULTS) {
+    settingsGroup {
+        this += sourceSwitchRow(SearchSource.SETTINGS)
+        this += SettingsRow(
+            item = SettingsCatalog.item(SettingId.SHOW_SETTINGS_ON_HOME.id),
+            action = {
+                SettingsElementAction.Switch(preferences.showSettingsOnHome) { enabled ->
+                    onEvent(SettingsEvent.ShowSettingsOnHome(enabled = enabled))
+                }
+            },
+        )
+    }
+    sourceColumns(SearchSource.SETTINGS)
+    relatedSettings()
 }
 
 internal fun languagesPage(): SettingsPage = listPage(SettingsSection.LANGUAGES) {

@@ -195,8 +195,12 @@ class SettingsViewModel
                     editor.update { it.copy(importComplete = false) }
                 }
 
-                SettingsEvent.ClearActivity -> {
-                    preferences.clearActivity()
+                SettingsEvent.ClearActivity.History -> {
+                    preferences.clearHistory()
+                }
+
+                SettingsEvent.ClearActivity.LaunchStatistics -> {
+                    preferences.clearLaunchStatistics()
                 }
 
                 is SettingsEvent.FolderRemoved -> {

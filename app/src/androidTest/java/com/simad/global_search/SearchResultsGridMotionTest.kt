@@ -279,7 +279,7 @@ class SearchResultsGridMotionTest {
 
     @Test
     fun moreStaysAvailableUntilTheLastAppIsVisible() {
-        val apps = List(21) { app(it + 1) }
+        val apps = List(29) { app(it + 1) }
         showSearch(results = mutableStateOf(apps))
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val more = hasContentDescription("More results in Apps")
@@ -287,9 +287,9 @@ class SearchResultsGridMotionTest {
 
         grid.performScrollToNode(more)
         compose.onNode(more).performClick()
-        grid.performScrollToNode(hasText(apps[15].title))
-        compose.onNodeWithText(apps[15].title).assertIsDisplayed()
-        compose.onNodeWithText(apps[16].title).assertDoesNotExist()
+        grid.performScrollToNode(hasText(apps[27].title))
+        compose.onNodeWithText(apps[27].title).assertIsDisplayed()
+        compose.onNodeWithText(apps[28].title).assertDoesNotExist()
         grid.performScrollToNode(more)
         compose.onNode(more).performTouchInput { longClick() }
         val expandablePreview = more and !SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
@@ -434,15 +434,15 @@ class SearchResultsGridMotionTest {
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val more = hasContentDescription("More results in Calendar")
         val collapse = hasContentDescription("Collapse results in Calendar")
-        repeat(3) {
+        repeat(5) {
             grid.performScrollToNode(more)
-            compose.onNode(more).performClick()
+            compose.onNode(more).performSemanticsAction(SemanticsActions.OnClick)
         }
         grid.performScrollToNode(collapse)
 
         compose.mainClock.autoAdvance = false
         try {
-            compose.onNode(collapse).performClick()
+            compose.onNode(collapse).performSemanticsAction(SemanticsActions.OnClick)
             compose.mainClock.advanceTimeBy(48)
             compose.runOnIdle { assertTrue(viewport.collapseMotion != null) }
             grid.performTouchInput { swipeDown(durationMillis = 80) }
@@ -492,7 +492,7 @@ class SearchResultsGridMotionTest {
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val more = hasContentDescription("More results in Calendar")
         val collapse = hasContentDescription("Collapse results in Calendar")
-        repeat(2) {
+        repeat(4) {
             grid.performScrollToNode(more)
             compose.onNode(more).performClick()
         }
@@ -528,7 +528,7 @@ class SearchResultsGridMotionTest {
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val more = hasContentDescription("More results in Calendar")
         val collapse = hasContentDescription("Collapse results in Calendar")
-        repeat(2) {
+        repeat(4) {
             grid.performScrollToNode(more)
             compose.onNode(more).performClick()
         }
@@ -565,7 +565,7 @@ class SearchResultsGridMotionTest {
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val more = hasContentDescription("More results in Calendar")
         val collapse = hasContentDescription("Collapse results in Calendar")
-        repeat(2) {
+        repeat(4) {
             grid.performScrollToNode(more)
             compose.onNode(more).performClick()
         }
@@ -804,9 +804,9 @@ class SearchResultsGridMotionTest {
         compose.onNodeWithText(services[4].title).assertDoesNotExist()
 
         compose.onNode(more).performClick()
-        grid.performScrollToNode(hasText(services[11].title))
-        compose.onNodeWithText(services[11].title).assertIsDisplayed()
-        compose.onNodeWithText(services[12].title).assertDoesNotExist()
+        grid.performScrollToNode(hasText(services.last().title))
+        compose.onNodeWithText(services.last().title).assertIsDisplayed()
+        grid.performScrollToNode(hasContentDescription("Collapse results in Web"))
     }
 
     private fun webServices() = SearchServiceCatalog.services.map { service ->
@@ -3744,8 +3744,10 @@ class SearchResultsGridMotionTest {
         )
         val grid = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         val more = hasContentDescription("More results in Calendar")
-        grid.performScrollToNode(more)
-        compose.onNode(more).performClick()
+        repeat(2) {
+            grid.performScrollToNode(more)
+            compose.onNode(more).performClick()
+        }
         val footer = hasContentDescription("Collapse Calendar from the end of the section")
         grid.performScrollToNode(footer)
         compose.onNode(footer and hasText("Collapse Calendar")).assertIsDisplayed()

@@ -32,7 +32,9 @@ class WebSearchProviderTest {
             override val state = MutableStateFlow(SearchPreferences(searchServices = listOf(service)))
             override val activity = MutableStateFlow(SearchActivityHistory())
 
-            override fun clearActivity() = Unit
+            override fun clearHistory() = Unit
+
+            override fun clearLaunchStatistics() = Unit
 
             override fun update(transform: (SearchPreferences) -> SearchPreferences) = Unit
 

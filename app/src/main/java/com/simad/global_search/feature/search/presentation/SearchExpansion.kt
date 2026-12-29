@@ -64,7 +64,7 @@ private fun SearchUiState.displayedQuery(source: SearchSource): String = sources
 internal fun SearchUiState.expandSection(source: SearchSource): SearchExpansion? {
     val action = sections.sections.firstOrNull { it.source == source }?.action as? SearchSectionAction.More ?: return null
     if (!action.enabled) return null
-    val batch = ResultExpansion.batch(limit = preferences.expandedResultLimit, columns = preferences.resultColumns.forSource(source))
+    val batch = ResultExpansion.batch(rows = preferences.expandedResultLimit, columns = preferences.resultColumns.forSource(source))
     return (expansion ?: SearchExpansion.empty(this)).expand(this, source, batch)
 }
 

@@ -82,7 +82,7 @@ internal fun SettingsImportAccessPage(
                         liveRegion = LiveRegionMode.Polite
                         if (granted) stateDescription = grantDescription
                     },
-                    help = {
+                    trailing = {
                         ImportAccessAction(
                             granted = granted,
                             label = stringResource(if (folder) R.string.search_access_choose_folder else R.string.import_permission_grant),

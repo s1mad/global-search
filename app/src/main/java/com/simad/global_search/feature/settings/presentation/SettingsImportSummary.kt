@@ -137,7 +137,7 @@ internal fun SettingsUiState.importSummary(
     compare(R.string.file_sources, old.fileAccessMode, new.fileAccessMode) { text(if (it == FileAccessMode.FOLDERS) R.string.file_access_folders else R.string.file_access_shared) }
     toggle(R.string.search_document_contents, old.fileContents, new.fileContents)
     compare(R.string.import_sources, old.enabled, new.enabled) { names(it.sorted().map { source -> text(source.title) }) }
-    compare(R.string.settings_sources, old.order, new.order) { names(it.map { source -> text(source.title) }) }
+    compare(R.string.settings_source_order, old.order, new.order) { names(it.map { source -> text(source.title) }) }
     compare(R.string.settings_appearance, old.appearance, new.appearance) { text(it.title) }
     compare(R.string.color_palette, old.palette, new.palette) { text(it.title) }
     toggle(R.string.settings_handedness, old.leftHanded, new.leftHanded)
@@ -146,7 +146,7 @@ internal fun SettingsUiState.importSummary(
     toggle(R.string.show_settings_on_home, old.showSettingsOnHome, new.showSettingsOnHome)
     compare(R.string.settings_app_rows, old.appRows, new.appRows)
     compare(R.string.settings_web_rows, old.webRows, new.webRows)
-    compare(R.string.expanded_results, old.expandedResultLimit, new.expandedResultLimit)
+    compare(R.string.expanded_results, old.expandedResultLimit, new.expandedResultLimit) { context.resources.getQuantityString(R.plurals.expansion_rows, it, it) }
     for (source in ResultColumns.editableSources) {
         val a = old.resultColumns.forSource(source)
         val b = new.resultColumns.forSource(source)

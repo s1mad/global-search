@@ -2,6 +2,7 @@ package com.simad.global_search.feature.settings.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +53,8 @@ internal sealed interface SettingsElementAction {
         val navigationLabel: String? = null,
         val onClick: () -> Unit,
     ) : SettingsElementAction
+
+    data class Delete(val onClick: () -> Unit) : SettingsElementAction
 
     data class Switch(
         val checked: Boolean,
@@ -124,7 +128,8 @@ internal fun SettingsElement(
     subtitle: String? = null,
     shape: SettingsElementShape = SettingsElementShape.Single,
     leading: (@Composable () -> Unit)? = null,
-    help: (@Composable () -> Unit)? = null,
+    help: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
     highlight: State<Float>? = null,
     endInset: Dp = AppDimensions.ScreenInset,
 ) {
@@ -134,19 +139,26 @@ internal fun SettingsElement(
         modifier = modifier.fillMaxWidth().clip(animatedShape).settingsRowInteraction(action),
         shape = animatedShape,
         color = lerp(colors.surfaceContainer, colors.primary, highlight?.value ?: 0f),
-        contentColor = colors.onSurface,
+        contentColor = if (action is SettingsElementAction.Delete) colors.error else colors.onSurface,
     ) {
         if (action is SettingsElementAction.Slider) {
             Column(
-                modifier = Modifier.padding(horizontal = AppDimensions.ScreenInset, vertical = AppDimensions.CardInset),
+                modifier = Modifier.padding(
+                    start = if (leading == null) AppDimensions.ScreenInset else AppDimensions.CardInset,
+                    end = endInset,
+                    top = AppDimensions.CardInset,
+                    bottom = AppDimensions.CardInset,
+                ),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    leading?.invoke()
                     SettingsElementText(title = title, subtitle = subtitle, modifier = Modifier.weight(1f))
-                    help?.invoke()
+                    if (help != null) SettingsAccessory { SettingsHelpButton(title = title, text = help) }
+                    trailing?.invoke()
                 }
                 val slider = remember(action.steps, action.valueRange) {
                     SliderState(value = action.value, steps = action.steps, trackRange = action.valueRange)
@@ -178,47 +190,82 @@ internal fun SettingsElement(
             ) {
                 leading?.invoke()
                 SettingsElementText(title = title, subtitle = subtitle, modifier = Modifier.weight(1f))
-                help?.invoke()
-                when (action) {
-                    is SettingsElementAction.Chevron -> {
-                        SettingsChevron()
-                    }
-
-                    is SettingsElementAction.Switch -> {
-                        Switch(
-                            checked = action.checked,
-                            enabled = action.enabled,
-                            onCheckedChange = null,
-                            colors = SwitchDefaults.colors(uncheckedBorderColor = Color.Transparent),
-                        )
-                    }
-
-                    is SettingsElementAction.Radio -> {
-                        RadioButton(selected = action.selected, onClick = null)
-                    }
-
-                    is SettingsElementAction.Checkbox -> {
-                        Checkbox(checked = action.checked, onCheckedChange = null)
-                    }
-
-                    is SettingsElementAction.SwitchWithChevron -> {
-                        Switch(
-                            checked = action.checked,
-                            onCheckedChange = action.onCheckedChange,
-                            modifier = Modifier.semantics { contentDescription = title },
-                        )
-                        VerticalDivider(
-                            modifier = Modifier.height(AppDimensions.SettingsActionDividerHeight),
-                            color = colors.outlineVariant,
-                        )
-                        SettingsChevron()
-                    }
-
-                    is SettingsElementAction.Slider, null -> {
-                        Unit
-                    }
-                }
+                if (help != null) SettingsAccessory { SettingsHelpButton(title = title, text = help) }
+                trailing?.invoke()
+                if (action != null) SettingsActionControl(title = title, action = action)
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsAccessory(content: @Composable () -> Unit) {
+    Box(modifier = Modifier.width(AppDimensions.SettingsAccessoryWidth), contentAlignment = Alignment.Center) {
+        content()
+    }
+}
+
+@Composable
+private fun SettingsActionControl(
+    title: String,
+    action: SettingsElementAction,
+) {
+    when (action) {
+        is SettingsElementAction.Chevron -> {
+            SettingsAccessory { SettingsChevron() }
+        }
+
+        is SettingsElementAction.Delete -> {
+            SettingsAccessory {
+                AppSymbol(
+                    painter = painterResource(R.drawable.symbol_delete),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+
+        is SettingsElementAction.Switch -> {
+            SettingsAccessory {
+                Switch(
+                    checked = action.checked,
+                    enabled = action.enabled,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(uncheckedBorderColor = Color.Transparent),
+                )
+            }
+        }
+
+        is SettingsElementAction.Radio -> {
+            SettingsAccessory { RadioButton(selected = action.selected, onClick = null) }
+        }
+
+        is SettingsElementAction.Checkbox -> {
+            SettingsAccessory { Checkbox(checked = action.checked, onCheckedChange = null) }
+        }
+
+        is SettingsElementAction.SwitchWithChevron -> {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SettingsAccessory {
+                    Switch(
+                        checked = action.checked,
+                        onCheckedChange = action.onCheckedChange,
+                        modifier = Modifier.semantics { contentDescription = title },
+                    )
+                }
+                VerticalDivider(
+                    modifier = Modifier.height(AppDimensions.SettingsActionDividerHeight),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+                SettingsAccessory { SettingsChevron() }
+            }
+        }
+
+        is SettingsElementAction.Slider -> {
+            Unit
         }
     }
 }
@@ -228,6 +275,10 @@ private fun Modifier.settingsRowInteraction(action: SettingsElementAction?): Mod
         clickable(role = Role.Button, onClick = action.onClick).semantics {
             action.navigationLabel?.let { contentDescription = it }
         }
+    }
+
+    is SettingsElementAction.Delete -> {
+        clickable(role = Role.Button, onClick = action.onClick)
     }
 
     is SettingsElementAction.Switch -> {

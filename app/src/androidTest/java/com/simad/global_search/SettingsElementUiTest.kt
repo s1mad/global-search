@@ -139,7 +139,7 @@ class SettingsElementUiTest {
     fun openingColumnSettingsRevealsTheWholePreview() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         displaySettings(
-            page = SettingsSection.SEARCH,
+            page = SettingsSection.ACCESS,
             preferences = SearchPreferences(resultColumns = ResultColumns(contacts = 1)),
             targetSetting = SettingId.CONTACT_COLUMNS.id,
             onEvent = {},
@@ -177,27 +177,14 @@ class SettingsElementUiTest {
             compose.onNodeWithText(text)
         }
 
-        fun preview(
-            source: SearchSource,
-            label: Int,
-        ) {
-            val text = context.getString(label, context.getString(source.title))
-            compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription(text))
-            compose.onNodeWithContentDescription(text).assertIsDisplayed()
-        }
-
         row(R.string.column_mixed).assertIsDisplayed()
-        preview(SearchSource.CONTACTS, R.string.column_preview_one)
-        preview(SearchSource.FILES, R.string.column_preview_two)
         row(R.string.all_one_column).assertIsNotSelected()
         row(R.string.all_two_columns).assertIsNotSelected().performClick()
         row(R.string.all_two_columns).assertIsSelected()
-        row(R.string.contact_columns).assertIsOn().performClick()
-        row(R.string.all_two_columns).assertIsNotSelected()
+        org.junit.Assert.assertTrue(ResultColumns.editableSources.all { preferences.value.resultColumns.forSource(it) == 2 })
         row(R.string.all_one_column).assertIsNotSelected().performClick()
         row(R.string.all_one_column).assertIsSelected()
-        row(R.string.sms_columns).assertIsOff()
-        ResultColumns.editableSources.forEach { preview(it, R.string.column_preview_one) }
+        org.junit.Assert.assertTrue(ResultColumns.editableSources.all { preferences.value.resultColumns.forSource(it) == 1 })
     }
 
     @Test
@@ -293,16 +280,25 @@ class SettingsElementUiTest {
     }
 
     @Test
-    fun clearingHistoryRequiresConfirmation() {
+    fun historyAndLaunchStatisticsHaveSeparateConfirmations() {
         val events = mutableListOf<SettingsEvent>()
-        displaySettings(page = SettingsSection.SEARCH, targetSetting = SettingsSlot.ClearActivity.name, onEvent = { events += it })
-        val clear = compose.onNodeWithText("Clear history and launch statistics")
-        clear.performClick()
+        displaySettings(page = SettingsSection.SEARCH, targetSetting = SettingsSlot.ClearLaunchStatistics.name, onEvent = { events += it })
+        val history = compose.onNodeWithText("Clear search history")
+        val statistics = compose.onNodeWithText("Clear launch statistics")
+
+        history.performClick()
+        compose.onNodeWithText("Delete saved queries and opened results from this device? This cannot be undone.").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { assertTrue(events.isEmpty()) }
-        clear.performClick()
+        history.performClick()
         compose.onNodeWithText("Clear").performClick()
-        compose.runOnIdle { assertEquals(listOf(SettingsEvent.ClearActivity), events) }
+
+        statistics.performClick()
+        compose.onNodeWithText("Delete the app launch statistics used to rank results? This cannot be undone.").assertIsDisplayed()
+        compose.onNodeWithText("Clear").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(SettingsEvent.ClearActivity.History, SettingsEvent.ClearActivity.LaunchStatistics), events)
+        }
     }
 
     @Test
@@ -455,9 +451,13 @@ class SettingsElementUiTest {
         val events = mutableListOf<SettingsEvent>()
         displaySettings(SettingsSection.SERVICES, SearchPreferences(searchServices = services), onEvent = events::add)
         val moving = services[1]
-        val previous = compose.onNodeWithText("Previously added").fetchSemanticsNode().boundsInRoot
         val scroll = compose.onNode(hasScrollAction())
+        scroll.performScrollToNode(hasText("Previously added"))
         val viewport = scroll.fetchSemanticsNode().boundsInRoot
+        val navigation = compose.onNodeWithText("Previously added")
+        val offset = navigation.fetchSemanticsNode().boundsInRoot.top - viewport.top
+        scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, offset) }
+        val previous = navigation.fetchSemanticsNode().boundsInRoot
         val handle = compose
             .onNode(
                 hasTestTag("reorder_handle") and hasAnyAncestor(hasContentDescription("Edit ${moving.title}")),
@@ -491,6 +491,7 @@ class SettingsElementUiTest {
         displaySettings(SettingsSection.SERVICES, SearchPreferences(searchServices = services), onEvent = events::add)
         val moving = services.first()
         val scroll = compose.onNode(hasScrollAction())
+        scroll.performScrollToNode(hasText(moving.title))
         val viewport = scroll.fetchSemanticsNode().boundsInRoot
         val handle = compose
             .onNode(

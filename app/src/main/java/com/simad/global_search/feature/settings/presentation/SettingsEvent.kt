@@ -77,7 +77,7 @@ sealed interface SettingsEvent {
 
     data class UsageRanking(val enabled: Boolean) : PreferenceChange
 
-    data object ClearActivity : SettingsEvent
+    enum class ClearActivity : SettingsEvent { History, LaunchStatistics }
 
     data class PrioritizeCalculations(val enabled: Boolean) : PreferenceChange
 

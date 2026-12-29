@@ -286,7 +286,9 @@ class SearchAccessRecreationTest {
             state.value = transform(state.value)
         }
 
-        override fun clearActivity() = Unit
+        override fun clearHistory() = Unit
+
+        override fun clearLaunchStatistics() = Unit
 
         override fun record(
             id: String,

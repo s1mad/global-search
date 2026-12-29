@@ -297,7 +297,7 @@ class LocalToolsTest {
 
             fun openSuggestedCurrencies() {
                 compose.openGlobalSearchSettings()
-                compose.onNodeWithText("Calculator & currencies").performClick()
+                compose.openSourceSettings("Calculator & converter")
                 compose.onNodeWithText("Suggested currencies").performClick()
             }
 
@@ -306,7 +306,7 @@ class LocalToolsTest {
             try {
                 euro.assertIsOn().performClick().assertIsOff()
                 instrument.captureReleaseScreen("suggested-currencies")
-                repeat(3) { compose.onNodeWithContentDescription("Back").performClick() }
+                repeat(4) { compose.onNodeWithContentDescription("Back").performClick() }
                 input.performTextReplacement("calc:200 $ > €")
                 waitForOutput("160")
                 compose.onNodeWithContentDescription("From unit: USD").performClick()
@@ -698,13 +698,12 @@ class LocalToolsTest {
 
             fun openCalendarSettings() {
                 openAppSettings()
-                compose.onNode(verticalGrid).performScrollToNode(hasText("Calendar"))
-                compose.onNodeWithText("Calendar").performClick()
+                compose.openSourceSettings("Calendar")
                 compose.waitUntil(5000) { compose.onAllNodesWithText("Calendar access").fetchSemanticsNodes().isNotEmpty() }
             }
 
             fun closeCalendarSettings() {
-                repeat(2) { compose.onNodeWithContentDescription("Back").performClick() }
+                repeat(3) { compose.onNodeWithContentDescription("Back").performClick() }
                 compose.waitUntil(5000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
             }
 
@@ -776,11 +775,11 @@ class LocalToolsTest {
 
             fun choosePalette(name: String) {
                 openAppSettings()
-                compose.onNode(verticalGrid).performScrollToNode(hasText("Appearance"))
-                compose.onNodeWithText("Appearance").performClick()
+                compose.onNode(verticalGrid).performScrollToNode(hasText("Appearance & controls"))
+                compose.onNodeWithText("Appearance & controls").performClick()
                 compose.onNode(verticalGrid).performScrollToNode(hasText(name))
                 compose.onNodeWithText(name).performClick().assertIsSelected()
-                closeCalendarSettings()
+                repeat(2) { compose.onNodeWithContentDescription("Back").performClick() }
             }
 
             val palette = org.json
@@ -1078,8 +1077,8 @@ class LocalToolsTest {
             assertCopy { input.performKeyInput { pressKey(Key.Enter) } }
             openAppSettings()
             compose.onNodeWithText("Pinned & hidden apps").assertDoesNotExist()
-            compose.onNode(verticalGrid).performScrollToNode(hasText("Appearance"))
-            compose.onNodeWithText("Appearance").performClick()
+            compose.onNode(verticalGrid).performScrollToNode(hasText("Appearance & controls"))
+            compose.onNodeWithText("Appearance & controls").performClick()
             compose.onNodeWithText("System icon shape").assertDoesNotExist()
             compose.onNode(verticalGrid).performScrollToNode(hasText("Icon size"))
             compose

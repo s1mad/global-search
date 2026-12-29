@@ -22,11 +22,11 @@ internal class SettingsRow(
     val subtitle: @Composable SettingsBindings.() -> String? = { null },
     @StringRes val help: Int? = null,
     val leading: (@Composable SettingsBindings.() -> Unit)? = null,
-    action: (@Composable SettingsBindings.() -> SettingsElementAction)? = null,
+    action: (@Composable SettingsBindings.() -> SettingsElementAction?)? = null,
 ) {
     val target: SettingsItem? get() = item.takeIf { searchable }
 
-    val action: @Composable SettingsBindings.() -> SettingsElementAction = action ?: run {
+    val action: @Composable SettingsBindings.() -> SettingsElementAction? = action ?: run {
         val destination = requireNotNull(item.destination)
         val navigate: @Composable SettingsBindings.() -> SettingsElementAction = {
             SettingsElementAction.Chevron { onNavigate(SettingsDestination.Page(destination)) }
@@ -101,6 +101,6 @@ private fun SettingsRow.Content(
         highlight = highlight,
         modifier = modifier,
         leading = leading?.let { content -> { content(bindings) } },
-        help = help?.let { resource -> { SettingsHelpButton(title = label, text = stringResource(resource)) } },
+        help = help?.let { stringResource(it) },
     )
 }

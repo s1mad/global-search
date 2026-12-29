@@ -14,8 +14,8 @@ class LocalizedSearchTextTest {
     fun contextualSettingsResultUsesTheActiveLocale() {
         val source = SettingsCatalog.searchItems(supportsSharedStorage = true).single { it.item.id == "source:APPS" }
 
-        assertEquals("Sources & order · Apps", source.title(context(Locale.ENGLISH)))
-        assertEquals("Источники и порядок · Приложения", source.title(context(Locale.forLanguageTag("ru"))))
+        assertEquals("Search sources · Apps", source.title(context(Locale.ENGLISH)))
+        assertEquals("Источники поиска · Приложения", source.title(context(Locale.forLanguageTag("ru"))))
     }
 
     @Test

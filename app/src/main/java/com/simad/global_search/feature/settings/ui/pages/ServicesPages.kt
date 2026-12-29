@@ -2,8 +2,6 @@ package com.simad.global_search.feature.settings.ui.pages
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -13,6 +11,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import com.simad.global_search.R
+import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.feature.settings.catalog.SettingsCatalog
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
@@ -22,23 +21,27 @@ import com.simad.global_search.feature.settings.presentation.SettingsEvent
 import com.simad.global_search.feature.settings.ui.components.ReorderRows
 import com.simad.global_search.feature.settings.ui.components.SettingsElement
 import com.simad.global_search.feature.settings.ui.components.SettingsElementAction
+import com.simad.global_search.feature.settings.ui.components.SettingsMessage
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
-import com.simad.global_search.feature.settings.ui.components.SettingsServiceHeading
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
+import com.simad.global_search.feature.settings.ui.components.settingsHeading
 import com.simad.global_search.ui.components.SearchServiceBadge
 import com.simad.global_search.ui.components.scaledIconSize
 import com.simad.global_search.ui.theme.AppDimensions
 
 internal fun servicesPage(): SettingsPage = listPage(SettingsSection.SERVICES, help = R.string.search_services_help) {
+    settingsGroup { this += sourceSwitchRow(SearchSource.WEB) }
+    webRows()
+    settingsHeading(R.string.settings_services, separated = true)
     settingsGroup {
         this += SettingsRow(SettingsCatalog.item("add_service"))
         this += SettingsRow(SettingsCatalog.item("previous_services"))
     }
-    settingsBlock(key = "active_services_gap") { Spacer(Modifier.height(AppDimensions.SearchServiceGroupGap - AppDimensions.SettingsRowGap * 2)) }
+    settingsHeading(R.string.settings_service_tile_order, separated = true)
     dynamicBlock { bindings ->
         val services = bindings.state.activeServices.associateBy { it.service.id }
         if (services.isEmpty()) {
-            settingsBlock(key = "active_services_empty") { SettingsServiceHeading(R.string.no_search_services) }
+            settingsBlock(key = "active_services_empty") { SettingsMessage(R.string.no_search_services) }
         } else {
             settingsBlock(key = "active_services", reorderable = true) {
                 val moveLater = stringResource(R.string.move_service_later)
@@ -92,10 +95,11 @@ internal fun servicesPage(): SettingsPage = listPage(SettingsSection.SERVICES, h
             }
         }
     }
+    relatedSettings()
 }
 
 internal fun serviceCatalogPage(): SettingsPage = listPage(SettingsSection.SERVICE_CATALOG) {
-    settingsBlock(key = "custom_service_heading") { SettingsServiceHeading(R.string.create_search_service) }
+    settingsHeading(R.string.create_search_service)
     settingsGroup {
         this += SettingsRow(
             item = SettingsCatalog.item("service_app"),
@@ -108,7 +112,7 @@ internal fun serviceCatalogPage(): SettingsPage = listPage(SettingsSection.SERVI
             action = { SettingsElementAction.Chevron { onNavigate(SettingsDestination.NewWebsiteService) } },
         )
     }
-    settingsBlock(key = "service_catalog_heading", separated = true) { SettingsServiceHeading(R.string.available_search_services) }
+    settingsHeading(R.string.available_search_services, separated = true)
     dynamicBlock { bindings ->
         settingsGroup {
             bindings.state.serviceCatalog.forEach { (service, status, presentation) ->
@@ -133,7 +137,7 @@ internal fun previousServicesPage(): SettingsPage = listPage(SettingsSection.PRE
     dynamicBlock { bindings ->
         val previous = bindings.state.previousServices
         if (previous.isEmpty()) {
-            settingsBlock(key = "previous_services_empty") { SettingsServiceHeading(R.string.no_previous_search_services) }
+            settingsBlock(key = "previous_services_empty") { SettingsMessage(R.string.no_previous_search_services) }
         }
         settingsGroup {
             previous.forEach { (service, _, _, presentation) ->

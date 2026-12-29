@@ -192,10 +192,10 @@ class SearchSectionPreviewTest {
 
     @Test
     fun expandingAppsAllowsAPartialRowAndOffersMoreUntilExhausted() {
-        for ((available, displayed) in listOf(15 to 15, 21 to 16)) {
+        for ((available, displayed) in listOf(27 to 27, 29 to 28)) {
             val apps = results(source = SearchSource.APPS, count = available)
             val sections = mapOf(SearchSource.APPS to apps)
-            val expanded = items(sections = sections, expandedResults = mapOf(SearchSource.APPS to ResultExpansion.batch(limit = 10, columns = AppGrid.COLUMNS)))
+            val expanded = items(sections = sections, expandedResults = mapOf(SearchSource.APPS to ResultExpansion.batch(rows = ResultExpansion.DEFAULT, columns = AppGrid.COLUMNS)))
             assertEquals(apps.take(displayed), expanded.mapNotNull { it.result })
             val header = expanded.filterIsInstance<SearchGridItem.Header>().single()
             assertTrue(header.expanded)
@@ -238,7 +238,7 @@ class SearchSectionPreviewTest {
 
     @Test
     fun previewsWebAndCustomGridsInWholeRows() {
-        val services = results(source = SearchSource.WEB, count = 13)
+        val services = results(source = SearchSource.WEB, count = 25)
         val contacts = results(source = SearchSource.CONTACTS, count = 10)
         val sections = mapOf(SearchSource.WEB to services, SearchSource.CONTACTS to contacts)
         val columns = ResultColumns(contacts = 2)
@@ -254,9 +254,9 @@ class SearchSectionPreviewTest {
         )
         assertEquals(services.take(4), preview.filter { it.value.source == SearchSource.WEB }.map { it.value })
 
-        val batch = ResultExpansion.batch(limit = 10, columns = columns.forSource(SearchSource.WEB))
+        val batch = ResultExpansion.batch(rows = ResultExpansion.DEFAULT, columns = columns.forSource(SearchSource.WEB))
         val expanded = items(sections = sections, columns = columns, expandedResults = mapOf(SearchSource.WEB to batch))
-        assertEquals(services.take(12), expanded.mapNotNull { it.result }.filter { it.source == SearchSource.WEB })
+        assertEquals(services.take(24), expanded.mapNotNull { it.result }.filter { it.source == SearchSource.WEB })
         assertTrue(expanded.filterIsInstance<SearchGridItem.Header>().single { it.source == SearchSource.WEB }.hasMore)
     }
 

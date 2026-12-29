@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -40,6 +41,7 @@ internal fun AdviceCard(
     modifier: Modifier = Modifier,
     primary: AdviceAction? = null,
     secondary: AdviceAction? = null,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val actionHeight = remember { mutableIntStateOf(0) }
     val color = MaterialTheme.colorScheme.surfaceContainer
@@ -57,8 +59,8 @@ internal fun AdviceCard(
         AnimatedText(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(AppDimensions.CardInset).semantics { liveRegion = LiveRegionMode.Polite },
+            color = textColor,
+            modifier = Modifier.padding(if (primary == null) AppDimensions.ScreenInset - inset else AppDimensions.CardInset).semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (primary != null) {
             AdviceActions(primary, secondary, Modifier.onSizeChanged { actionHeight.intValue = it.height })

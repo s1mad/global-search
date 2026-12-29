@@ -151,8 +151,13 @@ internal class PreferencesStore
         }
 
         @Synchronized
-        override fun clearActivity() {
-            _activity.value = SearchActivityHistory()
+        override fun clearHistory() {
+            _activity.value = _activity.value.copy(history = emptyList())
+        }
+
+        @Synchronized
+        override fun clearLaunchStatistics() {
+            _activity.value = _activity.value.copy(usage = emptyMap())
         }
 
         @Synchronized

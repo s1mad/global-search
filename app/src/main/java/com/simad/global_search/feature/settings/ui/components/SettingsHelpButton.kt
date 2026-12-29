@@ -11,10 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
 import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.InfoDialog
+import com.simad.global_search.ui.theme.AppDimensions
 
 @Composable
 internal fun SettingsHelpButton(
@@ -22,7 +22,7 @@ internal fun SettingsHelpButton(
     text: String,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
+    IconButton(onClick = { open = true }, modifier = Modifier.size(AppDimensions.ActionMinHeight)) {
         AppSymbol(
             painter = painterResource(R.drawable.ic_settings_help),
             contentDescription = stringResource(R.string.help_about, title),

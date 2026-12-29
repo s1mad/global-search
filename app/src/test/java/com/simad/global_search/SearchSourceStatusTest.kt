@@ -309,6 +309,25 @@ class SearchSourceStatusTest {
     }
 
     @Test
+    fun moreAddsTheChosenNumberOfRowsOnEveryTap() {
+        val source = SearchSource.SETTINGS
+        val results = List(90) { index -> result(source).copy(id = "setting:$index") }
+        val base = state(source)
+        val provider = SearchProviderSnapshot(SearchProviderPhase.Ready, results, origin = SearchResultOrigin("query", null))
+        for (columns in 1..2) {
+            for (rows in listOf(5, 10, 15, 20)) {
+                val preferences = base.preferences.copy(expandedResultLimit = rows, resultColumns = base.preferences.resultColumns.withColumns(source, columns))
+                var current = base.copy(preferences = preferences, results = base.results.copy(providers = mapOf(source to provider))).prepareSections()
+                for (tap in 1..2) {
+                    current = current.copy(expansion = requireNotNull(current.expandSection(source))).prepareSections()
+                    val section = current.sections.sections.single { it.source == source }
+                    assertEquals(4 + tap * rows * columns, section.items.size)
+                }
+            }
+        }
+    }
+
+    @Test
     fun anExpandedSectionKeepsItsRowsAndActionUntilItsOwnResultsArrive() {
         val source = SearchSource.SETTINGS
         val settings = List(7) { index -> result(source).copy(id = "setting:$index") }

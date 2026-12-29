@@ -50,18 +50,10 @@ class SettingsGraphTest {
         assertEquals(
             listOf(
                 SettingId.MAIN.id,
-                SettingId.SEARCH.id,
                 SettingId.SOURCES.id,
-                SettingId.ALIASES.id,
+                SettingId.SEARCH.id,
                 SettingId.APPEARANCE.id,
-                SettingId.HAND.id,
-                SettingId.SERVICES.id,
-                SettingId.MATH.id,
-                SettingId.CALENDAR.id,
-                SettingId.CONTACTS.id,
-                SettingId.FILES.id,
-                "SettingsFileActions:secondary",
-                "SettingsFileActions:primary",
+                "transfer",
             ),
             ids,
         )
@@ -97,9 +89,23 @@ class SettingsGraphTest {
         assertEquals(SettingsSection.CALENDAR, SettingsCatalog.pageFor(SettingId.CALENDAR_COLORS.id, supportsSharedStorage = true))
         val option = checkNotNull(SettingsCatalog.pageFor("calendarCountdownHours:1", supportsSharedStorage = true))
         assertEquals(
-            listOf(SettingsSection.MAIN, SettingsSection.CALENDAR, SettingsSection.CALENDAR_COUNTDOWN),
+            listOf(SettingsSection.MAIN, SettingsSection.SOURCES, SettingsSection.CALENDAR, SettingsSection.CALENDAR_COUNTDOWN),
             SettingsCatalog.pathTo(option),
         )
+    }
+
+    @Test
+    fun providersAndOrderHaveSeparateCanonicalPaths() {
+        assertEquals(
+            listOf(SettingsSection.MAIN, SettingsSection.SEARCH, SettingsSection.SOURCE_ORDER),
+            SettingsCatalog.pathTo(SettingsSection.SOURCE_ORDER),
+        )
+        assertEquals(SettingsSection.APPS, SettingsCatalog.pageFor(SettingId.APP_ROWS.id, supportsSharedStorage = true))
+        assertEquals(SettingsSection.SMS, SettingsCatalog.pageFor(SettingId.SMS_COLUMNS.id, supportsSharedStorage = true))
+        assertEquals(SettingsSection.FILES, SettingsCatalog.pageFor("SHARED_STORAGE", supportsSharedStorage = true))
+        assertEquals(null, SettingsCatalog.pageFor("SHARED_STORAGE", supportsSharedStorage = false))
+        assertEquals(SettingsSection.SERVICES, SettingsCatalog.pageFor(SettingId.WEB_ROWS.id, supportsSharedStorage = true))
+        assertEquals(SettingsSection.EXPANDED_RESULTS, SettingsCatalog.pageFor("expanded:20", supportsSharedStorage = true))
     }
 
     @Test

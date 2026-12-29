@@ -107,18 +107,18 @@ internal fun UiDevice.searchAndNavigate() {
     val previousQuery = searchInput().text
     clickAndWait(By.text("Global Search settings"))
     awaitText(
-        "Sources & order",
-        "Источники и порядок",
+        "Search sources",
+        "Источники поиска",
     )
-    clickAndWait(By.text(Pattern.compile("Appearance|Оформление")))
+    clickAndWait(By.text(Pattern.compile("Appearance & controls|Оформление и управление")))
     awaitText(
         "Icon size",
         "Размер иконок",
     )
     clickAndWait(By.desc(Pattern.compile("Back|Назад")))
     awaitText(
-        "Sources & order",
-        "Источники и порядок",
+        "Search sources",
+        "Источники поиска",
     )
     clickAndWait(By.desc(Pattern.compile("Back|Назад")))
     assertEquals(

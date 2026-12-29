@@ -26,6 +26,14 @@ import org.junit.Test
 
 class SettingsExportCompatibilityTest {
     @Test
+    fun legacyExpansionIsCappedForStoredAndImportedSettings() {
+        val legacy = PreferencesCodec.encodeSettings(PreferencesCodec.decodeSettings(null).copy(expandedResultLimit = 30))
+        val expected = PreferencesCodec.decodeSettings(null).copy(expandedResultLimit = 20)
+        assertEquals(expected, PreferencesCodec.decodeSettings(legacy))
+        assertEquals(SettingsImport.Ready(expected), PreferencesCodec.decodeImportedSettings(legacy))
+    }
+
+    @Test
     fun columnSuggestionDismissalsPersistAndAreOptionalInEarlierExports() {
         val settings = PreferencesCodec.decodeSettings(null).copy(resultColumns = ResultColumns(actions = 1))
         val dismissed = settings.copy(columnSuggestionDismissed = true)
@@ -126,7 +134,7 @@ class SettingsExportCompatibilityTest {
             contactActions = false,
             prioritizeCalculations = false,
             suggestedCurrencies = setOf(QuickCurrency.CNY, QuickCurrency.USD),
-            expandedResultLimit = 30,
+            expandedResultLimit = 15,
             resultColumns = ResultColumns(contacts = 1, files = 1, settings = 2, actions = 2),
             contactMessengers = setOf(ContactMessenger.TELEGRAM, ContactMessenger.MAX),
             calendarDisplay = CalendarDisplay(allToday = true, pastMinutes = 4320, showCalendarName = true, countdownHours = 12),

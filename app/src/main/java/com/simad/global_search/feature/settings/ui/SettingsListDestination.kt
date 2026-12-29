@@ -57,7 +57,7 @@ internal fun SettingsListDestination(
     onSystemAction: (SettingsSystemAction) -> Unit,
 ) {
     var resetIcons by rememberSaveable(page.title) { mutableStateOf(false) }
-    var clearActivity by rememberSaveable(page.title) { mutableStateOf(false) }
+    var clearActivity by rememberSaveable(page.title) { mutableStateOf<SettingsEvent.ClearActivity?>(null) }
     var pendingFolderUri by rememberSaveable(page.title) { mutableStateOf<String?>(null) }
     val content = page.bind(
         SettingsBindings(
@@ -67,7 +67,7 @@ internal fun SettingsListDestination(
             onNavigate = onNavigate,
             onSystemAction = onSystemAction,
             onResetIconsClick = { resetIcons = true },
-            onClearActivityClick = { clearActivity = true },
+            onClearActivityClick = { clearActivity = it },
             onFolderRemoveClick = { pendingFolderUri = it },
         ),
     )
@@ -81,13 +81,17 @@ internal fun SettingsListDestination(
             confirm = { onEvent(SettingsEvent.ResetIcons) },
         )
     }
-    if (clearActivity) {
+    clearActivity?.let { action ->
+        val (title, message) = when (action) {
+            SettingsEvent.ClearActivity.History -> R.string.clear_search_history to R.string.clear_search_history_message
+            SettingsEvent.ClearActivity.LaunchStatistics -> R.string.clear_launch_statistics to R.string.clear_launch_statistics_message
+        }
         InfoDialog(
-            title = stringResource(R.string.clear_activity),
-            text = stringResource(R.string.clear_activity_message),
-            dismiss = { clearActivity = false },
+            title = stringResource(title),
+            text = stringResource(message),
+            dismiss = { clearActivity = null },
             confirmLabel = stringResource(R.string.clear_activity_confirm),
-            confirm = { onEvent(SettingsEvent.ClearActivity) },
+            confirm = { onEvent(action) },
         )
     }
     pendingFolderUri?.let { uri ->

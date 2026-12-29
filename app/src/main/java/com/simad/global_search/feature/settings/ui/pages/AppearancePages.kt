@@ -15,16 +15,28 @@ import com.simad.global_search.feature.settings.ui.components.SettingsIconPrevie
 import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.ThemeChoices
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
+import com.simad.global_search.feature.settings.ui.components.settingsHeading
 
 internal fun appearancePage(): SettingsPage = listPage(SettingsSection.APPEARANCE) {
+    settingsGroup {
+        this += SettingsRow(
+            item = SettingsCatalog.item(SettingId.HAND.id),
+            action = {
+                SettingsElementAction.Switch(preferences.leftHanded) { enabled ->
+                    onEvent(SettingsEvent.LeftHanded(enabled))
+                }
+            },
+        )
+    }
     val themes = Appearance.entries.associateWith { mode ->
         SettingsCatalog.item(SettingsSlot.ThemeMode.option(mode))
     }
-    settingsBlock(key = SettingsSlot.ThemeMode.name, targets = themes.values.toList()) {
+    settingsBlock(key = SettingsSlot.ThemeMode.name, separated = true, targets = themes.values.toList()) {
         ThemeChoices(options = themes, selected = preferences.appearance) { onEvent(SettingsEvent.Theme(it)) }
     }
     val palettes = SettingsCatalog.palettes
-    settingsBlock(key = SettingsSlot.ThemeColors.name, separated = true, targets = palettes.values.toList()) {
+    settingsHeading(R.string.color_palette, separated = true)
+    settingsBlock(key = SettingsSlot.ThemeColors.name, targets = palettes.values.toList()) {
         AppearanceColors(options = palettes, selected = preferences.palette.effective()) { onEvent(SettingsEvent.Palette(it)) }
     }
     settingsBlock(key = SettingsSlot.IconPreview.name, separated = true) {

@@ -272,7 +272,7 @@ class PreferencesPersistenceTest {
     }
 
     @Test
-    fun clearingActivityErasesStoredHistoryAndUsageWithoutChangingSettings() = runBlocking {
+    fun clearingHistoryAndLaunchStatisticsIndependentlyPersistsWithoutChangingSettings() = runBlocking {
         val settings = SearchPreferences(historyEnabled = false, leftHanded = true)
         withStoredSettings(PreferencesCodec.encodeSettings(settings)) { store ->
             store.record("camera", "Camera", SearchSource.APPS, "cam")
@@ -295,9 +295,16 @@ class PreferencesPersistenceTest {
             assertEquals(setOf("camera"), recorded.usage.keys)
             awaitWrite { PreferencesCodec.decodeActivity(storage.getString("activity", null)) == recorded }
 
-            store.clearActivity()
-            assertEquals(SearchActivityHistory(), store.activity.value)
-            awaitWrite { storage.getString("activity", null) == PreferencesCodec.encodeActivity(SearchActivityHistory()) }
+            store.clearHistory()
+            val usageOnly = recorded.copy(history = emptyList())
+            assertEquals(usageOnly, store.activity.value)
+            awaitWrite { PreferencesCodec.decodeActivity(storage.getString("activity", null)) == usageOnly }
+
+            store.record("maps", "Maps", SearchSource.APPS, "map")
+            val historyOnly = store.activity.value.copy(usage = emptyMap())
+            store.clearLaunchStatistics()
+            assertEquals(historyOnly, store.activity.value)
+            awaitWrite { PreferencesCodec.decodeActivity(storage.getString("activity", null)) == historyOnly }
             assertEquals(updated, PreferencesCodec.decodeSettings(storage.getString("data", null)))
         }
     }

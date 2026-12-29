@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -23,17 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.feature.settings.catalog.SettingsItem
 import com.simad.global_search.ui.AnimatedText
-import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.components.gridShape
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.motionColorAsState
@@ -84,66 +79,56 @@ internal fun AppearanceColors(
 ) {
     val context = LocalContext.current
     Column(
-        verticalArrangement = Arrangement.spacedBy(AppDimensions.PaletteTitleGap),
+        modifier = Modifier.selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsRowGap),
     ) {
-        AnimatedText(
-            text = stringResource(R.string.color_palette),
-            modifier = Modifier.padding(horizontal = 12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Column(
-            modifier = Modifier.selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(AppDimensions.PaletteRowGap),
-        ) {
-            options.keys.chunked(3).forEachIndexed { rowIndex, row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
-                ) {
-                    row.forEachIndexed { index, palette ->
-                        AppearanceChoice(
-                            item = options.getValue(palette),
-                            selected = selected == palette,
-                            row = rowIndex,
-                            rows = (options.size + 2) / 3,
-                            column = index,
-                            columns = row.size,
-                            onClick = { choose(palette) },
-                            modifier = Modifier.weight(1f),
+        options.keys.chunked(3).forEachIndexed { rowIndex, row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
+            ) {
+                row.forEachIndexed { index, palette ->
+                    AppearanceChoice(
+                        item = options.getValue(palette),
+                        selected = selected == palette,
+                        row = rowIndex,
+                        rows = (options.size + 2) / 3,
+                        column = index,
+                        columns = row.size,
+                        onClick = { choose(palette) },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            modifier = Modifier.heightIn(min = AppDimensions.PaletteOptionHeight).padding(horizontal = AppDimensions.SettingsControlInset),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(
+                                AppDimensions.PaletteLabelGap,
+                                Alignment.CenterVertically,
+                            ),
                         ) {
-                            Column(
-                                modifier = Modifier.heightIn(min = AppDimensions.PaletteOptionHeight).padding(horizontal = AppDimensions.SettingsControlInset),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(
-                                    AppDimensions.PaletteLabelGap,
-                                    Alignment.CenterVertically,
-                                ),
-                            ) {
-                                val scheme = remember(context, LocalConfiguration.current, palette) {
-                                    searchPalette(context = context, palette = palette, dark = false)
-                                }
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(AppDimensions.PaletteSwatchGap),
-                                ) {
-                                    listOf(
-                                        scheme.primary,
-                                        scheme.tertiary,
-                                    ).forEach { swatch ->
-                                        Surface(
-                                            modifier = Modifier.size(AppDimensions.PaletteSwatchSize),
-                                            shape = CircleShape,
-                                            color = swatch,
-                                        ) {}
-                                    }
-                                }
-                                AnimatedText(
-                                    text = options.getValue(palette).title.resolve(context),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            val scheme = remember(context, LocalConfiguration.current, palette) {
+                                searchPalette(context = context, palette = palette, dark = false)
                             }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(AppDimensions.PaletteSwatchGap),
+                            ) {
+                                listOf(
+                                    scheme.primary,
+                                    scheme.tertiary,
+                                ).forEach { swatch ->
+                                    Surface(
+                                        modifier = Modifier.size(AppDimensions.PaletteSwatchSize),
+                                        shape = CircleShape,
+                                        color = swatch,
+                                    ) {}
+                                }
+                            }
+                            AnimatedText(
+                                text = options.getValue(palette).title.resolve(context),
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -171,13 +156,7 @@ private fun AppearanceChoice(
         animationSpec = tween(220),
         label = "appearanceChoiceColor",
     )
-    val shape = animatedGroupedRowShape(
-        shape = if (selected) {
-            RoundedCornerShape(AppDimensions.GroupOuterCorner)
-        } else {
-            gridShape(row = row, rows = rows, column = column, cells = columns)
-        },
-    )
+    val shape = gridShape(row = row, rows = rows, column = column, cells = columns)
     Surface(
         modifier = modifier.settingsTarget(item.id, shape).clip(shape).selectable(
             selected = selected,

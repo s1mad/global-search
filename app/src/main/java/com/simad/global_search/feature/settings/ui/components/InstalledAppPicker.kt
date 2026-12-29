@@ -36,7 +36,6 @@ import com.simad.global_search.R
 import com.simad.global_search.core.settings.AppGrid
 import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.feature.settings.presentation.SettingsUiState
-import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.AppTileIcon
 import com.simad.global_search.ui.components.SearchStyledTextField
 import com.simad.global_search.ui.components.TileSearchElement
@@ -148,12 +147,7 @@ internal fun InstalledAppPicker(
             }
             if (apps.isEmpty() && (filter.isNotBlank() || excludedApps.isNotEmpty())) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    AnimatedText(
-                        text = stringResource(R.string.alias_no_apps_found),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+                    SettingsMessage(R.string.alias_no_apps_found)
                 }
             }
         }

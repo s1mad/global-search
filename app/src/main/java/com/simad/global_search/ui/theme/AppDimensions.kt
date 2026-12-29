@@ -51,10 +51,9 @@ internal object AppDimensions {
     val SettingsControlInset = 8.dp
     val SettingsActionGap = 14.dp
     val SettingsActionDividerHeight = 24.dp
+    val SettingsAccessoryWidth = 52.dp
     val SearchServiceBadgeSize = 40.dp
     val SearchServiceBadgeCorner = 12.dp
-    val PaletteTitleGap = 4.dp
-    val PaletteRowGap = 1.dp
     val PaletteOptionHeight = 83.dp
     val PaletteSwatchSize = 14.dp
     val PaletteSwatchGap = 18.dp
@@ -69,6 +68,7 @@ internal object AppDimensions {
     val SettingsSideInset = ScreenInset
     val SettingsRowGap = ItemGap
     val SettingsGroupGap = 8.dp
+    val SettingsHeadingInset = ItemGap + 4.dp
     val SearchServiceGroupGap = 20.dp
     val SettingsHeaderGap = 12.dp
     val SettingsDragScrollEdge = 56.dp

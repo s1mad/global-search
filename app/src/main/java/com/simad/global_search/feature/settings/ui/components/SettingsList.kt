@@ -27,7 +27,7 @@ internal class SettingsBindings(
     val onNavigate: (SettingsDestination) -> Unit = {},
     val onSystemAction: (SettingsSystemAction) -> Unit = {},
     val onResetIconsClick: () -> Unit = {},
-    val onClearActivityClick: () -> Unit = {},
+    val onClearActivityClick: (SettingsEvent.ClearActivity) -> Unit = {},
     val onFolderRemoveClick: (String) -> Unit = {},
 ) {
     val preferences get() = state.preferences

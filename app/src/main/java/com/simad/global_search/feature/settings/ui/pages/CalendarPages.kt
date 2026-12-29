@@ -23,10 +23,12 @@ import com.simad.global_search.feature.settings.ui.components.SettingsRow
 import com.simad.global_search.feature.settings.ui.components.bind
 import com.simad.global_search.feature.settings.ui.components.requestAccess
 import com.simad.global_search.feature.settings.ui.components.settingsGroup
+import com.simad.global_search.feature.settings.ui.components.settingsHeading
 import com.simad.global_search.platform.access.AccessPurpose
 
 internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
-    settingsGroup {
+    settingsGroup { this += sourceSwitchRow(SearchSource.CALENDAR) }
+    settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingsSlot.CalendarAccess.name),
             subtitle = {
@@ -38,6 +40,9 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
                 }
             },
         )
+    }
+    settingsHeading(R.string.settings_calendar_events, separated = true)
+    settingsGroup {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_WIDGET.id),
             action = {
@@ -46,8 +51,6 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
                 }
             },
         )
-    }
-    settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingsSlot.UpcomingEvents.name),
             help = R.string.calendar_preview_help,
@@ -73,7 +76,8 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
             subtitle = { SettingsCatalog.calendarPastText(preferences.calendarDisplay.pastMinutes).resolve(LocalContext.current) },
         )
     }
-    settingsGroup(separated = true) {
+    settingsHeading(R.string.settings_calendar_display, separated = true)
+    settingsGroup {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_COUNTDOWN.id),
             help = R.string.calendar_countdown_help,
@@ -102,8 +106,6 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
                 }
             },
         )
-    }
-    settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CALENDAR_COLORS.id),
             help = R.string.calendar_colors_help,
@@ -118,6 +120,7 @@ internal fun calendarPage(): SettingsPage = listPage(SettingsSection.CALENDAR) {
             },
         )
     }
+    relatedSettings()
 }
 
 internal fun calendarPastPage(): SettingsPage = listPage(SettingsSection.CALENDAR_PAST) {

@@ -37,8 +37,12 @@ internal class FakePreferences(initial: SearchPreferences = SearchPreferences())
         state.value = transform(state.value)
     }
 
-    override fun clearActivity() {
-        activity.value = SearchActivityHistory()
+    override fun clearHistory() {
+        activity.value = activity.value.copy(history = emptyList())
+    }
+
+    override fun clearLaunchStatistics() {
+        activity.value = activity.value.copy(usage = emptyMap())
     }
 
     override fun record(

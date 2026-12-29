@@ -9,7 +9,6 @@ internal enum class SettingsSlot {
     SettingsFileActions,
     FolderError,
     SourceOrder,
-    SourcesHelp,
     CommandsHelp,
     IconPreview,
     ThemeColors,
@@ -20,9 +19,7 @@ internal enum class SettingsSlot {
     QuickCurrencyTo,
     AddFolder,
     FileSources,
-    FileFolderHeading,
     FileFoldersEmpty,
-    AppPermissions,
     CalendarAccess,
     CalendarLookAhead,
     FiatRate,
@@ -31,7 +28,8 @@ internal enum class SettingsSlot {
     QuickCurrency,
     SuggestedCurrency,
     ResetIcons,
-    ClearActivity,
+    ClearHistory,
+    ClearLaunchStatistics,
     UpcomingEvents,
     ;
 

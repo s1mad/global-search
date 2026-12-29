@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -33,4 +34,15 @@ internal fun ComposeTestRule.openGlobalSearchSettings() {
             .single { it.label == label }
         runOnIdle { check(action.action()) }
     }
+}
+
+internal fun ComposeTestRule.openSettingsRow(label: String) {
+    val row = hasText(label) and hasClickAction()
+    onNode(hasScrollAction()).performScrollToNode(row)
+    onNode(row).performClick()
+}
+
+internal fun ComposeTestRule.openSourceSettings(label: String) {
+    openSettingsRow("Search sources")
+    openSettingsRow(label)
 }

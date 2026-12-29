@@ -49,7 +49,7 @@ internal fun ColumnPreviewSetting(
         SearchSource.CONTACTS -> R.string.preview_contact_first to R.string.preview_contact_second
         SearchSource.FILES -> R.string.preview_file_first to R.string.preview_file_second
         SearchSource.SMS -> R.string.preview_contact_first to R.string.preview_contact_second
-        SearchSource.SETTINGS -> R.string.settings_search to R.string.settings_appearance
+        SearchSource.SETTINGS -> R.string.settings_search_and_results to R.string.settings_display_and_controls
         SearchSource.ACTIONS -> R.string.action_open_alarms to R.string.action_open_map
         else -> return
     }

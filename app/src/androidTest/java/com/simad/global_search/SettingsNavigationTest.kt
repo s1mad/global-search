@@ -8,12 +8,14 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.simad.global_search.core.settings.FileAccessMode
 import com.simad.global_search.core.settings.SearchPreferences
 import com.simad.global_search.core.settings.SearchService
 import com.simad.global_search.core.settings.SearchServiceDestination
 import com.simad.global_search.core.settings.SettingsSection
 import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.data.device.DeviceData
+import com.simad.global_search.data.device.DevicePermissions
 import com.simad.global_search.feature.settings.navigation.SettingsDestination
 import com.simad.global_search.feature.settings.presentation.SettingsChanges
 import com.simad.global_search.feature.settings.presentation.SettingsEvent
@@ -27,6 +29,23 @@ class SettingsNavigationTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun rootHintsLeadToVisibleControlsWithoutScrolling() {
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(state = SettingsUiState(), onEvent = {}, onSystemAction = {}, onDismiss = {})
+            }
+        }
+
+        compose.onNodeWithText("Theme, icons, animations and left-handed mode").performClick()
+        compose.onNodeWithText("Left-handed mode").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Apps, files, web services and permissions").performClick()
+        compose.openSettingsRow("Files")
+        compose.onNodeWithText("Add a folder to search for files in it").performClick()
+        compose.onNodeWithText("Add a folder").assertIsDisplayed()
+    }
+
+    @Test
     fun tappingALinkTwiceBeforeRecompositionAddsOnlyOnePage() {
         compose.setContent {
             MaterialTheme {
@@ -38,7 +57,8 @@ class SettingsNavigationTest {
                 )
             }
         }
-        val link = compose.onNodeWithText("Search services").fetchSemanticsNode()
+        compose.onNodeWithText("Search sources").performClick()
+        val link = compose.onNodeWithText("Web").fetchSemanticsNode()
         val click = checkNotNull(link.config[SemanticsActions.OnClick].action)
         compose.runOnIdle {
             click()
@@ -46,7 +66,101 @@ class SettingsNavigationTest {
         }
         compose.onNodeWithText("Add service").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("User aliases").assertIsDisplayed()
+        compose.onNodeWithText("Search sources").assertIsDisplayed()
+    }
+
+    @Test
+    fun sourceStatusIsVisibleAndRelatedOrderReturnsToTheSource() {
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(state = SettingsUiState(), onEvent = {}, onSystemAction = {}, onDismiss = {})
+            }
+        }
+
+        compose.onNodeWithText("Search sources").performClick()
+        compose.onAllNodesWithText("On · access needed").onFirst().assertExists()
+        compose.openSettingsRow("Result section order")
+        compose.onNodeWithText("Result section order").assertIsDisplayed()
+        compose.onNodeWithText("The first section is nearest the search field.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Reorder Apps").assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.openSettingsRow("SMS")
+        compose.openSettingsRow("Result section order")
+        compose.onNodeWithText("Result section order").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.openSettingsRow("Contacts")
+        compose.onNodeWithText("Contacts access").assertIsDisplayed()
+    }
+
+    @Test
+    fun folderListExplainsWhenSharedStorageIsActive() {
+        val preferences = SearchPreferences(fileAccessMode = FileAccessMode.SHARED_STORAGE)
+        val state = SettingsUiState(preferences = preferences, device = DeviceData(permissions = DevicePermissions(sharedStorage = true)))
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(state = state, onEvent = {}, onSystemAction = {}, onDismiss = {})
+            }
+        }
+
+        compose.openSourceSettings("Files")
+        compose.openSettingsRow("Manage folders")
+        compose.onNodeWithText("Search covers all shared storage.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Add a folder").assertIsDisplayed()
+    }
+
+    @Test
+    fun extraResultsUsesItsOwnChoicePage() {
+        var changed: SettingsEvent? = null
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(),
+                    onEvent = { changed = it },
+                    onSystemAction = {},
+                    onDismiss = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.SEARCH),
+                )
+            }
+        }
+
+        compose.onNodeWithText("5 rows").assertExists()
+        compose.openSettingsRow("Rows to add with More")
+        val explanation = hasText("Each tap on More adds", substring = true)
+        compose.onNode(explanation).assertDoesNotExist()
+        compose.onNodeWithContentDescription("About Rows to add with More").performClick()
+        compose.onNode(explanation and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNode(explanation).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(null, changed) }
+        compose.onNodeWithText("5 rows").assertIsSelected()
+        compose.onNodeWithText("10 rows").assertIsNotSelected()
+        compose.onNodeWithText("15 rows").assertIsNotSelected()
+        compose.onNodeWithText("20 rows").performClick()
+        compose.runOnIdle { assertEquals(SettingsEvent.ExpandedResultLimit(20), changed) }
+    }
+
+    @Test
+    fun historyExplanationOpensWithoutChangingHistory() {
+        val events = mutableListOf<SettingsEvent>()
+        compose.setContent {
+            MaterialTheme {
+                SettingsNavigation(
+                    state = SettingsUiState(),
+                    onEvent = events::add,
+                    onSystemAction = {},
+                    onDismiss = {},
+                    initialDestination = SettingsDestination.Page(SettingsSection.SEARCH),
+                )
+            }
+        }
+
+        val about = hasContentDescription("About Search history")
+        val explanation = "Save queries and the names of results you open on this device. Recent apps appear higher before you type."
+        compose.onNode(hasScrollAction()).performScrollToNode(about)
+        compose.onNodeWithText(explanation).assertDoesNotExist()
+        compose.onNode(about).performClick()
+        compose.onNodeWithText(explanation).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(emptyList<SettingsEvent>(), events) }
     }
 
     @Test
@@ -59,7 +173,7 @@ class SettingsNavigationTest {
                     onEvent = { events++ },
                     onSystemAction = {},
                     onDismiss = {},
-                    initialDestination = SettingsDestination.Page(SettingsSection.SEARCH),
+                    initialDestination = SettingsDestination.Page(SettingsSection.APPS),
                 )
             }
         }
@@ -341,7 +455,7 @@ class SettingsNavigationTest {
                 )
             }
         }
-        compose.onNodeWithText("Search services").performClick()
+        compose.openSourceSettings("Web")
         val first = compose.onNodeWithText("Website 0")
         val last = compose.onNodeWithText("Website 31")
         val firstAtOpening = first.fetchSemanticsNode().boundsInRoot.top
@@ -354,7 +468,7 @@ class SettingsNavigationTest {
         last.assertIsDisplayed()
         assertEquals(lastAtEditorOpening, last.fetchSemanticsNode().boundsInRoot.top, 1f)
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("Search services").performClick()
+        compose.onNodeWithText("Web").performClick()
         first.assertIsDisplayed()
         assertEquals(firstAtOpening, first.fetchSemanticsNode().boundsInRoot.top, 1f)
         last.assertIsNotDisplayed()

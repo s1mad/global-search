@@ -98,11 +98,11 @@ class SearchNavigationTest {
 
     @Test
     fun hiddenHomeSettingsCanBeOpenedByPullingAndSearching() {
-        val historyPage = compose.onNodeWithText("Search & history")
+        val historyPage = compose.onNodeWithText("Search & results")
         val toggle = compose.onNodeWithText("Settings on the home screen")
 
         fun openSearchPreferences() {
-            historyPage.performSemanticsAction(SemanticsActions.OnClick)
+            compose.openSourceSettings("Settings in results")
             toggle.assertIsDisplayed()
         }
 
@@ -111,6 +111,9 @@ class SearchNavigationTest {
         val slider = compose.onNode(
             hasContentDescription(activity.getString(R.string.settings_app_rows)) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
         )
+        val back = compose.onNodeWithContentDescription("Back")
+        back.performClick()
+        compose.openSettingsRow("Apps")
         val originalRows = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
         val grid = compose.onNode(verticalGrid)
         val density = activity.resources.displayMetrics.density
@@ -125,12 +128,14 @@ class SearchNavigationTest {
         }
 
         try {
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+            back.performClick()
+            compose.openSettingsRow("Settings in results")
             if (toggle.fetchSemanticsNode().config[SemanticsProperties.ToggleableState] == androidx.compose.ui.state.ToggleableState.On) {
                 toggle.performSemanticsAction(SemanticsActions.OnClick)
             }
             toggle.assertIsOff()
-            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
-            repeat(2) { compose.onNodeWithContentDescription("Back").performClick() }
+            repeat(3) { compose.onNodeWithContentDescription("Back").performClick() }
             currentInput("")
             compose.onNode(settingsEntry).assertDoesNotExist()
             dragResults(distance = -60)
@@ -166,8 +171,10 @@ class SearchNavigationTest {
                 ) as SearchWindowActivity
             }
             compose.waitUntil(5000) { runCatching { historyPage.isDisplayed() }.getOrDefault(false) }
-            openSearchPreferences()
+            compose.openSourceSettings("Apps")
             slider.performSemanticsAction(SemanticsActions.SetProgress) { it(originalRows) }
+            back.performClick()
+            compose.openSettingsRow("Settings in results")
             if (toggle.fetchSemanticsNode().config[SemanticsProperties.ToggleableState] == androidx.compose.ui.state.ToggleableState.Off) {
                 toggle.performSemanticsAction(SemanticsActions.OnClick)
             }
@@ -193,7 +200,7 @@ class SearchNavigationTest {
             Triple(
                 "календарь",
                 "Calendar",
-                "Settings",
+                "Search sources",
             ),
         )
         ) {
@@ -219,7 +226,9 @@ class SearchNavigationTest {
             val back = compose.onNodeWithContentDescription("Back")
             back.performClick()
             if (query == "typo tolerance") {
-                compose.onNodeWithText("Search & history").assertIsDisplayed()
+                compose.onNodeWithText("Search & results").assertIsDisplayed()
+                back.performClick()
+            } else if (query == "левша" || query == "календарь") {
                 back.performClick()
             }
             currentInput(query)

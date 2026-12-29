@@ -4,9 +4,11 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -91,13 +93,15 @@ internal fun SearchResultsGrid(
     ) { gesture, indicator ->
         val overlap = if (indicator == null) fieldOverlap else 0
         BoxWithConstraints(modifier = modifier.then(gesture).nestedScroll(manualScroll)) {
+            val topInsetPx = WindowInsets.safeDrawing.getTop(density)
+            val topInset = with(density) { topInsetPx.toDp() }
             val overlapPadding = with(density) { overlap.toDp() }
             val tileWidth = (maxWidth - AppDimensions.SearchSideInset * 2 - AppDimensions.IconTileGap * (AppGrid.COLUMNS - 1)) / AppGrid.COLUMNS
             val tileHeight = density.iconTileHeight(iconSize = iconTileSize(width = tileWidth, preferredSize = LocalIconSize.current.dp))
             val measurements = remember(constraints.maxWidth, density) { SearchItemMeasurements(adaptiveRows = density.resultRowHeight() > SearchElementHeight) }
             SideEffect { measurements.retain(entries) }
             val collapseViewport = SearchCollapseViewport(
-                height = constraints.maxHeight,
+                height = (constraints.maxHeight - topInsetPx).coerceAtLeast(0),
                 density = density,
                 tileHeight = with(density) { tileHeight.roundToPx() },
                 measurements = measurements,
@@ -127,6 +131,7 @@ internal fun SearchResultsGrid(
             }
             val reachPadding = searchReachPadding(
                 viewportHeight = maxHeight,
+                topInset = topInset,
                 overlap = overlapPadding,
                 enabled = sections.any { it.section.hasMore || it.section.expanded },
             )
@@ -150,7 +155,7 @@ internal fun SearchResultsGrid(
                     SearchElementsSection(section, motion, measurements, onResultHover, content)
                 }
             }
-            SearchEmptyNotice(message = emptyMessage, modifier = Modifier.align(Alignment.Center))
+            SearchEmptyNotice(message = emptyMessage, modifier = Modifier.padding(top = topInset).align(Alignment.Center))
         }
     }
 }

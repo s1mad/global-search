@@ -184,7 +184,7 @@ class SearchViewModel
             edit: SearchTextEdit,
             manual: Boolean = false,
         ): SearchTextEdit {
-            val next = editorInput.value.changeQuery(edit.text)
+            val next = SearchInput.start(edit.text)
             if (next != editorInput.value || (!manual && pendingInputRevision != null)) {
                 changeInput(next, manual = manual)
             }
@@ -256,7 +256,7 @@ class SearchViewModel
 
         private fun SearchUiState.prepareCalculation(): SearchCalculation {
             val prepared = calculation.prepare(this)
-            if (prepared.workspaceVisible || prepared.focusedDraftId == null) return prepared
+            if (prepared.workspaceVisible || prepared.drafts.focusedId == null) return prepared
             val drafts = prepared.drafts.copy(focusedId = null)
             savedState[KEY_DRAFTS] = drafts.save()
             return prepared.copy(drafts = drafts)
@@ -276,7 +276,7 @@ class SearchViewModel
         fun onEvent(event: SearchEvent) {
             when (event) {
                 is SearchEvent.QueryChanged -> {
-                    changeInput(editorInput.value.changeQuery(event.query))
+                    changeInput(SearchInput.start(event.query))
                 }
 
                 is SearchEvent.ResultOpened -> {
@@ -289,9 +289,9 @@ class SearchViewModel
                             query = query,
                         )
                     }
-                    val text = when (val action = event.result.action) {
-                        is ResultAction.Copy -> action.text
-                        is ResultAction.CopyContactNumber -> action.text
+                    val text = when (event.result.action) {
+                        is ResultAction.Copy -> event.result.action.text
+                        is ResultAction.CopyContactNumber -> event.result.action.text
                         else -> null
                     }
                     publish(
@@ -380,14 +380,12 @@ class SearchViewModel
             state: SearchUiState,
         ): Boolean {
             if (state.sections.sections.isEmpty()) return false
-            val (query, source) = next.parsed
-            if (query.isBlank() || source != previous.parsed.source || state.calculation.calculatorMode) return false
-            if (source == SearchSource.CALCULATOR || source == SearchSource.CONVERTER) return false
-            if (source != null) return true
-            val enabled = state.preferences.enabled
-            val calculator = SearchSource.CALCULATOR in enabled
-            val converter = SearchSource.CONVERTER in enabled
-            val term = query.trimStart()
+            if (next.parsed.query.isBlank() || next.parsed.source != previous.parsed.source || state.calculation.calculatorMode) return false
+            if (next.parsed.source == SearchSource.CALCULATOR || next.parsed.source == SearchSource.CONVERTER) return false
+            if (next.parsed.source != null) return true
+            val calculator = SearchSource.CALCULATOR in state.preferences.enabled
+            val converter = SearchSource.CONVERTER in state.preferences.enabled
+            val term = next.parsed.query.trimStart()
             if ((calculator || converter) && term.first().isDigit()) return false
             if (calculator && MathInput.looksLikeCalculation(term)) return false
             return !converter || !conversionPrefix.containsMatchIn(term)

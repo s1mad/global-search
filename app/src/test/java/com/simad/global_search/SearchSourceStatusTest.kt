@@ -40,12 +40,10 @@ import org.junit.Test
 class SearchSourceStatusTest {
     @Test
     fun disabledCalculatorPrefixOffersToEnableInsteadOfShowingConversions() {
-        val calculator = SearchSource.CALCULATOR
-        val converter = SearchSource.CONVERTER
-        val search = state(converter).withResult(converter).filtered(calculator)
+        val search = state(SearchSource.CONVERTER).withResult(SearchSource.CONVERTER).filtered(SearchSource.CALCULATOR)
 
         val section = search.layout().sections.single()
-        assertEquals(calculator, section.source)
+        assertEquals(SearchSource.CALCULATOR, section.source)
         assertTrue(section.items.isEmpty())
         assertEquals(SearchSectionAction.Access(SearchAccessAction.Enable), section.action)
         assertNull(search.layout().emptyMessage)
@@ -53,7 +51,7 @@ class SearchSourceStatusTest {
 
     @Test
     fun pendingEditsReplaceEmptyResultsUntilTheCurrentSearchFinishes() {
-        val empty = state(apps).filtered(apps).copy(input = SearchInput("apps: xx"), displayReady = true).prepareSections()
+        val empty = state(SearchSource.APPS).filtered(SearchSource.APPS).copy(input = SearchInput("apps: xx"), displayReady = true).prepareSections()
         val pending = empty.copy(input = SearchInput("apps: xxx"), resultsCurrent = false)
         assertEquals(R.string.search_in_progress, pending.prepareSections().sections.emptyMessage)
         val retained = pending.prepareSections(previous = empty)
@@ -68,7 +66,7 @@ class SearchSourceStatusTest {
         )
         assertNull(
             retained
-                .withResult(apps)
+                .withResult(SearchSource.APPS)
                 .prepareSections(retained)
                 .sections.emptyMessage,
         )
@@ -89,36 +87,36 @@ class SearchSourceStatusTest {
 
     @Test
     fun successfulEmptySearchAndIndexProblemsHaveDifferentPresentation() {
-        val search = state(contacts)
+        val search = state(SearchSource.CONTACTS)
         assertEquals(R.string.search_no_matches, search.layout().emptyMessage)
         val limited = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = IndexIssue.Limited)))
         assertEquals(R.string.search_no_matches, limited.layout().emptyMessage)
-        assertFalse(contacts in limited.headers())
+        assertFalse(SearchSource.CONTACTS in limited.headers())
         assertNull(
             limited
-                .withResult(contacts)
+                .withResult(SearchSource.CONTACTS)
                 .headers()
-                .getValue(contacts)
+                .getValue(SearchSource.CONTACTS)
                 .issue,
         )
         val failure = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = IndexIssue.Unavailable)))
         assertNull(failure.layout().emptyMessage)
-        assertEquals(IndexIssue.Unavailable, failure.headers().getValue(contacts).issue)
+        assertEquals(IndexIssue.Unavailable, failure.headers().getValue(SearchSource.CONTACTS).issue)
     }
 
     @Test
     fun aGenuineIndexFailureKeepsOtherResultsAndStaysInsideItsSection() {
-        val search = state(contacts, apps).withResult(apps)
+        val search = state(SearchSource.CONTACTS, SearchSource.APPS).withResult(SearchSource.APPS)
         val failure = search.copy(device = search.device.copy(status = search.device.status.copy(contactsError = IndexIssue.Unavailable)))
-        assertEquals(IndexIssue.Unavailable, failure.headers().getValue(contacts).issue)
+        assertEquals(IndexIssue.Unavailable, failure.headers().getValue(SearchSource.CONTACTS).issue)
         assertNull(failure.message)
-        assertTrue(failure.hasCurrentResults(apps))
+        assertTrue(failure.hasCurrentResults(SearchSource.APPS))
         assertEquals(
-            listOf(result(apps)),
+            listOf(result(SearchSource.APPS)),
             failure
                 .layout()
                 .sections
-                .single { it.source == apps }
+                .single { it.source == SearchSource.APPS }
                 .items
                 .map { it.result },
         )
@@ -126,34 +124,33 @@ class SearchSourceStatusTest {
 
     @Test
     fun accessRequestsFollowUsableSectionsInConfiguredOrder() {
-        val settings = SearchSource.SETTINGS
-        val order = listOf(files, settings, calendar, apps, contacts)
+        val order = listOf(SearchSource.FILES, SearchSource.SETTINGS, SearchSource.CALENDAR, SearchSource.APPS, SearchSource.CONTACTS)
         val ready = state(*order.toTypedArray())
-            .withResult(settings)
-            .withResult(apps)
-            .withResult(calendar)
+            .withResult(SearchSource.SETTINGS)
+            .withResult(SearchSource.APPS)
+            .withResult(SearchSource.CALENDAR)
             .withoutAccess()
         val search = ready.copy(preferences = ready.preferences.copy(order = order))
 
-        assertEquals(listOf(settings, apps, files, calendar, contacts), search.headers().keys.toList())
+        assertEquals(listOf(SearchSource.SETTINGS, SearchSource.APPS, SearchSource.FILES, SearchSource.CALENDAR, SearchSource.CONTACTS), search.headers().keys.toList())
         val granted = search.copy(device = search.device.copy(permissions = DevicePermissions(calendar = true)))
-        assertEquals(listOf(settings, calendar, apps, files, contacts), granted.headers().keys.toList())
+        assertEquals(listOf(SearchSource.SETTINGS, SearchSource.CALENDAR, SearchSource.APPS, SearchSource.FILES, SearchSource.CONTACTS), granted.headers().keys.toList())
         assertEquals(order, search.preferences.order)
     }
 
     @Test
     fun homeKeepsAppsCloserToTheFieldThanTheCalendarPermissionRequest() {
-        val search = state(calendar, apps).withResult(apps).withoutAccess()
+        val search = state(SearchSource.CALENDAR, SearchSource.APPS).withResult(SearchSource.APPS).withoutAccess()
         val home = search.copy(
             input = SearchInput(),
             results = search.results.copy(query = ""),
-            preferences = search.preferences.copy(order = listOf(calendar, apps)),
+            preferences = search.preferences.copy(order = listOf(SearchSource.CALENDAR, SearchSource.APPS)),
         )
-        assertEquals(listOf(apps, calendar), home.headers().keys.toList())
+        assertEquals(listOf(SearchSource.APPS, SearchSource.CALENDAR), home.headers().keys.toList())
         assertEquals(
-            listOf(calendar),
+            listOf(SearchSource.CALENDAR),
             search
-                .filtered(calendar)
+                .filtered(SearchSource.CALENDAR)
                 .headers()
                 .keys
                 .toList(),
@@ -162,74 +159,74 @@ class SearchSourceStatusTest {
 
     @Test
     fun initialMissingAccessAppearsOnlyForEligibleSections() {
-        val search = state(apps, contacts, calendar, files).withResult(apps).withoutAccess()
-        assertEquals(setOf(contacts, calendar, files), search.headers().filterValues { it.accessAction == SearchAccessAction.Configure }.keys)
+        val search = state(SearchSource.APPS, SearchSource.CONTACTS, SearchSource.CALENDAR, SearchSource.FILES).withResult(SearchSource.APPS).withoutAccess()
+        assertEquals(setOf(SearchSource.CONTACTS, SearchSource.CALENDAR, SearchSource.FILES), search.headers().filterValues { it.accessAction == SearchAccessAction.Configure }.keys)
         assertTrue(search.headers().values.all { it.issue == null })
         assertNull(search.message)
         val home = search.copy(input = SearchInput(), results = search.results.copy(query = ""))
-        assertEquals(setOf(apps, calendar), home.headers().keys)
-        assertEquals(setOf(apps), home.copy(preferences = home.preferences.copy(calendarWidgetEnabled = false)).headers().keys)
-        assertEquals(setOf(apps), home.copy(device = home.device.copy(permissions = DevicePermissions(calendar = true))).headers().keys)
+        assertEquals(setOf(SearchSource.APPS, SearchSource.CALENDAR), home.headers().keys)
+        assertEquals(setOf(SearchSource.APPS), home.copy(preferences = home.preferences.copy(calendarWidgetEnabled = false)).headers().keys)
+        assertEquals(setOf(SearchSource.APPS), home.copy(device = home.device.copy(permissions = DevicePermissions(calendar = true))).headers().keys)
     }
 
     @Test
     fun onlyManualHidingRemovesTheAccessActionFromGeneralSearch() {
-        val search = state(contacts, calendar, apps).withResult(apps).withoutAccess()
-        assertEquals(SearchAccessAction.Configure, search.headers().getValue(contacts).accessAction)
-        val hidden = search.copy(preferences = search.preferences.copy(enabled = setOf(apps)))
-        assertEquals(setOf(apps), hidden.headers().keys)
+        val search = state(SearchSource.CONTACTS, SearchSource.CALENDAR, SearchSource.APPS).withResult(SearchSource.APPS).withoutAccess()
+        assertEquals(SearchAccessAction.Configure, search.headers().getValue(SearchSource.CONTACTS).accessAction)
+        val hidden = search.copy(preferences = search.preferences.copy(enabled = setOf(SearchSource.APPS)))
+        assertEquals(setOf(SearchSource.APPS), hidden.headers().keys)
         assertEquals(
             SearchAccessAction.Configure,
             hidden
-                .filtered(contacts)
+                .filtered(SearchSource.CONTACTS)
                 .headers()
-                .getValue(contacts)
+                .getValue(SearchSource.CONTACTS)
                 .accessAction,
         )
         val granted = hidden.copy(device = hidden.device.copy(permissions = DevicePermissions(contacts = true)))
         assertEquals(
             SearchAccessAction.Enable,
             granted
-                .filtered(contacts)
+                .filtered(SearchSource.CONTACTS)
                 .headers()
-                .getValue(contacts)
+                .getValue(SearchSource.CONTACTS)
                 .accessAction,
         )
-        assertFalse(contacts in granted.headers())
+        assertFalse(SearchSource.CONTACTS in granted.headers())
     }
 
     @Test
     fun disabledAccessSourceIsStillRecognizedInAnExplicitQuery() {
         val session = SearchSession(
             SearchInput("contacts:"),
-            SearchConfiguration(enabled = setOf(apps), matching = MatchOptions()),
+            SearchConfiguration(enabled = setOf(SearchSource.APPS), matching = MatchOptions()),
         )
-        assertEquals(contacts, session.source)
-        assertFalse(session.includes(contacts))
-        assertFalse(session.includes(apps))
+        assertEquals(SearchSource.CONTACTS, session.emptyState().sourceFilter)
+        assertFalse(session.includes(SearchSource.CONTACTS))
+        assertFalse(session.includes(SearchSource.APPS))
     }
 
     @Test
     fun fileSearchFallsBackToGrantedFoldersWhenSharedAccessIsRevoked() {
         val folder = "content://test/folder"
-        val sharedResult = result(files).copy(id = "shared", action = ResultAction.OpenSharedFile("/storage/test", "text/plain"))
-        val folderResult = result(files).copy(id = "folder", action = ResultAction.OpenDocument("content://test/file", "text/plain", folder))
-        val search = state(files).copy(
-            preferences = SearchPreferences(enabled = setOf(files), fileAccessMode = FileAccessMode.SHARED_STORAGE, folders = listOf(folder)),
-            results = SearchState(query = "query", providers = mapOf(files to SearchProviderSnapshot(SearchProviderPhase.Ready, listOf(sharedResult, folderResult)))),
+        val sharedResult = result(SearchSource.FILES).copy(id = "shared", action = ResultAction.OpenSharedFile("/storage/test", "text/plain"))
+        val folderResult = result(SearchSource.FILES).copy(id = "folder", action = ResultAction.OpenDocument("content://test/file", "text/plain", folder))
+        val search = state(SearchSource.FILES).copy(
+            preferences = SearchPreferences(enabled = setOf(SearchSource.FILES), fileAccessMode = FileAccessMode.SHARED_STORAGE, folders = listOf(folder)),
+            results = SearchState(query = "query", providers = mapOf(SearchSource.FILES to SearchProviderSnapshot(SearchProviderPhase.Ready, listOf(sharedResult, folderResult)))),
             device = DeviceData(permissions = DevicePermissions(readableFolders = setOf(folder))),
         )
-        assertNull(search.headers().getValue(files).accessAction)
-        assertEquals(listOf(folderResult), search.sources.getValue(files).visible)
+        assertNull(search.headers().getValue(SearchSource.FILES).accessAction)
+        assertEquals(listOf(folderResult), search.sources.getValue(SearchSource.FILES).visible)
         val revoked = search.withoutAccess()
         assertTrue(
             revoked.sources
-                .getValue(files)
+                .getValue(SearchSource.FILES)
                 .visible
                 .orEmpty()
                 .isEmpty(),
         )
-        assertEquals(SearchAccessAction.Configure, revoked.headers().getValue(files).accessAction)
+        assertEquals(SearchAccessAction.Configure, revoked.headers().getValue(SearchSource.FILES).accessAction)
         assertFalse(offersSharedStorage(29, hasSettingsScreen = true))
         assertFalse(offersSharedStorage(30, hasSettingsScreen = false))
         assertTrue(offersSharedStorage(30, hasSettingsScreen = true))
@@ -237,47 +234,46 @@ class SearchSourceStatusTest {
 
     @Test
     fun oldIndexResultsDisappearEvenIfThePermissionStillExists() {
-        val search = state(calendar).withResult(calendar)
+        val search = state(SearchSource.CALENDAR).withResult(SearchSource.CALENDAR)
         val original = search.results.providers
-            .getValue(calendar)
+            .getValue(SearchSource.CALENDAR)
             .copy(indexGeneration = 1)
         val waiting = search.copy(
-            results = search.results.copy(providers = mapOf(calendar to original)),
+            results = search.results.copy(providers = mapOf(SearchSource.CALENDAR to original)),
             device = search.device.copy(status = search.device.status.copy(calendarIndexGeneration = 2, calendarLoading = false)),
         )
-        assertNull(waiting.sources.getValue(calendar).visible)
-        assertFalse(waiting.hasCurrentResults(calendar))
+        assertNull(waiting.sources.getValue(SearchSource.CALENDAR).visible)
+        assertFalse(waiting.hasCurrentResults(SearchSource.CALENDAR))
         assertEquals(R.string.search_in_progress, waiting.layout().emptyMessage)
 
         val matching = original.copy(displayed = emptyList(), indexGeneration = 2)
-        val empty = waiting.copy(results = waiting.results.copy(providers = mapOf(calendar to matching)))
+        val empty = waiting.copy(results = waiting.results.copy(providers = mapOf(SearchSource.CALENDAR to matching)))
         assertEquals(R.string.search_no_matches, empty.layout().emptyMessage)
         val limited = matching.copy(indexIssue = IndexIssue.Limited)
-        val noMatches = empty.copy(results = empty.results.copy(providers = mapOf(calendar to limited)))
+        val noMatches = empty.copy(results = empty.results.copy(providers = mapOf(SearchSource.CALENDAR to limited)))
         assertEquals(R.string.search_no_matches, noMatches.layout().emptyMessage)
-        assertFalse(calendar in noMatches.headers())
-        val found = limited.copy(displayed = listOf(result(calendar)))
-        val ready = empty.copy(results = empty.results.copy(providers = mapOf(calendar to found)))
-        assertNull(ready.headers().getValue(calendar).issue)
-        assertTrue(ready.hasCurrentResults(calendar))
+        assertFalse(SearchSource.CALENDAR in noMatches.headers())
+        val found = limited.copy(displayed = listOf(result(SearchSource.CALENDAR)))
+        val ready = empty.copy(results = empty.results.copy(providers = mapOf(SearchSource.CALENDAR to found)))
+        assertNull(ready.headers().getValue(SearchSource.CALENDAR).issue)
+        assertTrue(ready.hasCurrentResults(SearchSource.CALENDAR))
         val failed = matching.copy(indexIssue = IndexIssue.Unavailable)
-        val warning = empty.copy(results = empty.results.copy(providers = mapOf(calendar to failed)))
-        assertEquals(IndexIssue.Unavailable, warning.headers().getValue(calendar).issue)
+        val warning = empty.copy(results = empty.results.copy(providers = mapOf(SearchSource.CALENDAR to failed)))
+        assertEquals(IndexIssue.Unavailable, warning.headers().getValue(SearchSource.CALENDAR).issue)
         assertNull(warning.layout().emptyMessage)
     }
 
     @Test
     fun pendingSourcesRetainResultsWithoutBecomingKeyboardTargets() {
-        val search = state(apps).withResult(apps, phase = SearchProviderPhase.Pending)
-        assertEquals(listOf(result(apps)), search.sources.getValue(apps).visible)
-        assertFalse(search.hasCurrentResults(apps))
+        val search = state(SearchSource.APPS).withResult(SearchSource.APPS, phase = SearchProviderPhase.Pending)
+        assertEquals(listOf(result(SearchSource.APPS)), search.sources.getValue(SearchSource.APPS).visible)
+        assertFalse(search.hasCurrentResults(SearchSource.APPS))
         assertNull(search.layout().emptyMessage)
     }
 
     @Test
     fun newPassiveFileAccessNoticeArrivesWithTheFirstWebResults() {
-        val web = SearchSource.WEB
-        val start = state(web, files).withoutAccess()
+        val start = state(SearchSource.WEB, SearchSource.FILES).withoutAccess()
         val configured = start.copy(
             preferences = start.preferences.copy(
                 searchServices = listOf(SearchService("web", "Web", SearchServiceDestination.Url("https://example.com/?q={query}"), enabled = true)),
@@ -286,9 +282,9 @@ class SearchSourceStatusTest {
         val home = configured.copy(input = SearchInput(), results = configured.results.copy(query = "")).prepareSections()
         val pending = configured.copy(resultsCurrent = false).prepareSections(home)
         assertTrue(pending.sections.sections.isEmpty())
-        val ready = configured.withResult(web).prepareSections(pending)
+        val ready = configured.withResult(SearchSource.WEB).prepareSections(pending)
         assertEquals(
-            setOf(files, web),
+            setOf(SearchSource.FILES, SearchSource.WEB),
             ready.sections.sections
                 .map { it.source }
                 .toSet(),
@@ -296,10 +292,10 @@ class SearchSourceStatusTest {
         assertEquals(
             SearchSectionAction.Access(SearchAccessAction.Configure),
             ready.sections.sections
-                .single { it.source == files }
+                .single { it.source == SearchSource.FILES }
                 .action,
         )
-        val explicit = pending.filtered(files).prepareSections(home)
+        val explicit = pending.filtered(SearchSource.FILES).prepareSections(home)
         assertEquals(
             SearchSectionAction.Access(SearchAccessAction.Configure),
             explicit.sections.sections
@@ -310,17 +306,19 @@ class SearchSourceStatusTest {
 
     @Test
     fun moreAddsTheChosenNumberOfRowsOnEveryTap() {
-        val source = SearchSource.SETTINGS
-        val results = List(90) { index -> result(source).copy(id = "setting:$index") }
-        val base = state(source)
+        val results = List(90) { index -> result(SearchSource.SETTINGS).copy(id = "setting:$index") }
+        val base = state(SearchSource.SETTINGS)
         val provider = SearchProviderSnapshot(SearchProviderPhase.Ready, results, origin = SearchResultOrigin("query", null))
         for (columns in 1..2) {
             for (rows in listOf(5, 10, 15, 20)) {
-                val preferences = base.preferences.copy(expandedResultLimit = rows, resultColumns = base.preferences.resultColumns.withColumns(source, columns))
-                var current = base.copy(preferences = preferences, results = base.results.copy(providers = mapOf(source to provider))).prepareSections()
+                val preferences = base.preferences.copy(
+                    expandedResultLimit = rows,
+                    resultColumns = base.preferences.resultColumns.withColumns(SearchSource.SETTINGS, columns),
+                )
+                var current = base.copy(preferences = preferences, results = base.results.copy(providers = mapOf(SearchSource.SETTINGS to provider))).prepareSections()
                 for (tap in 1..2) {
-                    current = current.copy(expansion = requireNotNull(current.expandSection(source))).prepareSections()
-                    val section = current.sections.sections.single { it.source == source }
+                    current = current.copy(expansion = requireNotNull(current.expandSection(SearchSource.SETTINGS))).prepareSections()
+                    val section = current.sections.sections.single { it.source == SearchSource.SETTINGS }
                     assertEquals(4 + tap * rows * columns, section.items.size)
                 }
             }
@@ -329,16 +327,15 @@ class SearchSourceStatusTest {
 
     @Test
     fun anExpandedSectionKeepsItsRowsAndActionUntilItsOwnResultsArrive() {
-        val source = SearchSource.SETTINGS
-        val settings = List(7) { index -> result(source).copy(id = "setting:$index") }
-        val original = state(apps, source).withResult(apps).let { state ->
+        val settings = List(7) { index -> result(SearchSource.SETTINGS).copy(id = "setting:$index") }
+        val original = state(SearchSource.APPS, SearchSource.SETTINGS).withResult(SearchSource.APPS).let { state ->
             val providers = state.results.providers + (
-                source to SearchProviderSnapshot(SearchProviderPhase.Ready, settings, origin = SearchResultOrigin("query", null))
+                SearchSource.SETTINGS to SearchProviderSnapshot(SearchProviderPhase.Ready, settings, origin = SearchResultOrigin("query", null))
             )
             state.copy(results = state.results.copy(providers = providers)).prepareSections()
         }
-        val expansion = requireNotNull(original.expandSection(source))
-        val legacyExpansion = SearchExpansion.restore(listOf("query", "query", "", source.name, "10"))
+        val expansion = requireNotNull(original.expandSection(SearchSource.SETTINGS))
+        val legacyExpansion = SearchExpansion.restore(listOf("query", "query", "", SearchSource.SETTINGS.name, "10"))
         assertEquals(expansion, legacyExpansion)
         val expanded = original.copy(expansion = SearchExpansion.restore(expansion.save())).prepareSections()
         val pending = expanded
@@ -347,29 +344,29 @@ class SearchSourceStatusTest {
                 results = expanded.results.copy(
                     query = "quer",
                     providers = expanded.results.providers + (
-                        source to expanded.results.providers
-                            .getValue(source)
+                        SearchSource.SETTINGS to expanded.results.providers
+                            .getValue(SearchSource.SETTINGS)
                             .copy(phase = SearchProviderPhase.Pending)
                     ),
                 ),
             ).let { it.copy(expansion = it.expansion?.withCurrentResults(it)).prepareSections() }
 
-        val pendingSection = pending.sections.sections.single { it.source == source }
+        val pendingSection = pending.sections.sections.single { it.source == SearchSource.SETTINGS }
         assertEquals(settings, pendingSection.items.map { it.result })
         assertEquals(SearchSectionAction.Collapse(enabled = false), pendingSection.action)
-        assertNull(pending.collapseSection(source))
-        assertFalse(pending.hasCurrentResults(source))
-        assertTrue(pending.hasCurrentResults(apps))
+        assertNull(pending.collapseSection(SearchSource.SETTINGS))
+        assertFalse(pending.hasCurrentResults(SearchSource.SETTINGS))
+        assertTrue(pending.hasCurrentResults(SearchSource.APPS))
 
         val completed = pending
             .copy(
                 results = pending.results.copy(
                     providers = pending.results.providers + (
-                        source to SearchProviderSnapshot(SearchProviderPhase.Ready, settings, origin = SearchResultOrigin("quer", null))
+                        SearchSource.SETTINGS to SearchProviderSnapshot(SearchProviderPhase.Ready, settings, origin = SearchResultOrigin("quer", null))
                     ),
                 ),
             ).let { it.copy(expansion = it.expansion?.withCurrentResults(it)).prepareSections() }
-        val completedSection = completed.sections.sections.single { it.source == source }
+        val completedSection = completed.sections.sections.single { it.source == SearchSource.SETTINGS }
         assertEquals(settings.take(4), completedSection.items.map { it.result })
         assertEquals(SearchSectionAction.More(enabled = true, canCollapse = false), completedSection.action)
     }
@@ -377,19 +374,19 @@ class SearchSourceStatusTest {
     @Test
     fun visibleFilesSupportEnterAndMoreWhileTheIndexRefreshes() {
         val results = List(8) { id ->
-            result(files).copy(id = "$id", action = ResultAction.OpenSharedFile("/storage/$id.txt", "text/plain"))
+            result(SearchSource.FILES).copy(id = "$id", action = ResultAction.OpenSharedFile("/storage/$id.txt", "text/plain"))
         }
         val provider = SearchProviderSnapshot(SearchProviderPhase.Ready, results, indexGeneration = 7)
         val status = SourceStatus(appsLoading = false, filesLoading = true, fileIndexGeneration = 7)
-        val search = state(files)
+        val search = state(SearchSource.FILES)
             .copy(
-                preferences = SearchPreferences(enabled = setOf(files), fileAccessMode = FileAccessMode.SHARED_STORAGE),
-                results = SearchState(query = "query", providers = mapOf(files to provider)),
+                preferences = SearchPreferences(enabled = setOf(SearchSource.FILES), fileAccessMode = FileAccessMode.SHARED_STORAGE),
+                results = SearchState(query = "query", providers = mapOf(SearchSource.FILES to provider)),
                 device = DeviceData(permissions = DevicePermissions(sharedStorage = true), status = status),
                 displayReady = true,
             ).prepareSections()
 
-        assertTrue(search.hasCurrentResults(files))
+        assertTrue(search.hasCurrentResults(SearchSource.FILES))
         assertEquals(results.first(), resultForKeyboardSelection(search, search, results.first()))
         assertEquals(
             SearchSectionAction.More(enabled = true, canCollapse = false),
@@ -397,24 +394,24 @@ class SearchSourceStatusTest {
                 .single()
                 .action,
         )
-        assertNotNull(search.expandSection(files))
+        assertNotNull(search.expandSection(SearchSource.FILES))
 
         val stale = listOf(
             search.withoutAccess(),
             search.copy(resultsCurrent = false),
             search.copy(device = search.device.copy(status = status.copy(fileIndexGeneration = 8))),
-            search.copy(results = search.results.copy(providers = mapOf(files to provider.copy(phase = SearchProviderPhase.Pending)))),
+            search.copy(results = search.results.copy(providers = mapOf(SearchSource.FILES to provider.copy(phase = SearchProviderPhase.Pending)))),
         )
         for (latest in stale) {
-            assertFalse(latest.hasCurrentResults(files))
+            assertFalse(latest.hasCurrentResults(SearchSource.FILES))
             assertNull(resultForKeyboardSelection(search, latest, results.first()))
-            assertNull(latest.prepareSections().expandSection(files))
+            assertNull(latest.prepareSections().expandSection(SearchSource.FILES))
         }
     }
 
     @Test
     fun displayedFilesShowParentPathsOnlyForDuplicateNames() {
-        val search = state(files).filtered(files)
+        val search = state(SearchSource.FILES).filtered(SearchSource.FILES)
 
         fun file(
             name: String,
@@ -423,7 +420,7 @@ class SearchSourceStatusTest {
             id = "$path/$name",
             title = name,
             subtitle = "",
-            source = files,
+            source = SearchSource.FILES,
             score = 1,
             action = ResultAction.OpenDocument("content://files/$path/$name", "text/plain"),
             details = SearchResultDetails.File(FileCategory.Other, parentPath = path),
@@ -431,7 +428,7 @@ class SearchSourceStatusTest {
         val results = listOf(file("invoice.txt", "Docs/North"), file("invoice.txt", "Docs/South"), file("notes.txt", "Docs/South"))
         val provider = SearchProviderSnapshot(SearchProviderPhase.Ready, results)
         val cards = search
-            .copy(results = search.results.copy(providers = mapOf(files to provider)))
+            .copy(results = search.results.copy(providers = mapOf(SearchSource.FILES to provider)))
             .layout()
             .sections
             .single()
@@ -442,23 +439,23 @@ class SearchSourceStatusTest {
 
     @Test
     fun fileLimitsKeepNormalResultsAndEmptyStateWhileSourceFailuresRemainVisible() {
-        val search = state(files)
+        val search = state(SearchSource.FILES)
         val limited = search.copy(device = search.device.copy(status = search.device.status.copy(filesError = IndexIssue.Limited)))
         val unavailable = search.copy(device = search.device.copy(status = search.device.status.copy(filesError = IndexIssue.Unavailable)))
-        for (empty in listOf(limited, limited.filtered(files))) {
+        for (empty in listOf(limited, limited.filtered(SearchSource.FILES))) {
             assertEquals(R.string.search_no_matches, empty.layout().emptyMessage)
-            assertFalse(files in empty.headers())
-            val found = empty.withResult(files)
-            assertNull(found.headers().getValue(files).issue)
-            assertTrue(found.hasCurrentResults(files))
+            assertFalse(SearchSource.FILES in empty.headers())
+            val found = empty.withResult(SearchSource.FILES)
+            assertNull(found.headers().getValue(SearchSource.FILES).issue)
+            assertTrue(found.hasCurrentResults(SearchSource.FILES))
         }
-        assertEquals(IndexIssue.Unavailable, unavailable.headers().getValue(files).issue)
+        assertEquals(IndexIssue.Unavailable, unavailable.headers().getValue(SearchSource.FILES).issue)
         assertEquals(
             IndexIssue.Unavailable,
             unavailable
-                .withResult(files)
+                .withResult(SearchSource.FILES)
                 .headers()
-                .getValue(files)
+                .getValue(SearchSource.FILES)
                 .issue,
         )
         assertEquals(
@@ -466,14 +463,14 @@ class SearchSourceStatusTest {
             limited
                 .withoutAccess()
                 .headers()
-                .getValue(files)
+                .getValue(SearchSource.FILES)
                 .accessAction,
         )
     }
 
     @Test
     fun anEmptyFileIndexIsPendingUntilItsScanFinishes() {
-        val search = state(files)
+        val search = state(SearchSource.FILES)
         val scanning = search.copy(device = search.device.copy(status = SourceStatus(appsLoading = false, filesLoading = true)))
         assertTrue(scanning.layout().showLoading)
         assertEquals(R.string.search_in_progress, scanning.layout().emptyMessage)
@@ -510,11 +507,4 @@ class SearchSourceStatusTest {
     private fun SearchUiState.headers(): Map<SearchSource, SearchGridItem.Header> = layout()
         .sectionLayouts(rankStartsAtStart = true)
         .associate { it.header.source to it.header }
-
-    private companion object {
-        val apps = SearchSource.APPS
-        val contacts = SearchSource.CONTACTS
-        val calendar = SearchSource.CALENDAR
-        val files = SearchSource.FILES
-    }
 }

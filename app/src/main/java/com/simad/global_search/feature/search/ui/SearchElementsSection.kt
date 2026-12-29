@@ -36,8 +36,6 @@ import com.simad.global_search.feature.search.ui.animations.LocalSearchTileRepla
 import com.simad.global_search.feature.search.ui.animations.SearchMotionLayer
 import com.simad.global_search.feature.search.ui.animations.SearchSectionMotion
 import com.simad.global_search.feature.search.ui.animations.searchSectionMotion
-import com.simad.global_search.feature.search.ui.layout.ResultHeaderHeight
-import com.simad.global_search.feature.search.ui.layout.ResultRowSpacing
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
 import com.simad.global_search.feature.search.ui.layout.SearchItemMeasurements
 import com.simad.global_search.feature.search.ui.layout.geometry
@@ -65,7 +63,7 @@ internal fun SearchSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = ResultHeaderHeight)
+            .heightIn(min = AppDimensions.SectionHeaderHeight)
             .padding(start = AppDimensions.CardInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -109,12 +107,11 @@ internal fun LazyGridScope.SearchElementsSection(
 ) {
     items(
         items = section.entries,
-        key = { it.key() },
-        contentType = { it.contentType() },
+        key = SearchGridItem::key,
+        contentType = SearchGridItem::contentType,
         span = { GridItemSpan(it.geometry().span) },
     ) { entry ->
-        val geometry = entry.geometry()
-        val spacing = with(measurements) { Modifier.measureSearchItem(entry, entry.key(), geometry) }
+        val spacing = with(measurements) { Modifier.measureSearchItem(entry, entry.key(), entry.geometry()) }
             .resultHover(entry.result?.id, onResultHover)
         when (entry) {
             is SearchGridItem.EmptyCells -> {
@@ -126,21 +123,19 @@ internal fun LazyGridScope.SearchElementsSection(
             }
 
             is SearchGridItem.Result, is SearchGridItem.Problem -> {
-                val result = entry as? SearchGridItem.Result
-                val tile = section.usesTiles
-                val app = tile && result?.value?.source == SearchSource.APPS
+                val app = section.usesTiles && entry.result?.source == SearchSource.APPS
                 val modifier = Modifier
                     .searchSectionMotion(
                         sectionMotion = motion,
                         scope = this,
                         entry = entry,
-                        priority = if (tile && result?.value?.id == motion.selectedId) 1f else 0f,
+                        priority = if (section.usesTiles && entry.result?.id == motion.selectedId) 1f else 0f,
                         layer = if (app) SearchMotionLayer.APP_TILE else SearchMotionLayer.RESULT,
-                        appEdge = result != null && result.value.id == section.appEdgeId,
+                        appEdge = entry is SearchGridItem.Result && entry.item.result.id == section.appEdgeId,
                     ).then(spacing)
-                val cell = if (tile && result != null) modifier.searchTileInset(result.column) else modifier
+                val cell = if (section.usesTiles && entry is SearchGridItem.Result) modifier.searchTileInset(entry.column) else modifier
                 Box(modifier = cell) {
-                    if (tile) {
+                    if (section.usesTiles) {
                         CompositionLocalProvider(LocalSearchTileReplacement provides { motion.pulseTileReplacement(entry.key()) }) {
                             content(entry, Modifier)
                         }
@@ -213,11 +208,10 @@ private fun Modifier.resultHover(
 private fun SearchSectionAction(
     action: SearchSectionActionSpec,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val color = if (action.enabled || action.pending) colors.primary else colors.onSurface.copy(alpha = 0.38f)
+    val color = if (action.enabled || action.pending) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Box(
         modifier = Modifier
-            .height(ResultHeaderHeight)
+            .height(AppDimensions.SectionHeaderHeight)
             .widthIn(min = AppDimensions.SectionActionWidth)
             .clip(CircleShape)
             .combinedClickable(
@@ -240,12 +234,12 @@ private fun SearchSectionAction(
 }
 
 internal fun Modifier.searchTileInset(column: Int): Modifier {
-    val step = (AppDimensions.IconTileGap - ResultRowSpacing) / AppGrid.COLUMNS
+    val step = (AppDimensions.IconTileGap - AppDimensions.ItemGap) / AppGrid.COLUMNS
     return padding(start = step * column, end = step * (AppGrid.COLUMNS - 1 - column))
 }
 
 private fun SearchGridItem.contentType(): Any? = when (this) {
-    is SearchGridItem.Result -> value.source
+    is SearchGridItem.Result -> item.result.source
     is SearchGridItem.Problem -> SearchSource.CALCULATOR
     is SearchGridItem.CalendarEvent -> "agenda_event"
     is SearchGridItem.Header -> "header"

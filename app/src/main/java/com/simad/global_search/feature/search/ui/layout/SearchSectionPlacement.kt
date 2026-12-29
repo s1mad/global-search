@@ -24,13 +24,12 @@ internal class SearchSectionLayout(
     val keyboardResults: List<SearchResult>
 
     init {
-        val results = section.items
         val events = if (section.source == SearchSource.CALENDAR) {
-            calendarRows(results, groupByDate = section.groupCalendarByDate)
+            calendarRows(section.items, groupByDate = section.groupCalendarByDate)
         } else {
             null
         }
-        keyboardResults = events?.map { it.value } ?: results.map { it.result }
+        keyboardResults = events?.map { it.item.result } ?: section.items.map { it.result }
         visualItems = placeRows(
             buildList {
                 if (showColumnSuggestion) add(SearchGridItem.ColumnSuggestion)
@@ -38,7 +37,7 @@ internal class SearchSectionLayout(
                 if (events != null) {
                     addAll(events)
                 } else {
-                    addResultRows(results, section.columns, rankStartsAtStart)
+                    addResultRows(section.items, section.columns, rankStartsAtStart)
                 }
                 section.calculationProblem?.let { add(SearchGridItem.Problem(it)) }
                 section.drafts.forEachIndexed { index, draft -> add(SearchGridItem.Draft(draft, index + 1)) }
@@ -174,19 +173,18 @@ internal fun SearchSections.sectionLayouts(
     placeRows: (SearchSection, List<SearchGridItem>) -> List<SearchGridItem> = { _, items -> items },
 ): List<SearchSectionLayout> = sections.mapIndexed { index, section ->
     val next = sections.getOrNull(index + 1)
-    val source = section.source
     SearchSectionLayout(
         header = SearchGridItem.Header(
-            source = source,
+            source = section.source,
             accessAction = (section.action as? SearchSectionAction.Access)?.action,
             issue = section.issue,
             hasMore = section.hasMore,
             expanded = section.expanded,
             sectionGapAbove = next != null && !next.collapseAtEnd,
         ),
-        footer = SearchGridItem.EndCollapse(source = source, sectionGapAbove = index > 0).takeIf { section.collapseAtEnd },
+        footer = SearchGridItem.EndCollapse(source = section.source, sectionGapAbove = index > 0).takeIf { section.collapseAtEnd },
         section = section,
-        showColumnSuggestion = source == suggestion,
+        showColumnSuggestion = section.source == suggestion,
         rankStartsAtStart = rankStartsAtStart,
         placeRows = { placeRows(section, it) },
     )

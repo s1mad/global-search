@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextIndent
@@ -46,7 +47,6 @@ import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.presentation.CalculationAnswerDisplay
 import com.simad.global_search.feature.search.ui.icons.SearchBadge
-import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.theme.AppDimensions
@@ -100,14 +100,13 @@ internal fun CalculationResponseSurface(
 ) {
     val draft = draftNumber != null
     val problem = response.problem != null
-    val colors = MaterialTheme.colorScheme
     val color by motionColorAsState(
         AnimationType.TEXT,
         targetValue = when {
-            problem -> colors.errorContainer
-            selected -> colors.primaryContainer
-            draft -> colors.surfaceContainerHigh
-            else -> colors.searchResultColor()
+            problem -> MaterialTheme.colorScheme.errorContainer
+            selected -> MaterialTheme.colorScheme.primaryContainer
+            draft -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> MaterialTheme.colorScheme.searchResultColor()
         },
         animationSpec = AppMotion.spatial(),
         label = "Calculation background",
@@ -115,9 +114,9 @@ internal fun CalculationResponseSurface(
     val contentColor by motionColorAsState(
         AnimationType.TEXT,
         targetValue = when {
-            problem -> colors.onErrorContainer
-            selected -> colors.onPrimaryContainer
-            else -> colors.onSurface
+            problem -> MaterialTheme.colorScheme.onErrorContainer
+            selected -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.onSurface
         },
         animationSpec = AppMotion.spatial(),
         label = "Calculation foreground",
@@ -148,7 +147,7 @@ internal fun CalculationResponseSurface(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = if (draft) lerp(colors.surfaceContainer, color, separation) else color,
+        color = if (draft) lerp(MaterialTheme.colorScheme.surfaceContainer, color, separation) else color,
         contentColor = contentColor,
     ) {
         if (!animated) {
@@ -175,9 +174,8 @@ private fun CalculationProblemContent(
     message: String,
     compact: Boolean,
 ) {
-    val typography = MaterialTheme.typography
     val height = if (compact) AppDimensions.CalculationDraftProblemHeight else AppDimensions.CalculationProblemHeight
-    val style = if (compact) typography.bodyMedium else typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+    val style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -201,14 +199,12 @@ private fun CalculationAnswerContent(
     selected: Boolean = false,
     onClick: (() -> Unit)?,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    val titleStyle = typography.bodyLarge.copy(
-        fontFamily = if (answer.monospaced) CalculatorFontFamily else typography.bodyLarge.fontFamily,
+    val titleStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontFamily = if (answer.monospaced) FontFamily.Monospace else MaterialTheme.typography.bodyLarge.fontFamily,
         fontWeight = FontWeight.Medium,
     )
-    val detailStyle = if (answer.monospaced) typography.bodyMedium.copy(fontFamily = CalculatorFontFamily) else typography.bodyMedium
-    val detailColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+    val detailStyle = if (answer.monospaced) MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace) else MaterialTheme.typography.bodyMedium
+    val detailColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -264,7 +260,7 @@ private fun CalculationAnswerContent(
             AppSymbol(
                 painter = painterResource(R.drawable.symbol_arrow_forward),
                 contentDescription = null,
-                tint = colors.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -278,19 +274,18 @@ private fun CopyFeedback(
     onCopy: (() -> Unit)?,
 ) {
     val description = if (copied) stringResource(R.string.copied) else copyDescription
-    val colors = MaterialTheme.colorScheme
     val container by motionColorAsState(
         AnimationType.TEXT,
-        targetValue = if (copied) colors.secondaryContainer else colors.surfaceContainer,
+        targetValue = if (copied) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         animationSpec = AppMotion.spatial(),
         label = "Copy background",
     )
     val foreground by motionColorAsState(
         AnimationType.TEXT,
         targetValue = when {
-            copied -> colors.onSecondaryContainer
-            selected -> colors.primary
-            else -> colors.onSurfaceVariant
+            copied -> MaterialTheme.colorScheme.onSecondaryContainer
+            selected -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         animationSpec = AppMotion.spatial(),
         label = "Copy foreground",
@@ -332,7 +327,7 @@ private fun CalculationAnswer(
 ) {
     val groups = remember(title) { GroupedNumber.matchEntire(title) }
     BoxWithConstraints {
-        val style = if (groups != null && titleStyle.fontFamily == CalculatorFontFamily) {
+        val style = if (groups != null && titleStyle.fontFamily == FontFamily.Monospace) {
             titleStyle.copy(
                 textIndent = groupedNumberIndent(
                     answer = title,

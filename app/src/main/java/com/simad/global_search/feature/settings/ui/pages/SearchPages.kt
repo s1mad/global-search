@@ -27,7 +27,7 @@ internal fun sourceOrderPage(): SettingsPage = listPage(SettingsSection.SOURCE_O
     settingsBlock(key = "orderHelp") { SettingsMessage(R.string.sources_order_help) }
     settingsBlock(key = SettingsSlot.SourceOrder.name, separated = true) {
         SettingsSourceOrder(
-            order = preferences.order,
+            order = state.preferences.order,
             onReorder = { onEvent(SettingsEvent.SourceOrder(it)) },
             onMove = { source, delta -> onEvent(SettingsEvent.MoveSource(source, delta)) },
         )
@@ -36,7 +36,7 @@ internal fun sourceOrderPage(): SettingsPage = listPage(SettingsSection.SOURCE_O
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.PRIORITIZE_CALCULATIONS.id),
             help = R.string.search_calculation_rank_help,
-            action = { SettingsElementAction.Switch(preferences.prioritizeCalculations) { enabled -> onEvent(SettingsEvent.PrioritizeCalculations(enabled = enabled)) } },
+            action = { SettingsElementAction.Switch(state.preferences.prioritizeCalculations) { enabled -> onEvent(SettingsEvent.PrioritizeCalculations(enabled = enabled)) } },
         )
     }
 }
@@ -47,10 +47,10 @@ internal fun appsPage(): SettingsPage = listPage(SettingsSection.APPS) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.APP_ROWS.id),
             help = R.string.search_app_rows_help,
-            subtitle = { preferences.appRows.toString() },
+            subtitle = { state.preferences.appRows.toString() },
             action = {
                 SettingsElementAction.Slider(
-                    value = preferences.appRows.toFloat(),
+                    value = state.preferences.appRows.toFloat(),
                     valueRange = AppGrid.MIN_ROWS.toFloat()..AppGrid.MAX_ROWS.toFloat(),
                     steps = AppGrid.MAX_ROWS - AppGrid.MIN_ROWS - 1,
                     onValueChange = { onEvent(SettingsEvent.AppRows(count = it.roundToInt())) },
@@ -67,10 +67,10 @@ internal fun SettingsListScope.webRows() {
     settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.WEB_ROWS.id),
-            subtitle = { preferences.webRows.toString() },
+            subtitle = { state.preferences.webRows.toString() },
             action = {
                 SettingsElementAction.Slider(
-                    value = preferences.webRows.toFloat(),
+                    value = state.preferences.webRows.toFloat(),
                     valueRange = AppGrid.MIN_ROWS.toFloat()..AppGrid.MAX_ROWS.toFloat(),
                     steps = AppGrid.MAX_ROWS - AppGrid.MIN_ROWS - 1,
                     onValueChange = { onEvent(SettingsEvent.WebRows(count = it.roundToInt())) },
@@ -87,7 +87,7 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.FUZZY.id),
             help = R.string.search_fuzzy_help,
-            subtitle = { stringResource(preferences.fuzzy.title) },
+            subtitle = { stringResource(state.preferences.fuzzy.title) },
         )
     }
     settingsHeading(R.string.settings_results_heading, separated = true)
@@ -96,11 +96,11 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.EXPANDED_RESULTS.id),
             help = R.string.search_result_limit_help,
-            subtitle = { pluralStringResource(R.plurals.expansion_rows, preferences.expandedResultLimit, preferences.expandedResultLimit) },
+            subtitle = { pluralStringResource(R.plurals.expansion_rows, state.preferences.expandedResultLimit, state.preferences.expandedResultLimit) },
         )
     }
     dynamicBlock { bindings ->
-        if (bindings.preferences.resultColumns.commonCount == null) {
+        if (bindings.state.preferences.resultColumns.commonCount == null) {
             settingsBlock(key = "mixedColumns", separated = true) {
                 SettingsMessage(R.string.column_mixed)
             }
@@ -111,7 +111,7 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
             this += SettingsRow(
                 item = SettingsCatalog.item(setting.id),
                 action = {
-                    SettingsElementAction.Radio(selected = preferences.resultColumns.commonCount == count) {
+                    SettingsElementAction.Radio(selected = state.preferences.resultColumns.commonCount == count) {
                         onEvent(SettingsEvent.AllColumns(count))
                     }
                 },
@@ -124,7 +124,7 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
             item = SettingsCatalog.item(SettingId.SEARCH_HISTORY.id),
             help = R.string.search_history_description,
             action = {
-                SettingsElementAction.Switch(preferences.historyEnabled) { enabled ->
+                SettingsElementAction.Switch(state.preferences.historyEnabled) { enabled ->
                     onEvent(SettingsEvent.History(enabled))
                 }
             },
@@ -139,7 +139,7 @@ internal fun searchPage(): SettingsPage = listPage(SettingsSection.SEARCH) {
             item = SettingsCatalog.item(SettingId.USAGE_RANKING.id),
             help = R.string.usage_ranking_description,
             action = {
-                SettingsElementAction.Switch(preferences.usageRanking) { enabled ->
+                SettingsElementAction.Switch(state.preferences.usageRanking) { enabled ->
                     onEvent(SettingsEvent.UsageRanking(enabled))
                 }
             },
@@ -156,7 +156,7 @@ internal fun expandedResultsPage(): SettingsPage = listPage(SettingsSection.EXPA
         ResultExpansion.options.forEach { limit ->
             this += SettingsRow(
                 item = SettingsCatalog.item("expanded:$limit"),
-                action = { SettingsElementAction.Radio(selected = preferences.expandedResultLimit == limit, onClick = { onEvent(SettingsEvent.ExpandedResultLimit(limit)) }) },
+                action = { SettingsElementAction.Radio(selected = state.preferences.expandedResultLimit == limit, onClick = { onEvent(SettingsEvent.ExpandedResultLimit(limit)) }) },
             )
         }
     }
@@ -180,7 +180,7 @@ internal fun settingsResultsPage(): SettingsPage = listPage(SettingsSection.SETT
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.SHOW_SETTINGS_ON_HOME.id),
             action = {
-                SettingsElementAction.Switch(preferences.showSettingsOnHome) { enabled ->
+                SettingsElementAction.Switch(state.preferences.showSettingsOnHome) { enabled ->
                     onEvent(SettingsEvent.ShowSettingsOnHome(enabled = enabled))
                 }
             },
@@ -196,7 +196,7 @@ internal fun languagesPage(): SettingsPage = listPage(SettingsSection.LANGUAGES)
             this += SettingsRow(
                 item = SettingsCatalog.item(SettingsSlot.Language.option(language)),
                 action = {
-                    SettingsElementAction.Switch(language in preferences.languages) { enabled ->
+                    SettingsElementAction.Switch(language in state.preferences.languages) { enabled ->
                         onEvent(SettingsEvent.Language(language = language, enabled = enabled))
                     }
                 },
@@ -210,7 +210,7 @@ internal fun fuzzyPage(): SettingsPage = listPage(SettingsSection.FUZZY) {
         FuzzyMode.entries.forEach { mode ->
             this += SettingsRow(
                 item = SettingsCatalog.item(SettingsSlot.FuzzyMode.option(mode)),
-                action = { SettingsElementAction.Radio(selected = preferences.fuzzy == mode, onClick = { onEvent(SettingsEvent.Fuzzy(mode)) }) },
+                action = { SettingsElementAction.Radio(selected = state.preferences.fuzzy == mode, onClick = { onEvent(SettingsEvent.Fuzzy(mode)) }) },
             )
         }
     }

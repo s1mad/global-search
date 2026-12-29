@@ -287,13 +287,12 @@ class SearchServiceSettingsTest {
             }
             """.trimIndent()
         val stored = PreferencesCodec.readSettings(old)
-        val preferences = stored.preferences
-        assertEquals(listOf("app"), preferences.searchServices.map { it.id })
-        assertEquals(listOf("old", "GOOGLE"), preferences.previousSearchServices.map { it.id })
-        assertEquals(2, preferences.webRows)
-        val edited = SettingsChanges.apply(preferences, SettingsEvent.ForgetService("old"))
+        assertEquals(listOf("app"), stored.preferences.searchServices.map { it.id })
+        assertEquals(listOf("old", "GOOGLE"), stored.preferences.previousSearchServices.map { it.id })
+        assertEquals(2, stored.preferences.webRows)
+        val edited = SettingsChanges.apply(stored.preferences, SettingsEvent.ForgetService("old"))
         val source = (stored.format as SettingsFormat.Patch).document
-        val written = PreferencesCodec.patchSettings(source, previous = preferences, current = edited)
+        val written = PreferencesCodec.patchSettings(source, previous = stored.preferences, current = edited)
         assertTrue("futureOption" in written)
         assertEquals(edited, PreferencesCodec.decodeSettings(PreferencesCodec.encodeDocument(written)))
     }
@@ -315,8 +314,14 @@ class SearchServiceSettingsTest {
     fun movingAndEditingServicesCarriesUnknownFieldsAcrossCollections() {
         val original = serviceDocument(3)
         val stored = PreferencesCodec.readSettings(original.toString())
-        val start = stored.preferences
-        val renamed = SettingsChanges.apply(start, SettingsEvent.SaveService(start.searchServices.single().copy(title = "Renamed")))
+        val renamed = SettingsChanges.apply(
+            stored.preferences,
+            SettingsEvent.SaveService(
+                stored.preferences.searchServices
+                    .single()
+                    .copy(title = "Renamed"),
+            ),
+        )
         val restored = SettingsChanges.apply(renamed, SettingsEvent.RestoreService("disabled"))
         val edited = SettingsChanges.apply(restored, SettingsEvent.RemoveService("active"))
         val updated = stored.patch(edited)

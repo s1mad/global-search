@@ -39,7 +39,7 @@ internal fun SettingsImport.Ready.neededAccess(permissions: DevicePermissions): 
             add(ImportedAccessItem.Source(SearchSource.FILES))
         }
     }
-    return items.takeIf { it.isNotEmpty() }?.let { ImportedAccess(it) }
+    return items.takeIf { it.isNotEmpty() }?.let(::ImportedAccess)
 }
 
 internal val SettingsImport.Ready.importableFolders: List<String>

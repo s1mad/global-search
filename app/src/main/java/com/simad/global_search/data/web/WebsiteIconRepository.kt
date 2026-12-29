@@ -99,7 +99,7 @@ internal fun <T : Any> trackWebsiteIcons(
                 .mapNotNull { (destination, origin) ->
                     icons[origin]?.let { destination to it }
                 }.toMap()
-        }.distinctUntilChanged().collect { send(it) }
+        }.distinctUntilChanged().collect(::send)
     }
 
     preferences.map(WebsiteIconConfiguration::from).distinctUntilChanged().collect { configured ->

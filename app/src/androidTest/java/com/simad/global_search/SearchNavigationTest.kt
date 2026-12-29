@@ -45,18 +45,13 @@ class SearchNavigationTest {
     }
 
     @get:Rule val compose = createEmptyComposeRule()
-    private val instrument
-        get() = InstrumentationRegistry.getInstrumentation()
-
-    private val context
-        get() = instrument.targetContext
+    private val instrument = InstrumentationRegistry.getInstrumentation()
 
     private lateinit var activity: SearchWindowActivity
     private val input
         get() = compose.onNode(hasSetTextAction())
 
     private val verticalGrid = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)
-    private val settingsEntry = globalSearchSettingsCard
 
     @Before
     fun launch() {
@@ -70,7 +65,7 @@ class SearchNavigationTest {
 
     private fun launchSearch(query: String = "") = instrument.startActivitySync(
         Intent(
-            context,
+            instrument.targetContext,
             SearchWindowActivity::class.java,
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
@@ -94,8 +89,6 @@ class SearchNavigationTest {
         )
     }
 
-    private fun openSettings() = compose.openGlobalSearchSettings()
-
     @Test
     fun hiddenHomeSettingsCanBeOpenedByPullingAndSearching() {
         val historyPage = compose.onNodeWithText("Search & results")
@@ -106,7 +99,7 @@ class SearchNavigationTest {
             toggle.assertIsDisplayed()
         }
 
-        openSettings()
+        compose.openGlobalSearchSettings()
         openSearchPreferences()
         val slider = compose.onNode(
             hasContentDescription(activity.getString(R.string.settings_app_rows)) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
@@ -137,7 +130,7 @@ class SearchNavigationTest {
             toggle.assertIsOff()
             repeat(3) { compose.onNodeWithContentDescription("Back").performClick() }
             currentInput("")
-            compose.onNode(settingsEntry).assertDoesNotExist()
+            compose.onNode(globalSearchSettingsCard).assertDoesNotExist()
             dragResults(distance = -60)
             historyPage.assertDoesNotExist()
             currentInput("")
@@ -158,14 +151,14 @@ class SearchNavigationTest {
             compose.onNodeWithContentDescription("Back").performClick()
             currentInput("")
             input.performTextReplacement("app settings")
-            val settingsResult = compose.onNode(settingsEntry)
+            val settingsResult = compose.onNode(globalSearchSettingsCard)
             compose.waitUntil(5000) { settingsResult.isDisplayed() }
             settingsResult.performClick()
             historyPage.assertIsDisplayed()
         } finally {
             if (!runCatching { historyPage.isDisplayed() }.getOrDefault(false)) {
                 activity = instrument.startActivitySync(
-                    Intent(context, SearchWindowActivity::class.java)
+                    Intent(instrument.targetContext, SearchWindowActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                         .setAction(SearchManager.INTENT_ACTION_SEARCH_SETTINGS),
                 ) as SearchWindowActivity

@@ -35,8 +35,6 @@ internal object SettingsCatalog {
             val title = item.title.resolve(context)
             return item.context?.let { context.getString(R.string.settings_search_context_and_title, it.resolve(context), title) } ?: title
         }
-
-        val aliases get() = item.aliases
     }
 
     val home = SearchItem(SettingsSection.MAIN, SettingsItem(SettingId.MAIN.id, settingsText(R.string.settings_result_type)))
@@ -157,7 +155,7 @@ internal object SettingsCatalog {
             SettingsSection.SERVICE_CATALOG to buildList {
                 add(SettingsItem("service_website", settingsText(R.string.add_search_service)))
                 add(SettingsItem("service_app", settingsText(R.string.add_app_search_service)))
-                SearchServiceCatalog.services.mapTo(this) { serviceItem(it) }
+                SearchServiceCatalog.services.mapTo(this, ::serviceItem)
             },
             SettingsSection.PREVIOUS_SERVICES to emptyList(),
             SettingsSection.MATH to buildList {

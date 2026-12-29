@@ -67,12 +67,11 @@ internal fun AppIcon(
         SearchAppIcon(modifier = modifier.size(size).clip(shape))
         return
     }
-    val iconGeneration = LocalIconGeneration.current
     val icon by
         produceState(
             AppIcons.cached(component)?.asImageBitmap(),
             component,
-            iconGeneration,
+            LocalIconGeneration.current,
         ) {
             value = withContext(Dispatchers.IO) {
                 AppIcons
@@ -110,11 +109,10 @@ internal fun AppIconArtwork(
 
 @Composable
 private fun SearchAppIcon(modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Box(modifier = modifier.background(colors.primaryContainer)) {
+    Box(modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer)) {
         GlobalSearchMark(
             modifier = Modifier.fillMaxSize().scale(ADAPTIVE_LAYER_SIZE / VISIBLE_ICON_SIZE),
-            tint = colors.onPrimaryContainer,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
 }

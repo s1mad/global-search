@@ -46,14 +46,13 @@ object SearchEngine {
                         CoroutineStart.DEFAULT
                     },
                 ) {
-                    val source = provider.source
                     try {
                         provider.updates(request).distinctUntilChanged().collect { update ->
                             emission.withLock {
-                                val showSection = update.results.isNotEmpty() || source == SearchSource.APPS ||
-                                    results.providers[source]?.displayed != null
+                                val showSection = update.results.isNotEmpty() || provider.source == SearchSource.APPS ||
+                                    results.providers[provider.source]?.displayed != null
                                 publish(
-                                    source = source,
+                                    source = provider.source,
                                     snapshot = SearchProviderSnapshot(
                                         phase = SearchProviderPhase.Ready,
                                         displayed = update.results.takeIf { showSection },
@@ -66,16 +65,16 @@ object SearchEngine {
                             }
                         }
                         emission.withLock {
-                            if (results.providers[source]?.phase == SearchProviderPhase.Pending) {
-                                publish(source, SearchProviderSnapshot(SearchProviderPhase.Ready, origin = origin))
+                            if (results.providers[provider.source]?.phase == SearchProviderPhase.Pending) {
+                                publish(provider.source, SearchProviderSnapshot(SearchProviderPhase.Ready, origin = origin))
                             }
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
                         emission.withLock {
-                            val ready = results.providers[source]?.takeIf { it.phase == SearchProviderPhase.Ready }
-                            publish(source, ready?.copy(phase = SearchProviderPhase.Failed, analysis = null) ?: SearchProviderSnapshot(SearchProviderPhase.Failed))
+                            val ready = results.providers[provider.source]?.takeIf { it.phase == SearchProviderPhase.Ready }
+                            publish(provider.source, ready?.copy(phase = SearchProviderPhase.Failed, analysis = null) ?: SearchProviderSnapshot(SearchProviderPhase.Failed))
                         }
                     }
                 }

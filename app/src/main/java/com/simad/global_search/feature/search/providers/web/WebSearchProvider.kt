@@ -48,20 +48,20 @@ class WebSearchProvider
         private fun action(
             service: SearchService,
             query: String,
-        ): ResultAction? = when (val target = service.destination) {
+        ): ResultAction? = when (service.destination) {
             is SearchServiceDestination.App -> {
-                target.componentId
+                service.destination.componentId
                     ?.let(ComponentName::unflattenFromString)
                     ?.let { ResultAction.CopyAndOpenApp(component = it, text = query) }
             }
 
             is SearchServiceDestination.Assistant -> {
-                ResultAction.OpenAssistant(assistant = target, text = query)
+                ResultAction.OpenAssistant(assistant = service.destination, text = query)
             }
 
             is SearchServiceDestination.Url -> {
-                val url = target.template.replace("{query}", Uri.encode(query))
-                when (target.kind) {
+                val url = service.destination.template.replace("{query}", Uri.encode(query))
+                when (service.destination.kind) {
                     SearchUrlKind.RUSTORE -> ResultAction.SearchRuStore(url = url, packageName = query.trim().takeIf(AndroidPackageName::matches))
                     SearchUrlKind.PLAY_STORE -> ResultAction.OpenUrl(url = url, preferredPackage = "com.android.vending".takeIf { Uri.parse(url).host == "play.google.com" })
                     SearchUrlKind.WEBSITE -> ResultAction.OpenUrl(url = url)

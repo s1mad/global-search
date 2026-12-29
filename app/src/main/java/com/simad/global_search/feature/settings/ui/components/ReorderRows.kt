@@ -224,7 +224,6 @@ internal fun <T : Any> ReorderRows(
                         var menuOpen by remember { mutableStateOf(false) }
                         var focused by remember { mutableStateOf(false) }
                         val description = stringResource(R.string.reorder_item, label(id))
-                        val colors = MaterialTheme.colorScheme
                         val handleShape = RoundedCornerShape(AppDimensions.BadgeCorner)
                         val handleInteraction = if (ids.size > 1) {
                             Modifier
@@ -239,7 +238,7 @@ internal fun <T : Any> ReorderRows(
                                 .size(handleSize)
                                 .testTag("reorder_handle")
                                 .clip(handleShape)
-                                .background(if (focused) colors.primary else colors.primaryContainer)
+                                .background(if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer)
                                 .then(
                                     if (viewport != null) Modifier.onGloballyPositioned { handleCoordinates = it } else Modifier,
                                 ).pointerInput(id, viewport, gap) {
@@ -279,7 +278,7 @@ internal fun <T : Any> ReorderRows(
                             AppSymbol(
                                 painter = painterResource(R.drawable.symbol_drag_handle),
                                 contentDescription = null,
-                                tint = if (focused) colors.onPrimary else colors.onPrimaryContainer,
+                                tint = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                             val menuInset = AppDimensions.SettingsGroupGap / 2
                             DropdownMenuPopup(

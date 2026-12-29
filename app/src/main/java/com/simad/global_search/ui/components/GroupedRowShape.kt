@@ -18,11 +18,10 @@ internal fun animatedGroupedRowShape(
 ): RoundedCornerShape {
     if (!animationsEnabled(type)) return shape
     val density = LocalDensity.current
-    val size = Size.Zero
 
     fun CornerSize.dpValue() = with(density) {
         toPx(
-            size,
+            Size.Zero,
             density,
         ).toDp()
     }

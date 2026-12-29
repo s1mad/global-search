@@ -27,9 +27,8 @@ internal fun resultForKeyboardSelection(
     latest: SearchUiState,
     result: SearchResult,
 ): SearchResult? {
-    val source = result.source
-    val currentSource = latest.sources[source] ?: return null
-    if (displayedState.sources[source]?.current != true || displayedState.session() != latest.session() ||
+    val currentSource = latest.sources[result.source] ?: return null
+    if (displayedState.sources[result.source]?.current != true || displayedState.session() != latest.session() ||
         !currentSource.current
     ) {
         return null
@@ -43,65 +42,65 @@ internal fun actionForSelection(
     selection: SearchResultSelection,
     preferences: SearchPreferences,
 ): ResultAction? {
-    val (result, choice) = selection
-    return when (choice) {
+    return when (selection.choice) {
         ResultChoice.Default -> {
-            val action = result.action
-            val conversion = result.conversion
-            if (action is ResultAction.Copy && conversion != null) {
-                conversion.copyAction(action.conversionSide ?: ConversionSide.TO)
+            val conversion = selection.result.conversion
+            if (selection.result.action is ResultAction.Copy && conversion != null) {
+                conversion.copyAction(selection.result.action.conversionSide ?: ConversionSide.TO)
             } else {
-                action.takeUnless { it == ResultAction.None }
+                selection.result.action.takeUnless { it == ResultAction.None }
             }
         }
 
         is ResultChoice.CopyConversion -> {
-            result.conversion?.copyAction(choice.side)
+            selection.result.conversion?.copyAction(selection.choice.side)
         }
 
         ResultChoice.CopyFileLocation -> {
-            if (result.source != SearchSource.FILES) return null
-            val location = when (val file = result.action) {
-                is ResultAction.OpenSharedFile -> file.path
-                is ResultAction.OpenDocument -> file.uri
+            if (selection.result.source != SearchSource.FILES) return null
+            val location = when (selection.result.action) {
+                is ResultAction.OpenSharedFile -> selection.result.action.path
+                is ResultAction.OpenDocument -> selection.result.action.uri
                 else -> return null
             }
             ResultAction.Copy(location)
         }
 
         ResultChoice.CopyFileExcerpt -> {
-            if (result.source != SearchSource.FILES) return null
-            ResultAction.Copy(result.fileExcerpt ?: return null)
+            if (selection.result.source != SearchSource.FILES) return null
+            ResultAction.Copy(
+                selection.result.file
+                    ?.excerpt
+                    ?.text ?: return null,
+            )
         }
 
         is ResultChoice.CopyContactNumber -> {
-            if (result.source != SearchSource.CONTACTS) return null
-            val menu = result.action as? ResultAction.ContactMenu
-            val numbers = result.contactNumbers()
-            val number = numbers.firstOrNull { it.copyText == choice.number } ?: return null
+            if (selection.result.source != SearchSource.CONTACTS) return null
+            val menu = selection.result.action as? ResultAction.ContactMenu
+            val number = selection.result.contactNumbers().firstOrNull { it.copyText == selection.choice.number } ?: return null
             ResultAction.CopyContactNumber(text = number.copyText, requiresAccess = menu?.requiresAccess ?: true)
         }
 
         is ResultChoice.Browser -> {
-            val original = result.action as? ResultAction.OpenUrl ?: return null
-            ResultAction.OpenUrlInBrowser(url = original.url, packageName = choice.packageName)
+            val original = selection.result.action as? ResultAction.OpenUrl ?: return null
+            ResultAction.OpenUrlInBrowser(url = original.url, packageName = selection.choice.packageName)
         }
 
         is ResultChoice.Contact -> {
-            val menu = result.action as? ResultAction.ContactMenu ?: return null
-            val messenger = choice.channel.messenger
-            if (!preferences.contactActions || choice.number !in menu.numbers || !menu.allows(choice.channel) ||
-                (messenger != null && messenger !in preferences.contactMessengers)
+            val menu = selection.result.action as? ResultAction.ContactMenu ?: return null
+            if (!preferences.contactActions || selection.choice.number !in menu.numbers || !menu.allows(selection.choice.channel) ||
+                (selection.choice.channel.messenger != null && selection.choice.channel.messenger !in preferences.contactMessengers)
             ) {
                 return null
             }
-            ResultAction.OpenContactChannel(number = choice.number, channel = choice.channel, requiresAccess = menu.requiresAccess)
+            ResultAction.OpenContactChannel(number = selection.choice.number, channel = selection.choice.channel, requiresAccess = menu.requiresAccess)
         }
 
         is ResultChoice.DialNumber -> {
-            val dial = result.action as? ResultAction.Dial ?: return null
-            if (choice.number !in dial.numbers) return null
-            dial.copy(numbers = listOf(choice.number))
+            val dial = selection.result.action as? ResultAction.Dial ?: return null
+            if (selection.choice.number !in dial.numbers) return null
+            dial.copy(numbers = listOf(selection.choice.number))
         }
     }
 }
@@ -123,9 +122,8 @@ internal fun changeConversion(
     val from = if (swap) conversion.to.unit else choice?.unit?.takeIf { choice.side == ConversionSide.FROM } ?: conversion.from.unit
     val to = if (swap) conversion.from.unit else choice?.unit?.takeIf { choice.side == ConversionSide.TO } ?: conversion.to.unit
     if (from == to) return null
-    val dimension = conversion.dimension
-    if (dimension != null && choice != null && choice.unit !in UnitConverter.choices(dimension)) return null
-    if (dimension == null && (choice != null && QuickCurrency.entries.none { it.name == choice.unit })) return null
+    if (conversion.dimension != null && choice != null && choice.unit !in UnitConverter.choices(conversion.dimension)) return null
+    if (conversion.dimension == null && (choice != null && QuickCurrency.entries.none { it.name == choice.unit })) return null
     val amount = (if (swap) conversion.displayedValue(ConversionSide.TO).amount ?: conversion.from.amount else conversion.from.amount) ?: return null
     val expression = "${ConversionInput.explicitAmount(amount)} $from in $to"
     return if (input.parsed.source != null) "${input.text.substringBefore(':')}: $expression" else expression

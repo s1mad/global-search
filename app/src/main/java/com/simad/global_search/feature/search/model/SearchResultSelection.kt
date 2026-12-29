@@ -25,5 +25,3 @@ internal sealed interface ResultChoice {
 
     data class DialNumber(val number: String) : ResultChoice
 }
-
-internal fun SearchResult.selection(choice: ResultChoice = ResultChoice.Default) = SearchResultSelection(result = this, choice = choice)

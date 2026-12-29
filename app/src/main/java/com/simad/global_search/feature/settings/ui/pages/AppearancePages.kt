@@ -22,7 +22,7 @@ internal fun appearancePage(): SettingsPage = listPage(SettingsSection.APPEARANC
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.HAND.id),
             action = {
-                SettingsElementAction.Switch(preferences.leftHanded) { enabled ->
+                SettingsElementAction.Switch(state.preferences.leftHanded) { enabled ->
                     onEvent(SettingsEvent.LeftHanded(enabled))
                 }
             },
@@ -32,12 +32,11 @@ internal fun appearancePage(): SettingsPage = listPage(SettingsSection.APPEARANC
         SettingsCatalog.item(SettingsSlot.ThemeMode.option(mode))
     }
     settingsBlock(key = SettingsSlot.ThemeMode.name, separated = true, targets = themes.values.toList()) {
-        ThemeChoices(options = themes, selected = preferences.appearance) { onEvent(SettingsEvent.Theme(it)) }
+        ThemeChoices(options = themes, selected = state.preferences.appearance) { onEvent(SettingsEvent.Theme(it)) }
     }
-    val palettes = SettingsCatalog.palettes
     settingsHeading(R.string.color_palette, separated = true)
-    settingsBlock(key = SettingsSlot.ThemeColors.name, targets = palettes.values.toList()) {
-        AppearanceColors(options = palettes, selected = preferences.palette.effective()) { onEvent(SettingsEvent.Palette(it)) }
+    settingsBlock(key = SettingsSlot.ThemeColors.name, targets = SettingsCatalog.palettes.values.toList()) {
+        AppearanceColors(options = SettingsCatalog.palettes, selected = state.preferences.palette.effective()) { onEvent(SettingsEvent.Palette(it)) }
     }
     settingsBlock(key = SettingsSlot.IconPreview.name, separated = true) {
         SettingsIconPreview(iconSize = state.iconSize.toInt(), cornerRadius = state.iconCornerRadius)
@@ -84,7 +83,7 @@ internal fun appearancePage(): SettingsPage = listPage(SettingsSection.APPEARANC
             subtitle = {
                 stringResource(R.string.icon_defaults, IconCorners.DEFAULT_SIZE, IconCorners.DEFAULT_RADIUS.toString())
             },
-            action = { SettingsElementAction.Chevron { onResetIconsClick() } },
+            action = { SettingsElementAction.Chevron(onClick = onResetIconsClick) },
         )
     }
     animationSettings()

@@ -32,7 +32,7 @@ class SmsContactDirectoryTest {
         )
         directory.updateAccess(true)
         val snapshots = mutableListOf<SmsContactNames?>()
-        backgroundScope.launch { directory.entries.collect { snapshots.add(it) } }
+        backgroundScope.launch { directory.entries.collect(snapshots::add) }
         runCurrent()
         assertEquals(listOf<SmsContactNames?>(null), snapshots)
 
@@ -62,7 +62,7 @@ class SmsContactDirectoryTest {
         )
         directory.updateAccess(true)
         val snapshots = mutableListOf<SmsContactNames?>()
-        backgroundScope.launch { directory.entries.collect { snapshots.add(it) } }
+        backgroundScope.launch { directory.entries.collect(snapshots::add) }
         advanceTimeBy(500)
         assertEquals(1, reads)
         assertEquals(listOf<SmsContactNames?>(null), snapshots)
@@ -96,7 +96,7 @@ class SmsContactDirectoryTest {
         )
         directory.updateAccess(true)
         val snapshots = mutableListOf<SmsContactNames?>()
-        backgroundScope.launch { directory.entries.collect { snapshots.add(it) } }
+        backgroundScope.launch { directory.entries.collect(snapshots::add) }
         runCurrent()
         val withoutNames = listOf(null, SmsContactNames.Empty)
         assertEquals(withoutNames, snapshots)
@@ -129,7 +129,7 @@ class SmsContactDirectoryTest {
         )
         directory.updateAccess(true)
         val snapshots = mutableListOf<SmsContactNames?>()
-        val search = backgroundScope.launch { directory.entries.collect { snapshots.add(it) } }
+        val search = backgroundScope.launch { directory.entries.collect(snapshots::add) }
         advanceTimeBy(183_001)
         assertEquals(listOf(null, SmsContactNames.Empty), snapshots)
         val expected = listOf(0L, 1_000L, 3_000L, 7_000L, 15_000L, 31_000L, 63_000L, 123_000L, 183_000L)

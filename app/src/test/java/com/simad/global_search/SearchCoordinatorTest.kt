@@ -51,7 +51,7 @@ class SearchCoordinatorTest {
     @Test
     fun explicitSourceRunsOnlyThatSourceAndPreservesThePayload() = runTest {
         val coordinator = SearchCoordinator(
-            SearchSource.entries.map { provider(it) }.toSet(),
+            SearchSource.entries.map(::provider).toSet(),
             StandardTestDispatcher(testScheduler),
         )
         val states = coordinator
@@ -81,7 +81,7 @@ class SearchCoordinatorTest {
     @Test
     fun calculatorIncludesOnlyEnabledConversionSources() = runTest {
         val coordinator = SearchCoordinator(
-            SearchSource.entries.map { provider(it) }.toSet(),
+            SearchSource.entries.map(::provider).toSet(),
             StandardTestDispatcher(testScheduler),
         )
         val input = SearchInput.start("calc: 20 cm in m")
@@ -120,7 +120,7 @@ class SearchCoordinatorTest {
     @Test
     fun disabledOrdinaryPrefixStaysScopedWithoutRunningOtherProviders() = runTest {
         val coordinator = SearchCoordinator(
-            SearchSource.entries.map { provider(it) }.toSet(),
+            SearchSource.entries.map(::provider).toSet(),
             StandardTestDispatcher(testScheduler),
         )
         val enabled = setOf(
@@ -149,7 +149,7 @@ class SearchCoordinatorTest {
     @Test
     fun disabledProtectedPrefixStaysScopedWithoutRunningOtherProviders() = runTest {
         val coordinator = SearchCoordinator(
-            SearchSource.entries.map { provider(it) }.toSet(),
+            SearchSource.entries.map(::provider).toSet(),
             StandardTestDispatcher(testScheduler),
         )
         val enabled = setOf(
@@ -324,7 +324,7 @@ class SearchCoordinatorTest {
         }
         runCurrent()
         for (query in listOf("first edit", "second edit", "new")) {
-            input.value = input.value.changeQuery(query)
+            input.value = SearchInput.start(query)
             runCurrent()
         }
         advanceTimeBy(100)
@@ -367,7 +367,7 @@ class SearchCoordinatorTest {
                 .single()
                 .title,
         )
-        input.value = input.value.changeQuery("new")
+        input.value = SearchInput.start("new")
         runCurrent()
         assertTrue(SearchSource.FILES in states.last().pendingSources)
         assertFalse(SearchSource.FILES in states.last().sections)

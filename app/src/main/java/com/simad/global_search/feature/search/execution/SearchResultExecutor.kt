@@ -45,8 +45,8 @@ internal sealed interface ExecutionResult {
 
 internal class SearchResultExecutor(
     private val context: Context,
-    private val resolveContactChannels: (ResultAction.ContactMenu) -> Map<ContactChannel, List<ContactChoice>> = { context.contactChannels(it) },
-    private val resolveContactLaunch: (ContactChannel, ContactNumber) -> ContactLaunch? = { channel, number -> context.contactLaunch(channel, number) },
+    private val resolveContactChannels: (ResultAction.ContactMenu) -> Map<ContactChannel, List<ContactChoice>> = context::contactChannels,
+    private val resolveContactLaunch: (ContactChannel, ContactNumber) -> ContactLaunch? = context::contactLaunch,
     private val canReadFolder: (String) -> Boolean = { root ->
         context.contentResolver.persistedUriPermissions.any { it.isReadPermission && it.uri.toString() == root }
     },
@@ -80,7 +80,7 @@ internal class SearchResultExecutor(
     fun execute(
         result: SearchResult,
         action: ResultAction = result.action,
-    ): ExecutionResult = missingAccess(result.action)?.let { ExecutionResult.NeedsAccess(it) } ?: executeAvailable(result, action)
+    ): ExecutionResult = missingAccess(result.action)?.let(ExecutionResult::NeedsAccess) ?: executeAvailable(result, action)
 
     private fun executeAvailable(
         result: SearchResult,
@@ -118,17 +118,16 @@ internal class SearchResultExecutor(
             }
 
             is ResultAction.OpenAssistant -> {
-                val assistant = action.assistant
                 val share = Intent(Intent.ACTION_SEND)
-                    .setPackage(assistant.packageName)
+                    .setPackage(action.assistant.packageName)
                     .setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, action.text)
-                if (assistant.shareText && context.packageManager.resolveActivity(share, 0) != null && tryOpen(share)) {
+                if (action.assistant.shareText && context.packageManager.resolveActivity(share, 0) != null && tryOpen(share)) {
                     ExecutionResult.Opened()
                 } else {
-                    val launch = context.packageManager.getLaunchIntentForPackage(assistant.packageName)
+                    val launch = context.packageManager.getLaunchIntentForPackage(action.assistant.packageName)
                     if (launch == null || !tryOpen(launch)) {
-                        context.startExternalActivity(browserSearchIntent(context = context, uri = assistant.website.toUri()))
+                        context.startExternalActivity(browserSearchIntent(context = context, uri = action.assistant.website.toUri()))
                     }
                     copyServiceQuery(result.title, action.text)
                     ExecutionResult.Opened()
@@ -245,7 +244,7 @@ internal class SearchResultExecutor(
         }
         ExecutionResult.Failed(message)
     } catch (_: SecurityException) {
-        missingAccess(result.action)?.let { ExecutionResult.NeedsAccess(it) } ?: ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
+        missingAccess(result.action)?.let(ExecutionResult::NeedsAccess) ?: ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
     } catch (_: IOException) {
         ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
     } catch (_: IllegalArgumentException) {

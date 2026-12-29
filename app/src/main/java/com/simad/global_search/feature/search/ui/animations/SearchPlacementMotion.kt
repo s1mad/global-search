@@ -102,7 +102,7 @@ internal fun searchPlacementLayout(
         }.mapTo(mutableSetOf(), keyOf),
     tiles = entries
         .filterIsInstance<SearchGridItem.Result>()
-        .filter { it.value.source == SearchSource.APPS || it.value.source == SearchSource.WEB }
+        .filter { it.item.result.source == SearchSource.APPS || it.item.result.source == SearchSource.WEB }
         .mapTo(mutableSetOf(), keyOf),
     expansionCounts = sections.associate { it.section.source to it.section.expansionCount },
     contentInsets = with(density) {
@@ -124,7 +124,6 @@ internal class SearchPlacementMotion(
     private val stiffness: Float,
 ) {
     val token = Any()
-    private val collapse: Boolean get() = collapsingSource != null
     private val reflowFrequency = sqrt(stiffness)
     private val spring = Animatable(Offset(1f, 0f), Offset.VectorConverter)
     private val blockedSpring = Animatable(Offset(1f, 0f), Offset.VectorConverter)
@@ -231,11 +230,11 @@ internal class SearchPlacementMotion(
 
     private var initialViewport: Set<Any>? = null
 
-    fun isEnteringViewport(key: Any): Boolean = !collapse && !finished &&
+    fun isEnteringViewport(key: Any): Boolean = collapsingSource == null && !finished &&
         (key in newPlacement.cards || key in newPlacement.headings) && wasOutsideViewport(key) &&
         initialViewport?.contains(key) != false
 
-    fun returnsOnCollapse(key: Any): Boolean = collapse && key in newPlacement.cards && wasOutsideViewport(key)
+    fun returnsOnCollapse(key: Any): Boolean = collapsingSource != null && key in newPlacement.cards && wasOutsideViewport(key)
 
     fun acceptsViewportArrival(
         key: Any,
@@ -247,7 +246,7 @@ internal class SearchPlacementMotion(
     }
 
     fun updateDestination(placement: SearchPlacementLayout) {
-        if (!collapse || running || newPlacement == placement) return
+        if (collapsingSource == null || running || newPlacement == placement) return
         newPlacement = placement
         departingItems = departuresFor(placement)
         measuredLayout = null
@@ -265,13 +264,11 @@ internal class SearchPlacementMotion(
         val current = currentSlots(layout)
         val slots = collisionSlots ?: current.mapValues { (key, slot) -> newPlacement.collisionBounds(key, slot) }.also { collisionSlots = it }
         val cards = if (positioned) slots.mapValues { (key, slot) -> slot.offsetBy(offset(key)) } else slots
-        val stillPainted = visibility.state::paints
-        val blockers = blockerKeys.filter { it in newPlacement.headings || stillPainted(it) }
+        val blockers = blockerKeys.filter { it in newPlacement.headings || visibility.state.paints(it) }
         val pinned = pinnedRects.mapNotNull { (key, rect) ->
-            if (stillPainted(key)) key to newPlacement.collisionBounds(key, rect) else null
+            if (visibility.state.paints(key)) key to newPlacement.collisionBounds(key, rect) else null
         }
-        val departures = departingItems.filterKeys(stillPainted).values
-        val sections = newPlacement.sectionByKey
+        val departures = departingItems.filterKeys(visibility.state::paints).values
         val groups = lazy(LazyThreadSafetyMode.NONE) { visibility.revealGroups(layout, this) }
         return SearchRevealSpace(groups) { key ->
             val slot = slots[key] ?: return@SearchRevealSpace false
@@ -288,7 +285,7 @@ internal class SearchPlacementMotion(
                 if (slot.bottom <= target.top && card.bottom > blocker.top) return@SearchRevealSpace false
                 if (slot.top >= target.bottom && card.top < blocker.bottom) return@SearchRevealSpace false
             }
-            departures.none { old -> old.rect.overlaps(card) && (old.rect != card || old.section != sections[key]) }
+            departures.none { old -> old.rect.overlaps(card) && (old.rect != card || old.section != newPlacement.sectionByKey[key]) }
         }
     }
 
@@ -373,7 +370,7 @@ internal class SearchPlacementMotion(
         val section = newPlacement.sectionByKey[key]
         val attached = attachedSectionOffsets[section]
         if (wasOutsideViewport(key)) {
-            if (!collapse) return attached
+            if (collapsingSource == null) return attached
             if (section == collapsingSource) return collapsePreviewOffset
         }
         return itemOffsets[key] ?: sectionOffsets[section] ?: attached
@@ -435,7 +432,7 @@ internal class SearchPlacementMotion(
     ): Map<SearchSource, SearchReflowDisplacement> = buildMap {
         var precedingHeading: SearchReflowDisplacement? = null
         for (section in newPlacement.firstKeyBySection.keys) {
-            val retainedOnCollapse = !collapse || section in oldPlacement.firstKeyBySection
+            val retainedOnCollapse = collapsingSource == null || section in oldPlacement.firstKeyBySection
             if (section != collapsingSource && retainedOnCollapse && section !in anchored) {
                 precedingHeading?.takeIf { it.startsAboveTarget }?.let { put(section, it) }
             }

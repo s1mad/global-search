@@ -25,12 +25,11 @@ internal data class SearchSourceSnapshot(
 )
 
 internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnapshot> {
-    val filter = sourceFilter
     val enabled = preferences.enabled.filter { source ->
-        (filter == null || filter in preferences.enabled) && filter.includesSearchSource(source)
+        (results.sourceFilter == null || results.sourceFilter in preferences.enabled) && results.sourceFilter.includesSearchSource(source)
     }
     val fileMode = device.permissions.fileSearchMode(preferences)
-    return (enabled + listOfNotNull(filter)).associateWith { source ->
+    return (enabled + listOfNotNull(results.sourceFilter)).associateWith { source ->
         val provider = results.providers[source]
         val indexGeneration = when (source) {
             SearchSource.FILES -> device.status.fileIndexGeneration
@@ -42,17 +41,17 @@ internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnap
         val isEnabled = source in preferences.enabled
         val participatesOnHome = source == SearchSource.CALENDAR && preferences.calendarWidgetEnabled
         val accessAction = when {
-            !canSearch && filter == source -> SearchAccessAction.Configure
+            !canSearch && results.sourceFilter == source -> SearchAccessAction.Configure
             !canSearch && isEnabled && (input.text.isNotBlank() || participatesOnHome) -> SearchAccessAction.Configure
-            canSearch && !isEnabled && filter == source -> SearchAccessAction.Enable
+            canSearch && !isEnabled && results.sourceFilter == source -> SearchAccessAction.Enable
             else -> null
         }
         val visible = if (isEnabled && matchesIndex) {
             provider?.displayed?.filter { result ->
                 when (source) {
-                    SearchSource.CONTACTS -> device.permissions.contacts || when (val action = result.action) {
-                        is ResultAction.ContactMenu -> !action.requiresAccess
-                        is ResultAction.Dial -> !action.requiresAccess
+                    SearchSource.CONTACTS -> device.permissions.contacts || when (result.action) {
+                        is ResultAction.ContactMenu -> !result.action.requiresAccess
+                        is ResultAction.Dial -> !result.action.requiresAccess
                         else -> false
                     }
 
@@ -60,10 +59,19 @@ internal fun SearchUiState.sourceSnapshots(): Map<SearchSource, SearchSourceSnap
 
                     SearchSource.SMS -> canSearch && (result.sms?.contactName == null || device.permissions.contacts)
 
-                    SearchSource.FILES -> canSearch && when (val action = result.action) {
-                        is ResultAction.OpenSharedFile -> fileMode == FileAccessMode.SHARED_STORAGE
-                        is ResultAction.OpenDocument -> action.root == null || (action.root in preferences.folders && action.root in device.permissions.readableFolders)
-                        else -> true
+                    SearchSource.FILES -> canSearch && when (result.action) {
+                        is ResultAction.OpenSharedFile -> {
+                            fileMode == FileAccessMode.SHARED_STORAGE
+                        }
+
+                        is ResultAction.OpenDocument -> {
+                            result.action.root == null ||
+                                (result.action.root in preferences.folders && result.action.root in device.permissions.readableFolders)
+                        }
+
+                        else -> {
+                            true
+                        }
                     }
 
                     else -> true

@@ -25,9 +25,6 @@ internal data class SearchUiState(
     val websiteIcons: Map<SearchServiceDestination, Bitmap> = emptyMap(),
     val inputRevision: Long = 0,
 ) {
-    val sourceFilter: SearchSource?
-        get() = results.sourceFilter
-
     internal val sources: Map<SearchSource, SearchSourceSnapshot> by lazy { sourceSnapshots() }
 
     fun prepareSections(previous: SearchUiState? = null): SearchUiState = copy(
@@ -58,7 +55,7 @@ internal data class SearchUiState(
 
     val appsReadyForInitialDisplay: Boolean
         get() = SearchSource.APPS !in preferences.enabled ||
-            (sourceFilter != null && sourceFilter != SearchSource.APPS) ||
+            (results.sourceFilter != null && results.sourceFilter != SearchSource.APPS) ||
             (resultsCurrent && SearchSource.APPS !in results.pendingSources)
 }
 

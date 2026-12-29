@@ -46,7 +46,6 @@ internal fun SettingsImportAccessPage(
     onBack: () -> Unit,
     onRequest: (ImportedAccessItem) -> Unit,
 ) {
-    val context = LocalContext.current
     SettingsPageLayout(title = stringResource(R.string.import_access_title), onBack = onBack, inputPage = true) {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -56,7 +55,7 @@ internal fun SettingsImportAccessPage(
             items(access.items.size) { index ->
                 val item = access.items[index]
                 val label = when (item) {
-                    is ImportedAccessItem.Folder -> SelectedFolder(item.uri, false, index + 1).label(context)
+                    is ImportedAccessItem.Folder -> SelectedFolder(item.uri, false, index + 1).label(LocalContext.current)
                     is ImportedAccessItem.Source -> stringResource(if (item.source == SearchSource.FILES) R.string.file_access_shared else item.source.title)
                 }
                 val granted = when (item) {

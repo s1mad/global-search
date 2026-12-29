@@ -87,8 +87,7 @@ private fun AliasEditor(
         mutableStateOf(draft.fields.lastOrNull { it.text.isBlank() }?.id)
     }
     var requestedFocus by remember(app.component) { mutableStateOf(focusedId) }
-    val receivingInput = LocalScreenReceivingInput.current
-    val active = LocalScreenActive.current || receivingInput
+    val active = LocalScreenActive.current || LocalScreenReceivingInput.current
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
 

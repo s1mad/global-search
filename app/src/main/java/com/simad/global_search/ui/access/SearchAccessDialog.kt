@@ -61,7 +61,7 @@ internal fun SearchAccessDialog(
         InfoDialog(
             title = stringResource(R.string.search_access_title, sourceLabel),
             text = body,
-            dismiss = { onDismiss() },
+            dismiss = onDismiss,
             actions = actions,
             overKeyboard = true,
             onDismissAccepted = { onAccept(AccessAction.Close) },

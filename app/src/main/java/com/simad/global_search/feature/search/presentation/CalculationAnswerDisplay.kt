@@ -15,14 +15,13 @@ internal data class CalculationAnswerDisplay(
 )
 
 internal fun SearchResult.answerDisplay(copyFeedback: CopiedResult?): CalculationAnswerDisplay {
-    val math = calculation
     val copy = action as? ResultAction.Copy
     return CalculationAnswerDisplay(
         title = title.replace("; ", "\n"),
-        fraction = math?.fraction?.let { formatCalculationValue(it).replace("; ", "\n") },
-        scientific = if (math == null) null else copy?.text?.let(::scientificCalculationValue),
-        subtitle = subtitle.takeIf { it.isNotBlank() && it != math?.fraction },
-        monospaced = math != null,
+        fraction = calculation?.fraction?.let { formatCalculationValue(it).replace("; ", "\n") },
+        scientific = if (calculation == null) null else copy?.text?.let(::scientificCalculationValue),
+        subtitle = subtitle.takeIf { it.isNotBlank() && it != calculation?.fraction },
+        monospaced = calculation != null,
         copied = copy?.let { copyFeedback?.matches(id = id, text = it.text) == true },
     )
 }

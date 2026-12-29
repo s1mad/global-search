@@ -151,10 +151,9 @@ private fun AppearanceChoice(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val color by motionColorAsState(
         AnimationType.APPEARANCE,
-        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainer,
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         animationSpec = tween(220),
         label = "appearanceChoiceColor",
     )
@@ -173,7 +172,7 @@ private fun AppearanceChoice(
         ),
         shape = shape,
         color = color,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         content = content,
     )
 }

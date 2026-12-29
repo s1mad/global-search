@@ -89,10 +89,9 @@ private fun SettingsRow.Content(
     bindings: SettingsBindings,
     shape: SettingsElementShape,
 ) {
-    val id = target?.id
     val label = title.resolve(LocalContext.current)
-    val highlight = id?.let { settingsTargetHighlight(it) }
-    val modifier = id?.let { Modifier.settingsTarget(it) } ?: Modifier
+    val highlight = target?.id?.let { settingsTargetHighlight(it) }
+    val modifier = target?.id?.let { Modifier.settingsTarget(it) } ?: Modifier
     SettingsElement(
         title = label,
         subtitle = subtitle(bindings),

@@ -153,8 +153,7 @@ class AppsRepository
             catalogReady.await()
             mutex.withLock {
                 try {
-                    val manager = context.packageManager
-                    val launchables = launchableApps(manager)
+                    val launchables = launchableApps(context.packageManager)
                     val locales = context.resources.configuration.locales
                     val systemTags = (0 until locales.size()).map {
                         locales[it].toLanguageTag()
@@ -163,14 +162,13 @@ class AppsRepository
                     val entries = launchables
                         .map { info ->
                             currentCoroutineContext().ensureActive()
-                            val activity = info.activityInfo
                             AppEntry(
                                 component = ComponentName(
-                                    activity.packageName,
-                                    activity.name,
+                                    info.activityInfo.packageName,
+                                    info.activityInfo.name,
                                 ),
-                                label = info.loadLabel(manager).toString(),
-                                localeLabels = localizedLabels(activity, searchLocales),
+                                label = info.loadLabel(context.packageManager).toString(),
+                                localeLabels = localizedLabels(info.activityInfo, searchLocales),
                             )
                         }.distinctBy { it.component }
                         .sortedBy { it.label.lowercase(Locale.ROOT) }
@@ -193,10 +191,9 @@ class AppsRepository
 
             return try {
                 val packageContext = context.createPackageContext(activity.packageName, 0)
-                val baseConfiguration = packageContext.resources.configuration
                 locales
                     .mapNotNull { (tag, locale) ->
-                        val configuration = Configuration(baseConfiguration).apply { setLocale(locale) }
+                        val configuration = Configuration(packageContext.resources.configuration).apply { setLocale(locale) }
                         try {
                             tag to packageContext.createConfigurationContext(configuration).resources.getString(labelId)
                         } catch (_: Resources.NotFoundException) {

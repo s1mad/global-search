@@ -74,21 +74,20 @@ private fun SearchServiceIcon(
     appIcon: ImageBitmap? = null,
     websiteIcon: Bitmap? = null,
 ) {
-    val (brand, component) = artwork
     when {
-        component != null -> {
+        artwork.component != null -> {
             if (appIcon != null) {
                 AppIconArtwork(bitmap = appIcon, size = size, modifier = modifier, shape = shape)
             } else {
-                key(component) {
-                    AppIcon(component = component, size = size, modifier = modifier, shape = shape)
+                key(artwork.component) {
+                    AppIcon(component = artwork.component, size = size, modifier = modifier, shape = shape)
                 }
             }
         }
 
-        brand != null -> {
+        artwork.brand != null -> {
             Image(
-                painter = painterResource(brand.image),
+                painter = painterResource(artwork.brand.image),
                 contentDescription = null,
                 modifier = modifier.size(size).clip(shape),
             )
@@ -96,12 +95,11 @@ private fun SearchServiceIcon(
 
         else -> {
             val label = artwork.label(LocalConfiguration.current.locales[0].language)
-            val colors = MaterialTheme.colorScheme
             Surface(
                 modifier = modifier,
                 shape = shape,
-                color = if (settingsBadge) colors.primaryContainer else artwork.background(colors),
-                contentColor = if (settingsBadge) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                color = if (settingsBadge) MaterialTheme.colorScheme.primaryContainer else artwork.background(MaterialTheme.colorScheme),
+                contentColor = if (settingsBadge) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             ) {
                 Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
                     when {

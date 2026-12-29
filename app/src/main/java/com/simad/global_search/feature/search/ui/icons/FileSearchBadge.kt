@@ -42,7 +42,6 @@ internal fun FileSearchBadge(
         return
     }
     val height = scaledIconSize(AppDimensions.FileFormatHeight, AppDimensions.FileFormatHeightLimit)
-    val density = LocalDensity.current
     Column(
         modifier = Modifier.padding(vertical = AppDimensions.FileBadgeInset),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -55,7 +54,6 @@ internal fun FileSearchBadge(
             size = AppDimensions.FileTypeIconSize,
             maximum = AppDimensions.FileTypeIconLimit,
         )
-        val colors = MaterialTheme.colorScheme
         Surface(
             modifier = Modifier
                 .weight(AppDimensions.FileFormatHeight.value, fill = false)
@@ -63,8 +61,8 @@ internal fun FileSearchBadge(
                 .height(height)
                 .clearAndSetSemantics {},
             shape = CircleShape,
-            color = colors.primary,
-            contentColor = colors.onPrimary,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
         ) {
             Box(contentAlignment = Alignment.Center) {
                 AnimatedText(
@@ -73,7 +71,7 @@ internal fun FileSearchBadge(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 1.2.em, letterSpacing = 0.sp),
-                    autoSize = with(density) {
+                    autoSize = with(LocalDensity.current) {
                         TextAutoSize.StepBased(
                             minFontSize = 7.dp.toSp(),
                             maxFontSize = 10

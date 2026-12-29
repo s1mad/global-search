@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,11 +55,8 @@ import com.simad.global_search.ui.theme.animateLayoutSize
 import kotlin.math.roundToInt
 
 private val FieldIconInset = 4.dp
-private val FieldIconSize = AppDimensions.ActionMinHeight
-private val FieldContentInset = AppDimensions.ScreenInset
-private val FieldMinimumHeight = AppDimensions.SearchFieldHeight
 
-internal val SearchStyledTextFieldShape = RoundedCornerShape(FieldMinimumHeight / 2)
+internal val SearchStyledTextFieldShape = RoundedCornerShape(AppDimensions.SearchFieldHeight / 2)
 
 @Composable
 internal fun SearchStyledTextField(
@@ -84,7 +82,6 @@ internal fun SearchStyledTextField(
     errorMessage: String? = null,
     interactionSource: MutableInteractionSource? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
     val textLayout = remember { mutableStateOf<TextLayoutResult?>(null) }
     val scroll = rememberScrollState()
     BasicTextField(
@@ -99,13 +96,13 @@ internal fun SearchStyledTextField(
         interactionSource = interactionSource,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        textStyle = textStyle.copy(color = colors.onSurface),
+        textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurface),
         singleLine = singleLine,
         maxLines = maxLines,
         onTextLayout = {
             if (animatedHeightAlignment != null && !singleLine && !horizontalScroll) textLayout.value = it
         },
-        cursorBrush = SolidColor(colors.primary),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { input ->
             SearchTextFieldDecoration(
                 empty = value.text.isEmpty(),
@@ -118,7 +115,7 @@ internal fun SearchStyledTextField(
                             AppSymbol(
                                 painter = painterResource(R.drawable.symbol_close),
                                 contentDescription = closeDescription,
-                                tint = colors.onSurfaceVariant,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -159,7 +156,6 @@ internal fun SearchStyledTextField(
     animatedHeightAlignment: Alignment? = null,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
 ) {
-    val colors = MaterialTheme.colorScheme
     val textLayout = remember { mutableStateOf<TextLayoutResult?>(null) }
     val scroll = rememberScrollState()
     val multiline = !horizontalScroll
@@ -174,12 +170,12 @@ internal fun SearchStyledTextField(
             .then(if (state.text.isNotEmpty()) Modifier.semantics { contentDescription = placeholder } else Modifier),
         keyboardOptions = keyboardOptions,
         onKeyboardAction = { onKeyboardAction() },
-        textStyle = textStyle.copy(color = colors.onSurface),
+        textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurface),
         lineLimits = lineLimits,
         onTextLayout = { getResult ->
             if (animatedHeightAlignment != null && multiline) textLayout.value = getResult()
         },
-        cursorBrush = SolidColor(colors.primary),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorator = { input ->
             SearchTextFieldDecoration(
                 empty = state.text.isEmpty(),
@@ -222,7 +218,6 @@ private fun SearchTextFieldDecoration(
     inputModifier: Modifier,
     input: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val compact = label == null && !multiline
     val iconPlacement = if (compact) Alignment.CenterVertically else iconAlignment
     val verticalInset = when {
@@ -231,15 +226,15 @@ private fun SearchTextFieldDecoration(
         }
 
         label == null && textStyle.lineHeight.isSp -> {
-            val firstLine = remember(textLayout) { derivedStateOf { textLayout.value?.getLineBottom(0) } }
+            val firstLine by remember(textLayout) { derivedStateOf { textLayout.value?.getLineBottom(0) } }
             with(LocalDensity.current) {
-                val lineHeight = firstLine.value?.toDp() ?: textStyle.lineHeight.toDp()
-                ((FieldMinimumHeight - lineHeight) / 2).coerceIn(0.dp, FieldContentInset)
+                val lineHeight = firstLine?.toDp() ?: textStyle.lineHeight.toDp()
+                ((AppDimensions.SearchFieldHeight - lineHeight) / 2).coerceIn(0.dp, AppDimensions.ScreenInset)
             }
         }
 
         else -> {
-            FieldContentInset
+            AppDimensions.ScreenInset
         }
     }
     val resize = if (animatedHeightAlignment == null) {
@@ -253,8 +248,8 @@ private fun SearchTextFieldDecoration(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (errorMessage == null) colors.surfaceContainer else colors.errorContainer)
-            .heightIn(min = FieldMinimumHeight),
+            .background(if (errorMessage == null) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.errorContainer)
+            .heightIn(min = AppDimensions.SearchFieldHeight),
         verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top,
     ) {
         if (leadingIcon != null) {
@@ -266,8 +261,8 @@ private fun SearchTextFieldDecoration(
             modifier = Modifier
                 .weight(1f)
                 .padding(
-                    start = if (leadingIcon == null) FieldContentInset else FieldIconInset,
-                    end = if (hasTrailingIcon) FieldIconInset else FieldContentInset,
+                    start = if (leadingIcon == null) AppDimensions.ScreenInset else FieldIconInset,
+                    end = if (hasTrailingIcon) FieldIconInset else AppDimensions.ScreenInset,
                     top = verticalInset,
                     bottom = verticalInset,
                 ).then(resize),
@@ -275,7 +270,7 @@ private fun SearchTextFieldDecoration(
         ) {
             if (label == null) {
                 if (empty) {
-                    AnimatedText(text = placeholder, maxLines = 1, style = textStyle, color = colors.onSurfaceVariant)
+                    AnimatedText(text = placeholder, maxLines = 1, style = textStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box(
                     modifier = inputModifier,
@@ -283,10 +278,10 @@ private fun SearchTextFieldDecoration(
                 ) { input() }
             } else {
                 Column {
-                    AnimatedText(text = label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    AnimatedText(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Box {
                         if (empty && placeholder.isNotEmpty()) {
-                            AnimatedText(text = placeholder, maxLines = 1, style = textStyle, color = colors.onSurfaceVariant)
+                            AnimatedText(text = placeholder, maxLines = 1, style = textStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         input()
                     }
@@ -300,7 +295,7 @@ private fun SearchTextFieldDecoration(
                         top = FieldIconInset,
                         bottom = FieldIconInset,
                         end = FieldIconInset,
-                    ).size(FieldIconSize),
+                    ).size(AppDimensions.ActionMinHeight),
             )
         }
     }

@@ -69,7 +69,6 @@ private fun EmptyNoticeContent(
     @StringRes message: Int,
     modifier: Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
     val iconSize = scaledIconSize(AppDimensions.SearchEmptyIconSize, AppDimensions.SearchEmptyHeight)
     Column(
         modifier = modifier.fillMaxWidth().heightIn(min = AppDimensions.SearchEmptyHeight).padding(horizontal = AppDimensions.ScreenInset),
@@ -80,20 +79,19 @@ private fun EmptyNoticeContent(
             painter = painterResource(if (message == R.string.search_in_progress) R.drawable.symbol_playlist_search else R.drawable.symbol_playlist_remove),
             contentDescription = null,
             modifier = Modifier.size(iconSize),
-            tint = colors.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val text = stringResource(message)
-        val style = MaterialTheme.typography.bodyLarge
         ResultTextSpacing(
             title = text,
-            titleStyle = style,
+            titleStyle = MaterialTheme.typography.bodyLarge,
             availableHeight = AppDimensions.SearchEmptyHeight - AppDimensions.SearchEmptyContentGap - iconSize,
         ) { tight ->
             AnimatedText(
                 text = text,
                 modifier = if (message == R.string.search_in_progress) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = style.withCompactLineSpacing(tight),
-                color = colors.onSurface,
+                style = MaterialTheme.typography.bodyLarge.withCompactLineSpacing(tight),
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
         }

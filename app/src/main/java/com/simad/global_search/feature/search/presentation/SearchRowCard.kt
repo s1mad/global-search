@@ -86,9 +86,8 @@ internal fun SearchResult.fileCard(
             .takeIf { title.lastIndexOf('.') in 1 until title.lastIndex }
             ?.uppercase(Locale.ROOT),
     )
-    val excerpt = fileExcerpt
     val path = file?.parentPath?.takeIf { showPath && it.isNotBlank() }
-    val subtitle = path ?: excerpt?.takeIf(String::isNotBlank)
+    val subtitle = path ?: file?.excerpt?.text?.takeIf(String::isNotBlank)
     return SearchRowCard(
         title = SearchCardText.Plain(title),
         subtitle = path?.let(SearchCardText::FilePath) ?: subtitle?.let(SearchCardText::Plain),
@@ -100,7 +99,7 @@ internal fun SearchResult.fileCard(
             options = buildList {
                 add(searchMenuChoice(R.string.open_file, R.drawable.symbol_open_in_new, ResultChoice.Default))
                 add(searchMenuChoice(location, R.drawable.symbol_content_copy, ResultChoice.CopyFileLocation))
-                if (excerpt != null) add(searchMenuChoice(R.string.copy_file_excerpt, R.drawable.symbol_article, ResultChoice.CopyFileExcerpt))
+                if (file?.excerpt != null) add(searchMenuChoice(R.string.copy_file_excerpt, R.drawable.symbol_article, ResultChoice.CopyFileExcerpt))
             },
         ),
     )
@@ -109,7 +108,7 @@ internal fun SearchResult.fileCard(
 internal fun SearchResult.contactCard(copied: Boolean): SearchRowCard {
     val contact = action as? ResultAction.ContactMenu
     val numbers = contactNumbers()
-    val phone = numbers.singleOrNull()?.let { SearchCardText.Phone(it) }
+    val phone = numbers.singleOrNull()?.let(SearchCardText::Phone)
     val literal = contact?.requiresAccess == false
     val messagesOnly = contact?.messagesOnly == true
     val call = SearchRowBadge.Icon(R.drawable.symbol_call)
@@ -154,7 +153,7 @@ internal fun SearchResult.contactCard(copied: Boolean): SearchRowCard {
     )
 }
 
-internal fun SearchResult.contactNumbers(): List<ContactNumber> = when (val action = action) {
+internal fun SearchResult.contactNumbers(): List<ContactNumber> = when (action) {
     is ResultAction.ContactMenu -> action.numbers
     is ResultAction.Dial -> action.numbers.mapNotNull { ContactNumber.from(display = it) }
     else -> emptyList()

@@ -41,19 +41,16 @@ internal fun ServiceEditor(
     onSave: (SearchService) -> Unit,
     onRemove: () -> Unit,
 ) {
-    val service = draft.original
-    val target = draft.target
-    val opensApp = draft.opensApp
     val language = LocalConfiguration.current.locales[0].language
     val result = draft.service
     val title = stringResource(
         when {
-            opensApp -> R.string.copy_and_open_app
-            service != null -> R.string.search_service_editor
+            draft.opensApp -> R.string.copy_and_open_app
+            draft.original != null -> R.string.search_service_editor
             else -> R.string.add_search_service
         },
     )
-    val help = when (target) {
+    val help = when (draft.target) {
         is SearchServiceDestination.App -> R.string.copy_and_open_app_help
         SearchServiceDestination.Assistant.CHATGPT -> R.string.chatgpt_service_help
         SearchServiceDestination.Assistant.CLAUDE -> R.string.claude_service_help
@@ -75,7 +72,7 @@ internal fun ServiceEditor(
                 .verticalScroll(rememberScrollState(), reverseScrolling = true),
             verticalArrangement = Arrangement.spacedBy(AppDimensions.SettingsGroupGap, Alignment.Bottom),
         ) {
-            val problem = if (target is SearchServiceDestination.Url) draft.urlProblem else null
+            val problem = if (draft.target is SearchServiceDestination.Url) draft.urlProblem else null
             val message = when (problem?.error) {
                 WebTemplates.Error.LENGTH -> stringResource(R.string.search_service_url_length, SearchService.MAX_TEMPLATE_LENGTH)
                 WebTemplates.Error.SCHEME -> stringResource(R.string.search_service_url_scheme)
@@ -86,7 +83,7 @@ internal fun ServiceEditor(
                 WebTemplates.Error.SPACES -> stringResource(R.string.search_service_url_spaces)
                 null -> null
             }
-            if (target is SearchServiceDestination.Url) {
+            if (draft.target is SearchServiceDestination.Url) {
                 val offerHttps = draft.httpsAlternative != null
                 val action = when {
                     problem?.correction != null -> R.string.search_service_url_encode_spaces
@@ -98,7 +95,7 @@ internal fun ServiceEditor(
                     primary = action?.let { AdviceAction(stringResource(it), draft::correctUrl) },
                 )
             }
-            if (opensApp) {
+            if (draft.opensApp) {
                 SettingsElement(
                     title = stringResource(R.string.choose_search_app),
                     subtitle = selectedApp?.titleFor(language),
@@ -114,7 +111,7 @@ internal fun ServiceEditor(
                     keyboardOptions = KeyboardOptions.Default,
                 )
             }
-            if (target is SearchServiceDestination.Url) {
+            if (draft.target is SearchServiceDestination.Url) {
                 SettingsTextField(
                     value = draft.url,
                     errorMessage = message,
@@ -126,7 +123,7 @@ internal fun ServiceEditor(
             }
         }
         SettingsActions(
-            secondary = if (service != null) stringResource(R.string.remove_search_service) else null,
+            secondary = if (draft.original != null) stringResource(R.string.remove_search_service) else null,
             primary = stringResource(R.string.save_search_service),
             primaryEnabled = result.valid,
             onSecondary = { draft.confirmDelete = true },
@@ -135,7 +132,7 @@ internal fun ServiceEditor(
             minHeight = AppDimensions.ServiceEditorActionHeight,
         )
     }
-    if (draft.confirmDelete && service != null) {
+    if (draft.confirmDelete && draft.original != null) {
         InfoDialog(
             title = stringResource(R.string.remove_search_service),
             text = stringResource(R.string.remove_search_service_message, originalApp?.titleFor(language) ?: draft.initialName),

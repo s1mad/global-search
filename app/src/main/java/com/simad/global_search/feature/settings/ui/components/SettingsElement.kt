@@ -109,15 +109,24 @@ internal enum class SettingsElementShape {
     }
 }
 
-internal fun SettingsElementShape.toComposeShape(): RoundedCornerShape {
-    val outer = AppDimensions.GroupOuterCorner
-    val inner = AppDimensions.GroupInnerCorner
-    return when (this) {
-        SettingsElementShape.Single -> RoundedCornerShape(outer)
-        SettingsElementShape.TopEdge -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
-        SettingsElementShape.Middle -> RoundedCornerShape(inner)
-        SettingsElementShape.BottomEdge -> RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
-    }
+internal fun SettingsElementShape.toComposeShape(): RoundedCornerShape = when (this) {
+    SettingsElementShape.Single -> RoundedCornerShape(AppDimensions.GroupOuterCorner)
+
+    SettingsElementShape.TopEdge -> RoundedCornerShape(
+        topStart = AppDimensions.GroupOuterCorner,
+        topEnd = AppDimensions.GroupOuterCorner,
+        bottomStart = AppDimensions.GroupInnerCorner,
+        bottomEnd = AppDimensions.GroupInnerCorner,
+    )
+
+    SettingsElementShape.Middle -> RoundedCornerShape(AppDimensions.GroupInnerCorner)
+
+    SettingsElementShape.BottomEdge -> RoundedCornerShape(
+        topStart = AppDimensions.GroupInnerCorner,
+        topEnd = AppDimensions.GroupInnerCorner,
+        bottomStart = AppDimensions.GroupOuterCorner,
+        bottomEnd = AppDimensions.GroupOuterCorner,
+    )
 }
 
 @Composable
@@ -133,13 +142,12 @@ internal fun SettingsElement(
     highlight: State<Float>? = null,
     endInset: Dp = AppDimensions.ScreenInset,
 ) {
-    val colors = MaterialTheme.colorScheme
     val animatedShape = animatedGroupedRowShape(shape = shape.toComposeShape())
     Surface(
         modifier = modifier.fillMaxWidth().clip(animatedShape).settingsRowInteraction(action),
         shape = animatedShape,
-        color = lerp(colors.surfaceContainer, colors.primary, highlight?.value ?: 0f),
-        contentColor = if (action is SettingsElementAction.Delete) colors.error else colors.onSurface,
+        color = lerp(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.primary, highlight?.value ?: 0f),
+        contentColor = if (action is SettingsElementAction.Delete) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
     ) {
         if (action is SettingsElementAction.Slider) {
             Column(

@@ -244,7 +244,7 @@ internal fun <Route : NavKey> AnimatedPageHost(
             onBack = onInterceptSystemBack ?: ::requestBack,
         )
         PredictiveBackHandler(enabled = canGoBack && backAnimation && onInterceptSystemBack == null) { events ->
-            navigateBack(previewGesture = true) { update -> events.collect { update(it) } }
+            navigateBack(previewGesture = true) { update -> events.collect(update) }
         }
     }
 

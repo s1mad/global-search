@@ -29,7 +29,4 @@ internal fun listPage(
     section: SettingsSection,
     @StringRes help: Int? = null,
     content: SettingsListScope.() -> Unit,
-): SettingsPage.ListPage {
-    val title = SettingsCatalog.title(section)
-    return SettingsPage.ListPage(title, help, SettingsListScope().apply(content))
-}
+): SettingsPage.ListPage = SettingsPage.ListPage(SettingsCatalog.title(section), help, SettingsListScope().apply(content))

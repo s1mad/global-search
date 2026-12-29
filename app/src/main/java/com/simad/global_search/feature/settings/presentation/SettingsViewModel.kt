@@ -56,10 +56,7 @@ class SettingsViewModel
             ),
         )
 
-        internal suspend fun exportSettings(uri: Uri): Boolean {
-            val snapshot = preferences.state.value
-            return transfer.write(uri, snapshot)
-        }
+        internal suspend fun exportSettings(uri: Uri): Boolean = transfer.write(uri, preferences.state.value)
 
         internal suspend fun reviewSettingsImport(uri: Uri) {
             reviewSettingsImport(transfer.read(uri))
@@ -180,11 +177,10 @@ class SettingsViewModel
 
                 is SettingsEvent.ImportSettings -> {
                     viewModelScope.launch {
-                        val review = event.review
-                        if (review != editor.value.pendingImport || applyingImport) return@launch
+                        if (event.review != editor.value.pendingImport || applyingImport) return@launch
                         applyingImport = true
                         try {
-                            applyImport(review)
+                            applyImport(event.review)
                         } finally {
                             applyingImport = false
                         }

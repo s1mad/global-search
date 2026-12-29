@@ -41,7 +41,7 @@ class SearchBenchmarks {
     )
 
     private fun startup(compilation: CompilationMode) = benchmark.measureRepeated(
-        packageName = SEARCH_PACKAGE,
+        packageName = BuildConfig.SEARCH_PACKAGE,
         metrics = listOf(StartupTimingMetric()),
         compilationMode = compilation,
         startupMode = StartupMode.COLD,
@@ -52,7 +52,7 @@ class SearchBenchmarks {
     }
 
     private fun search(compilation: CompilationMode) = benchmark.measureRepeated(
-        packageName = SEARCH_PACKAGE,
+        packageName = BuildConfig.SEARCH_PACKAGE,
         metrics = listOf(FrameTimingMetric()),
         compilationMode = compilation,
         iterations = 5,

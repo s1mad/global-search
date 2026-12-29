@@ -26,7 +26,7 @@ import com.simad.global_search.feature.search.model.SearchProvider
 import com.simad.global_search.feature.search.model.SearchRequest
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.model.SearchResultDetails
-import com.simad.global_search.feature.search.model.selection
+import com.simad.global_search.feature.search.model.SearchResultSelection
 import com.simad.global_search.feature.search.presentation.SearchAccessAction
 import com.simad.global_search.feature.search.presentation.SearchEvent
 import com.simad.global_search.feature.search.presentation.SearchMessage
@@ -459,21 +459,21 @@ class SearchViewModelTest {
         val model = model(savedState = handle, initialQuery = "2+3")
         val draft = requireNotNull(model.addDraft())
         model.editDraft(draft, "7+8")
-        assertEquals(draft, model.uiState.value.calculation.focusedDraftId)
+        assertEquals(draft, model.uiState.value.calculation.drafts.focusedId)
 
         preferences.update { it.copy(enabled = it.enabled - SearchSource.CALCULATOR) }
         runCurrent()
         assertFalse(model.uiState.value.calculation.workspaceVisible)
-        assertNull(model.uiState.value.calculation.focusedDraftId)
+        assertNull(model.uiState.value.calculation.drafts.focusedId)
         assertEquals("2+3", model.uiState.value.input.text)
 
         preferences.update { it.copy(enabled = it.enabled + SearchSource.CALCULATOR) }
         runCurrent()
         assertTrue(model.uiState.value.calculation.workspaceVisible)
-        assertNull(model.uiState.value.calculation.focusedDraftId)
+        assertNull(model.uiState.value.calculation.drafts.focusedId)
         model.viewModelScope.cancel()
         val restored = model(savedState = handle, initialQuery = "2+3").uiState.value.calculation
-        assertNull(restored.focusedDraftId)
+        assertNull(restored.drafts.focusedId)
         assertEquals(
             "7+8",
             restored.drafts.drafts
@@ -533,7 +533,7 @@ class SearchViewModelTest {
                 .single()
                 .text,
         )
-        assertEquals(draft, restored.uiState.value.calculation.focusedDraftId)
+        assertEquals(draft, restored.uiState.value.calculation.drafts.focusedId)
 
         val next = model(savedState = SavedStateHandle(saved), providers = setOf(provider), initialQuery = "2 + 3", launchId = 41)
         assertEquals(preview, next.visibleAppCount())
@@ -592,7 +592,7 @@ class SearchViewModelTest {
         model.onEvent(SearchEvent.QueryChanged("new"))
         val pending = model.uiState.value
         assertNull(model.resultForKeyboardSelection(previous, oldResult))
-        assertEquals(ResultAction.Copy("old"), model.actionForSelection(oldResult.selection()))
+        assertEquals(ResultAction.Copy("old"), model.actionForSelection(SearchResultSelection(oldResult)))
         runCurrent()
 
         val current = model.uiState.value
@@ -602,7 +602,7 @@ class SearchViewModelTest {
         assertEquals(oldResult.id, newResult.id)
         assertNull(model.resultForKeyboardSelection(previous, oldResult))
         assertNull(model.resultForKeyboardSelection(pending, oldResult))
-        assertEquals(ResultAction.Copy("old"), model.actionForSelection(oldResult.selection()))
+        assertEquals(ResultAction.Copy("old"), model.actionForSelection(SearchResultSelection(oldResult)))
         assertEquals(ResultAction.Copy("new"), model.resultForKeyboardSelection(current, newResult)?.action)
     }
 
@@ -637,9 +637,9 @@ class SearchViewModelTest {
         assertEquals(listOf(file, other), latest.results.sections[SearchSource.FILES])
         assertNull(model.resultForKeyboardSelection(displayed, file))
         assertEquals(other, model.resultForKeyboardSelection(latest, other))
-        assertEquals(file.action, model.actionForSelection(file.selection()))
-        assertEquals(ResultAction.Copy("content://test/report"), model.actionForSelection(file.selection(ResultChoice.CopyFileLocation)))
-        assertEquals(ResultAction.Copy("Report excerpt"), model.actionForSelection(file.selection(ResultChoice.CopyFileExcerpt)))
+        assertEquals(file.action, model.actionForSelection(SearchResultSelection(file)))
+        assertEquals(ResultAction.Copy("content://test/report"), model.actionForSelection(SearchResultSelection(file, ResultChoice.CopyFileLocation)))
+        assertEquals(ResultAction.Copy("Report excerpt"), model.actionForSelection(SearchResultSelection(file, ResultChoice.CopyFileExcerpt)))
     }
 
     @Test
@@ -792,7 +792,7 @@ class SearchViewModelTest {
         fun copy(
             result: SearchResult,
             side: ConversionSide,
-        ) = model.actionForSelection(result.selection(ResultChoice.CopyConversion(side)))
+        ) = model.actionForSelection(SearchResultSelection(result, ResultChoice.CopyConversion(side)))
 
         assertEquals(ResultAction.Copy("20 USD", ConversionSide.FROM), copy(currentResult(), ConversionSide.FROM))
         assertNull(copy(currentResult(), ConversionSide.TO))
@@ -800,7 +800,7 @@ class SearchViewModelTest {
         resolution.value = CurrencyResolution.Ready("18.12654321")
         runCurrent()
         val displayed = currentResult()
-        val defaultAction = model.resultForKeyboardSelection(model.uiState.value, displayed)?.let { model.actionForSelection(it.selection()) }
+        val defaultAction = model.resultForKeyboardSelection(model.uiState.value, displayed)?.let { model.actionForSelection(SearchResultSelection(it)) }
         assertEquals(ResultAction.Copy("18.13 EUR", ConversionSide.TO), defaultAction)
         assertEquals(defaultAction, copy(displayed, ConversionSide.TO))
 
@@ -958,7 +958,7 @@ class SearchViewModelTest {
         runCurrent()
         assertEquals(
             SearchSource.CALCULATOR,
-            model.uiState.value.sourceFilter,
+            model.uiState.value.results.sourceFilter,
         )
         assertFalse(
             model.uiState.value.results.sections
@@ -994,7 +994,7 @@ class SearchViewModelTest {
         model.onEvent(SearchEvent.QueryChanged("calendar:"))
         runCurrent()
         val filtered = model.uiState.value
-        assertEquals(SearchSource.CALENDAR, filtered.sourceFilter)
+        assertEquals(SearchSource.CALENDAR, filtered.results.sourceFilter)
         assertEquals(
             mapOf(SearchSource.CALENDAR to listOf(upcoming)),
             filtered.results.sections,
@@ -1020,7 +1020,7 @@ class SearchViewModelTest {
         nextApps.complete(Unit)
         runCurrent()
         val partial = model.uiState.value
-        assertNull(partial.sourceFilter)
+        assertNull(partial.results.sourceFilter)
         assertTrue(partial.hasCurrentResults(SearchSource.APPS))
         assertFalse(partial.hasCurrentResults(SearchSource.CALENDAR))
         assertEquals(listOf(upcoming), partial.results.sections[SearchSource.CALENDAR])
@@ -1062,7 +1062,7 @@ class SearchViewModelTest {
         assertEquals(home, visibleApps())
         assertFalse(searching.hasCurrentResults(SearchSource.APPS))
         assertNull(model.resultForKeyboardSelection(searching, messages))
-        assertEquals(camera.action, model.actionForSelection(camera.selection()))
+        assertEquals(camera.action, model.actionForSelection(SearchResultSelection(camera)))
 
         nextApps.complete(listOf(match))
         runCurrent()
@@ -1082,19 +1082,16 @@ class SearchViewModelTest {
 
     @Test
     fun pendingSectionsKeepOnlyResultsAllowedForTheTargetQuery() = runTest {
-        val settings = SearchSource.SETTINGS
-        val files = SearchSource.FILES
-        val web = SearchSource.WEB
         val root = "content://test/tree/documents"
-        val home = SearchResult("app_setting:main", "Global Search settings", "", settings, 0, OpenAppSetting(SettingId.MAIN.id))
-        val system = SearchResult("setting:display", "Display settings", "", settings, 20, ResultAction.OpenSystemScreen("android.settings.DISPLAY_SETTINGS"))
-        val file = SearchResult("file:settings", "Settings notes", "", files, 10, ResultAction.OpenDocument("content://test/settings", "text/plain", root))
-        val link = SearchResult("web:search", "Web search", "", web, 1, ResultAction.OpenUrl("https://example.test/?q=settings"))
-        val providers = setOf(settings, files, web)
+        val home = SearchResult("app_setting:main", "Global Search settings", "", SearchSource.SETTINGS, 0, OpenAppSetting(SettingId.MAIN.id))
+        val system = SearchResult("setting:display", "Display settings", "", SearchSource.SETTINGS, 20, ResultAction.OpenSystemScreen("android.settings.DISPLAY_SETTINGS"))
+        val file = SearchResult("file:settings", "Settings notes", "", SearchSource.FILES, 10, ResultAction.OpenDocument("content://test/settings", "text/plain", root))
+        val link = SearchResult("web:search", "Web search", "", SearchSource.WEB, 1, ResultAction.OpenUrl("https://example.test/?q=settings"))
+        val providers = setOf(SearchSource.SETTINGS, SearchSource.FILES, SearchSource.WEB)
         val responses = mutableMapOf(
-            settings to CompletableDeferred(listOf(home)),
-            files to CompletableDeferred(emptyList<SearchResult>()),
-            web to CompletableDeferred(emptyList<SearchResult>()),
+            SearchSource.SETTINGS to CompletableDeferred(listOf(home)),
+            SearchSource.FILES to CompletableDeferred(emptyList<SearchResult>()),
+            SearchSource.WEB to CompletableDeferred(emptyList<SearchResult>()),
         )
         preferences.update { it.copy(enabled = providers, folders = listOf(root), hideSettingsButton = false) }
         device.state.value = device.state.value.copy(permissions = DevicePermissions(readableFolders = setOf(root)))
@@ -1112,22 +1109,22 @@ class SearchViewModelTest {
         fun visibleResults() = model.uiState.value.sections.sections
             .associate { section -> section.source to section.items.map { it.result } }
 
-        val homeSections = mapOf(settings to listOf(home))
+        val homeSections = mapOf(SearchSource.SETTINGS to listOf(home))
         assertEquals(homeSections, visibleResults())
         providers.forEach { responses[it] = CompletableDeferred() }
         model.onEvent(SearchEvent.QueryChanged("settings"))
         assertEquals(homeSections, visibleResults())
-        responses.getValue(files).complete(listOf(file))
-        responses.getValue(web).complete(listOf(link))
+        responses.getValue(SearchSource.FILES).complete(listOf(file))
+        responses.getValue(SearchSource.WEB).complete(listOf(link))
         runCurrent()
-        assertEquals(homeSections + mapOf(files to listOf(file), web to listOf(link)), visibleResults())
-        assertFalse(model.uiState.value.hasCurrentResults(settings))
+        assertEquals(homeSections + mapOf(SearchSource.FILES to listOf(file), SearchSource.WEB to listOf(link)), visibleResults())
+        assertFalse(model.uiState.value.hasCurrentResults(SearchSource.SETTINGS))
         assertNull(model.resultForKeyboardSelection(model.uiState.value, home))
-        assertEquals(home.action, model.actionForSelection(home.selection()))
+        assertEquals(home.action, model.actionForSelection(SearchResultSelection(home)))
 
         val matchedHome = home.copy(score = 10)
-        val matched = mapOf(settings to listOf(system, matchedHome), files to listOf(file), web to listOf(link))
-        responses.getValue(settings).complete(matched.getValue(settings))
+        val matched = mapOf(SearchSource.SETTINGS to listOf(system, matchedHome), SearchSource.FILES to listOf(file), SearchSource.WEB to listOf(link))
+        responses.getValue(SearchSource.SETTINGS).complete(matched.getValue(SearchSource.SETTINGS))
         runCurrent()
         assertEquals(matched, visibleResults())
 
@@ -1137,18 +1134,18 @@ class SearchViewModelTest {
         assertEquals(matched, visibleResults())
         device.state.value = device.state.value.copy(permissions = DevicePermissions())
         runCurrent()
-        assertTrue(visibleResults()[files].isNullOrEmpty())
+        assertTrue(visibleResults()[SearchSource.FILES].isNullOrEmpty())
         device.state.value = device.state.value.copy(permissions = DevicePermissions(readableFolders = setOf(root)))
         runCurrent()
         assertEquals(matched, visibleResults())
 
         providers.forEach { responses[it] = CompletableDeferred() }
         model.onEvent(SearchEvent.QueryChanged(""))
-        assertEquals(mapOf(settings to listOf(matchedHome)), visibleResults())
+        assertEquals(mapOf(SearchSource.SETTINGS to listOf(matchedHome)), visibleResults())
         assertNull(model.resultForKeyboardSelection(model.uiState.value, matchedHome))
-        responses.getValue(files).complete(emptyList())
-        responses.getValue(web).complete(emptyList())
-        responses.getValue(settings).complete(listOf(home))
+        responses.getValue(SearchSource.FILES).complete(emptyList())
+        responses.getValue(SearchSource.WEB).complete(emptyList())
+        responses.getValue(SearchSource.SETTINGS).complete(listOf(home))
         runCurrent()
         assertEquals(homeSections, visibleResults())
     }
@@ -1210,7 +1207,7 @@ class SearchViewModelTest {
         assertFalse(model.uiState.value.hasCurrentResults(SearchSource.CALENDAR))
         assertEquals(agendaCard, calendarSection()?.items?.single())
         assertNull(model.resultForKeyboardSelection(model.uiState.value, agendaCard.result))
-        assertEquals(upcoming.action, model.actionForSelection(agendaCard.action))
+        assertEquals(upcoming.action, model.actionForSelection(SearchResultSelection(agendaCard.result)))
 
         val match = upcoming.copy(score = 10)
         nextCalendar.complete(listOf(match))
@@ -1228,7 +1225,7 @@ class SearchViewModelTest {
         assertFalse(model.uiState.value.hasCurrentResults(SearchSource.CALENDAR))
         assertEquals(matchedCard, calendarSection()?.items?.single())
         assertNull(model.resultForKeyboardSelection(model.uiState.value, matchedCard.result))
-        assertEquals(upcoming.action, model.actionForSelection(matchedCard.action))
+        assertEquals(upcoming.action, model.actionForSelection(SearchResultSelection(matchedCard.result)))
 
         nextCalendar.complete(emptyList())
         runCurrent()
@@ -1286,7 +1283,7 @@ class SearchViewModelTest {
         runCurrent()
 
         val loading = model.uiState.value
-        assertNull(loading.sourceFilter)
+        assertNull(loading.results.sourceFilter)
         assertEquals(appRows, loading.results.sections[SearchSource.APPS])
         assertFalse(loading.hasCurrentResults(SearchSource.APPS))
         allReady.complete(Unit)
@@ -1324,7 +1321,7 @@ class SearchViewModelTest {
         model.onEvent(SearchEvent.QueryChanged("wifi"))
         runCurrent()
         val partial = model.uiState.value
-        assertNull(partial.sourceFilter)
+        assertNull(partial.results.sourceFilter)
         assertTrue(partial.hasCurrentResults(SearchSource.APPS))
         assertFalse(partial.hasCurrentResults(SearchSource.SETTINGS))
         assertEquals(listOf(wifi), partial.results.sections[SearchSource.SETTINGS])
@@ -1383,12 +1380,12 @@ class SearchViewModelTest {
         runCurrent()
         assertEquals(
             SearchSource.APPS,
-            model.uiState.value.sourceFilter,
+            model.uiState.value.results.sourceFilter,
         )
         preferences.update { it.copy(enabled = it.enabled - SearchSource.APPS) }
         runCurrent()
         val disabled = model.uiState.value
-        assertEquals(SearchSource.APPS, disabled.sourceFilter)
+        assertEquals(SearchSource.APPS, disabled.results.sourceFilter)
         assertTrue(disabled.results.sections.isEmpty())
         assertEquals(SearchAccessAction.Enable, disabled.sources.getValue(SearchSource.APPS).accessAction)
         assertEquals(
@@ -1397,7 +1394,7 @@ class SearchViewModelTest {
         )
         preferences.update { it.copy(enabled = it.enabled + SearchSource.APPS) }
         runCurrent()
-        assertEquals(SearchSource.APPS, model.uiState.value.sourceFilter)
+        assertEquals(SearchSource.APPS, model.uiState.value.results.sourceFilter)
         assertNull(
             model.uiState.value.sources
                 .getValue(SearchSource.APPS)
@@ -1418,7 +1415,7 @@ class SearchViewModelTest {
             "calc: 2+2",
             restored.uiState.value.input.text,
         )
-        assertEquals(SearchSource.CALCULATOR, restored.uiState.value.sourceFilter)
+        assertEquals(SearchSource.CALCULATOR, restored.uiState.value.results.sourceFilter)
         assertEquals(
             "2+2",
             restored.uiState.value.results.query,
@@ -1428,7 +1425,7 @@ class SearchViewModelTest {
         assertEquals("apps: camera", relaunched.uiState.value.input.text)
         assertEquals(
             SearchSource.APPS,
-            relaunched.uiState.value.sourceFilter,
+            relaunched.uiState.value.results.sourceFilter,
         )
     }
 

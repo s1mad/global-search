@@ -126,10 +126,13 @@ internal class TileArtworkBlend<T : Any>(key: T) {
             return
         }
         val detail = detail(layer)
-        val background = layer.background
         scope.alpha = weight(layer)
         scope.blendMode = BlendMode.Plus
-        scope.colorFilter = if (background == null || detail == 1f) null else ColorFilter.tint(background.copy(alpha = 1f - detail), BlendMode.SrcAtop)
+        scope.colorFilter = if (layer.background == null || detail == 1f) {
+            null
+        } else {
+            ColorFilter.tint(layer.background.copy(alpha = 1f - detail), BlendMode.SrcAtop)
+        }
     }
 
     suspend fun blendTo(

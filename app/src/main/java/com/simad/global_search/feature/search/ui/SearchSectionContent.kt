@@ -18,19 +18,18 @@ internal fun SearchSectionLayout.content(
     onExpand: () -> Unit,
     onCollapse: () -> Unit,
 ): SearchElementsSectionContent {
-    val source = header.source
-    val title = stringResource(source.title)
+    val title = stringResource(header.source.title)
     return SearchElementsSectionContent(
         title = title,
         subtitle = if (header.issue == IndexIssue.Unavailable) stringResource(R.string.search_source_failed) else null,
         usesTiles = usesTiles,
-        columnSuggestion = columnActions?.let { actions -> { ColumnSuggestionCard(source, actions) } },
+        columnSuggestion = columnActions?.let { actions -> { ColumnSuggestionCard(header.source, actions) } },
         entries = visualItems,
-        appEdgeId = keyboardResults.takeIf { source == SearchSource.APPS && it.size == AppGrid.COLUMNS }?.last()?.id,
-        headerAction = when (val action = section.action) {
+        appEdgeId = keyboardResults.takeIf { header.source == SearchSource.APPS && it.size == AppGrid.COLUMNS }?.last()?.id,
+        headerAction = when (section.action) {
             is SearchSectionAction.Access -> {
                 val label = stringResource(
-                    if (action.action == SearchAccessAction.Enable) R.string.search_access_enable else R.string.search_access_configure,
+                    if (section.action.action == SearchAccessAction.Enable) R.string.search_access_enable else R.string.search_access_configure,
                 )
                 SearchSectionActionSpec(
                     label = label,
@@ -51,10 +50,10 @@ internal fun SearchSectionLayout.content(
                 SearchSectionActionSpec(
                     label = stringResource(R.string.more_results),
                     description = stringResource(R.string.more_results_in_source, title),
-                    enabled = action.enabled,
+                    enabled = section.action.enabled,
                     pending = section.pending,
-                    onLongClickLabel = if (action.canCollapse) stringResource(R.string.fewer_results_in_source, title) else null,
-                    onLongClick = onCollapse.takeIf { action.canCollapse },
+                    onLongClickLabel = if (section.action.canCollapse) stringResource(R.string.fewer_results_in_source, title) else null,
+                    onLongClick = onCollapse.takeIf { section.action.canCollapse },
                     onClick = onExpand,
                 )
             }
@@ -63,7 +62,7 @@ internal fun SearchSectionLayout.content(
                 SearchSectionActionSpec(
                     label = stringResource(R.string.fewer_results),
                     description = stringResource(R.string.fewer_results_in_source, title),
-                    enabled = action.enabled,
+                    enabled = section.action.enabled,
                     pending = section.pending,
                     onClick = onCollapse,
                 )

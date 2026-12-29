@@ -38,7 +38,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,27 +77,22 @@ internal fun ContextMenuDialog(
     val visibility = remember(animated, stableVisibility) { MutableTransitionState(stableVisibility) }
     visibility.targetState = visible
     if (!visibility.currentState && !visibility.targetState) return
-    val currentTitle by rememberUpdatedState(title)
-    val currentLeading by rememberUpdatedState(titleLeading)
-    val currentDismiss by rememberUpdatedState(onDismiss)
-    val currentBack by rememberUpdatedState(onBack)
-    val currentSelection by rememberUpdatedState<(ContextMenuOption) -> Unit> { option ->
-        if (dismissOnSelection) onDismiss()
-        option.onClick()
-    }
-    val currentOptions = remember { mutableStateOf(options) }
+    var visibleOptions by remember { mutableStateOf(options) }
     SideEffect {
-        if (visible) currentOptions.value = options
+        if (visible) visibleOptions = options
     }
 
-    KeyboardOverlayDialog(onBack = { if (visible) currentBack() }) {
+    KeyboardOverlayDialog(onBack = { if (visible) onBack() }) {
         ContextMenuContent(
             visibility = visibility,
-            title = currentTitle,
-            titleLeading = currentLeading,
-            onDismiss = currentDismiss,
-            options = currentOptions.value,
-            onSelect = currentSelection,
+            title = title,
+            titleLeading = titleLeading,
+            onDismiss = onDismiss,
+            options = visibleOptions,
+            onSelect = { option ->
+                if (dismissOnSelection) onDismiss()
+                option.onClick()
+            },
         )
     }
 }
@@ -115,7 +110,6 @@ private fun ContextMenuContent(
     val reveal by transition.animateFloat(transitionSpec = { AppMotion.spatial() }, label = "menuReveal") {
         if (it) 1f else 0f
     }
-    val colors = MaterialTheme.colorScheme
     val bottom = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding()
@@ -126,7 +120,7 @@ private fun ContextMenuContent(
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer { alpha = reveal }
-                .background(colors.scrim.copy(alpha = 1f / 3f))
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 1f / 3f))
                 .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
         )
         Column(
@@ -151,7 +145,7 @@ private fun ContextMenuContent(
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = colors.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(bottomStart = AppDimensions.GroupInnerCorner, bottomEnd = AppDimensions.GroupInnerCorner),
                 ) {
                     ContextMenuRowLayout(
@@ -177,8 +171,8 @@ private fun ContextMenuContent(
                 modifier = Modifier.fillMaxWidth().heightIn(min = AppDimensions.MenuRowHeight),
                 shape = RoundedCornerShape(topStart = AppDimensions.GroupInnerCorner, topEnd = AppDimensions.GroupInnerCorner),
                 colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = colors.primaryContainer,
-                    contentColor = colors.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
             ) {
                 AnimatedText(text = stringResource(R.string.close_help))
@@ -189,12 +183,11 @@ private fun ContextMenuContent(
 
 @Composable
 internal fun ContextMenuTitleIcon(content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.size(scaledIconSize(AppDimensions.MenuTitleIconSize, AppDimensions.BadgeSize)),
         shape = RoundedCornerShape(AppDimensions.MenuTitleIconCorner),
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
         Box(contentAlignment = Alignment.Center, content = { content() })
     }
@@ -208,12 +201,11 @@ private fun ContextMenuRow(
     leadingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(AppDimensions.GroupInnerCorner),
-        color = if (selected) colors.primaryContainer else colors.surfaceContainer,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
     ) {
         ContextMenuRowLayout(
             title = title,
@@ -225,7 +217,9 @@ private fun ContextMenuRow(
                         modifier = Modifier.widthIn(min = scaledIconSize(AppDimensions.MenuTitleIconSize, AppDimensions.BadgeSize)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CompositionLocalProvider(LocalContentColor provides if (selected) colors.onPrimaryContainer else colors.primary) {
+                        CompositionLocalProvider(
+                            LocalContentColor provides if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                        ) {
                             icon()
                         }
                     }

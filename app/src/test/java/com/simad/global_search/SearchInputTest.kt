@@ -7,32 +7,28 @@ import org.junit.Test
 
 class SearchInputTest {
     @Test
-    fun editingThePrefixUpdatesTheParsedSourceAndQuery() {
+    fun prefixDeterminesTheParsedSourceAndQuery() {
         val input = SearchInput.start("calc: 2+2")
         assertEquals(SearchSource.CALCULATOR, input.parsed.source)
         assertEquals("2+2", input.parsed.query)
 
-        val edited = input.changeQuery("calendar: tomorrow")
+        val edited = SearchInput.start("calendar: tomorrow")
         assertEquals("calendar: tomorrow", edited.text)
         assertEquals(SearchSource.CALENDAR, edited.parsed.source)
         assertEquals("tomorrow", edited.parsed.query)
 
-        val unscoped = edited.changeQuery("tomorrow")
+        val unscoped = SearchInput.start("tomorrow")
         assertNull(unscoped.parsed.source)
         assertEquals("tomorrow", unscoped.parsed.query)
     }
 
     @Test
-    fun newAndEditedQueriesHaveTheSameLengthLimit() {
+    fun rawAndParsedQueriesHaveTheSameLengthLimit() {
         val long = "x".repeat(600)
         val expected = "x".repeat(512)
         assertEquals(
             expected,
             SearchInput.start(long).text,
-        )
-        assertEquals(
-            expected,
-            SearchInput().changeQuery(long).text,
         )
         assertEquals(
             expected,

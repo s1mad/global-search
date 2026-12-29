@@ -28,15 +28,14 @@ internal fun EditorPrimaryAction(
     enabled: Boolean = true,
     minHeight: Dp = AppDimensions.ActionMinHeight,
 ) {
-    val colors = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = editorFooterModifier.heightIn(min = minHeight),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            disabledContainerColor = colors.surfaceContainerHigh,
-            disabledContentColor = colors.outline,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContentColor = MaterialTheme.colorScheme.outline,
         ),
     ) {
         AnimatedText(text = label)

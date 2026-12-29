@@ -69,7 +69,7 @@ class AppNavigationStateTest {
                 entryDecorators = listOf(rememberViewModelStoreNavEntryDecorator()),
             ) { page, _ ->
                 if (page is SettingsEntry) {
-                    val viewModel = viewModel { SettingsFixture(session = session, onRelease = { cleared.add(it) }) }
+                    val viewModel = viewModel { SettingsFixture(session = session, onRelease = cleared::add) }
                     Text("Settings for launch ${viewModel.session}")
                 }
             }

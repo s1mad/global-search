@@ -24,15 +24,12 @@ internal data class SearchSession(
     val configuration: SearchConfiguration,
     val inputRevision: Long = 0,
 ) {
-    val source: SearchSource?
-        get() = input.parsed.source
-
     fun includes(candidate: SearchSource): Boolean = candidate in configuration.enabled &&
-        (source == null || source in configuration.enabled) && source.includesSearchSource(candidate)
+        (input.parsed.source == null || input.parsed.source in configuration.enabled) && input.parsed.source.includesSearchSource(candidate)
 
     fun emptyState() = SearchState(
         query = input.parsed.query,
-        sourceFilter = source,
+        sourceFilter = input.parsed.source,
         providers = configuration.enabled.filter(::includes).associateWith { SearchProviderSnapshot(SearchProviderPhase.Pending) },
     )
 }
@@ -44,23 +41,28 @@ internal data class SearchUpdate(
     fun forSession(next: SearchSession): SearchState {
         if (session == next) return state
         val pending = SearchUpdate(next, next.emptyState()).keepPendingSectionsFrom(this)
-        val sameFilter = session.source == next.source && session.configuration == next.configuration
+        val sameFilter = session.input.parsed.source == next.input.parsed.source && session.configuration == next.configuration
         return pending.state.copy(query = state.query.takeIf { sameFilter } ?: pending.state.query)
     }
 
     fun keepPendingSectionsFrom(previous: SearchUpdate): SearchUpdate {
         if (state.pendingSources.isEmpty() || session.configuration != previous.session.configuration) return this
-        val query = session.input.parsed.query
+        val sameFilter = session.input.parsed.source == previous.session.input.parsed.source
+        val hasQuery = session.input.parsed.query
+            .isNotBlank()
         val shared = state.providers.mapValues { (source, snapshot) ->
             if (snapshot.phase != SearchProviderPhase.Pending) return@mapValues snapshot
             val old = previous.state.providers[source] ?: return@mapValues snapshot
-            val origin = old.origin ?: SearchResultOrigin(previous.state.query, previous.session.source)
-            val sameFilter = session.source == previous.session.source
-            val sameQuery = origin.query == query && source != SearchSource.CALCULATOR
+            val origin = old.origin ?: SearchResultOrigin(previous.state.query, previous.session.input.parsed.source)
+            val sameQuery = origin.query == session.input.parsed.query && source != SearchSource.CALCULATOR
             if (!sameFilter && !sameQuery) return@mapValues snapshot
             val emptyAgenda = source == SearchSource.CALENDAR && origin.query.isBlank() && old.phase == SearchProviderPhase.Ready
             val displayed = old.displayed ?: emptyList<SearchResult>().takeIf { emptyAgenda } ?: return@mapValues snapshot
-            val retained = if (query.isNotBlank()) displayed else session.resultsForBlankQuery(source, displayed) ?: return@mapValues snapshot
+            val retained = if (hasQuery) {
+                displayed
+            } else {
+                session.resultsForBlankQuery(source, displayed) ?: return@mapValues snapshot
+            }
             snapshot.copy(displayed = retained, origin = origin, indexGeneration = old.indexGeneration, indexIssue = old.indexIssue)
         }
         return copy(state = state.copy(providers = shared))
@@ -77,7 +79,7 @@ private fun SearchSession.resultsForBlankQuery(
 
     SearchSource.SETTINGS -> {
         displayed
-            .takeIf { this.source == null && configuration.showSettingsOnHome }
+            .takeIf { input.parsed.source == null && configuration.showSettingsOnHome }
             ?.filter { (it.action as? OpenAppSetting)?.setting == SettingId.MAIN.id }
             ?.takeIf { it.isNotEmpty() }
     }

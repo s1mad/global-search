@@ -31,11 +31,9 @@ internal fun SettingsUiState.importSummary(
     val changes = mutableListOf<ImportChange>()
     val warnings = mutableListOf<String>()
 
-    fun text(id: Int) = context.getString(id)
+    fun flag(value: Boolean) = context.getString(if (value) R.string.import_on else R.string.import_off)
 
-    fun flag(value: Boolean) = text(if (value) R.string.import_on else R.string.import_off)
-
-    fun names(items: Collection<String>) = items.joinToString(", ").ifEmpty { text(R.string.import_none) }
+    fun names(items: Collection<String>) = items.joinToString(", ").ifEmpty { context.getString(R.string.import_none) }
     val labels = (old.folders + review.settings.folders)
         .distinct()
         .mapIndexed { index, uri ->
@@ -47,9 +45,9 @@ internal fun SettingsUiState.importSummary(
         .joinToString("\n") { uri ->
             val label = labels.getValue(uri)
             if (duplicates.getValue(label) == 1) label else "$label · ${Uri.parse(uri).authority}"
-        }.ifEmpty { text(R.string.import_none) }
+        }.ifEmpty { context.getString(R.string.import_none) }
 
-    fun aliases(items: List<String>?) = items.orEmpty().joinToString("\n").ifEmpty { text(R.string.import_none) }
+    fun aliases(items: List<String>?) = items.orEmpty().joinToString("\n").ifEmpty { context.getString(R.string.import_none) }
 
     fun <T> compare(
         title: Int,
@@ -57,7 +55,7 @@ internal fun SettingsUiState.importSummary(
         after: T,
         format: (T) -> String = { it.toString() },
     ) {
-        if (before != after) changes += ImportChange(text(title), format(before), format(after))
+        if (before != after) changes += ImportChange(context.getString(title), format(before), format(after))
     }
 
     fun toggle(
@@ -68,7 +66,7 @@ internal fun SettingsUiState.importSummary(
 
     fun animations(types: Set<AnimationType>) = names(
         types.sorted().map {
-            text(
+            context.getString(
                 when (it) {
                     AnimationType.SEARCH_RESULTS -> R.string.settings_animation_search_results
                     AnimationType.TEXT -> R.string.settings_animation_text
@@ -82,23 +80,23 @@ internal fun SettingsUiState.importSummary(
     )
 
     fun serviceValue(service: SearchService?): String {
-        if (service == null) return text(R.string.import_none)
-        val target = when (val destination = service.destination) {
-            is SearchServiceDestination.App -> destination.componentId.orEmpty()
+        if (service == null) return context.getString(R.string.import_none)
+        val target = when (service.destination) {
+            is SearchServiceDestination.App -> service.destination.componentId.orEmpty()
 
-            is SearchServiceDestination.Url -> when (destination.kind) {
-                SearchUrlKind.WEBSITE -> destination.template
-                SearchUrlKind.PLAY_STORE -> "Play Store · ${destination.template}"
-                SearchUrlKind.RUSTORE -> "RuStore · ${destination.template}"
+            is SearchServiceDestination.Url -> when (service.destination.kind) {
+                SearchUrlKind.WEBSITE -> service.destination.template
+                SearchUrlKind.PLAY_STORE -> "Play Store · ${service.destination.template}"
+                SearchUrlKind.RUSTORE -> "RuStore · ${service.destination.template}"
             }
 
-            is SearchServiceDestination.Assistant -> destination.website
+            is SearchServiceDestination.Assistant -> service.destination.website
         }
         return buildList {
             add(service.title)
             add(target)
             add(flag(service.enabled))
-            service.badge?.let { add(it) }
+            service.badge?.let(::add)
             service.localizedTitles.toSortedMap().forEach { (language, title) -> add("$language · $title") }
         }.joinToString("\n")
     }
@@ -119,12 +117,12 @@ internal fun SettingsUiState.importSummary(
                     if (titles.getValue(service.title).distinctBy { it.id }.size > 1) "${service.title} · ${service.id}" else service.title
                 },
             )
-            changes += ImportChange(text(title), order(before), order(after))
+            changes += ImportChange(context.getString(title), order(before), order(after))
         }
         for (id in current.keys + replacement.keys) {
             val a = current[id]
             val b = replacement[id]
-            if (a != b) changes += ImportChange("${text(title)} · ${b?.title ?: a?.title}", serviceValue(a), serviceValue(b))
+            if (a != b) changes += ImportChange("${context.getString(title)} · ${b?.title ?: a?.title}", serviceValue(a), serviceValue(b))
         }
     }
     val released = old.folders - new.folders.toSet()
@@ -134,12 +132,12 @@ internal fun SettingsUiState.importSummary(
     if (overLimit.isNotEmpty()) warnings += context.getString(R.string.import_folder_limit, paths(overLimit))
     if (invalid.isNotEmpty()) warnings += context.getString(R.string.import_skipped, paths(invalid))
     compare(R.string.file_access_folders, old.folders, new.folders, ::paths)
-    compare(R.string.file_sources, old.fileAccessMode, new.fileAccessMode) { text(if (it == FileAccessMode.FOLDERS) R.string.file_access_folders else R.string.file_access_shared) }
+    compare(R.string.file_sources, old.fileAccessMode, new.fileAccessMode) { context.getString(if (it == FileAccessMode.FOLDERS) R.string.file_access_folders else R.string.file_access_shared) }
     toggle(R.string.search_document_contents, old.fileContents, new.fileContents)
-    compare(R.string.import_sources, old.enabled, new.enabled) { names(it.sorted().map { source -> text(source.title) }) }
-    compare(R.string.settings_source_order, old.order, new.order) { names(it.map { source -> text(source.title) }) }
-    compare(R.string.settings_appearance, old.appearance, new.appearance) { text(it.title) }
-    compare(R.string.color_palette, old.palette, new.palette) { text(it.title) }
+    compare(R.string.import_sources, old.enabled, new.enabled) { names(it.sorted().map { source -> context.getString(source.title) }) }
+    compare(R.string.settings_source_order, old.order, new.order) { names(it.map { source -> context.getString(source.title) }) }
+    compare(R.string.settings_appearance, old.appearance, new.appearance) { context.getString(it.title) }
+    compare(R.string.color_palette, old.palette, new.palette) { context.getString(it.title) }
     toggle(R.string.settings_handedness, old.leftHanded, new.leftHanded)
     compare(R.string.icon_size, old.iconSize, new.iconSize) { context.getString(R.string.dimension_dp, it.toString()) }
     compare(R.string.icon_corners, old.iconCornerRadius, new.iconCornerRadius) { context.getString(R.string.dimension_dp, it.toString()) }
@@ -150,28 +148,28 @@ internal fun SettingsUiState.importSummary(
     for (source in ResultColumns.editableSources) {
         val a = old.resultColumns.forSource(source)
         val b = new.resultColumns.forSource(source)
-        if (a != b) changes += ImportChange(context.getString(R.string.import_columns, text(source.title)), a.toString(), b.toString())
+        if (a != b) changes += ImportChange(context.getString(R.string.import_columns, context.getString(source.title)), a.toString(), b.toString())
     }
     toggle(R.string.import_column_hint, !old.columnSuggestionDismissed, !new.columnSuggestionDismissed)
     toggle(R.string.prioritize_calculations, old.prioritizeCalculations, new.prioritizeCalculations)
-    compare(R.string.search_languages, old.languages, new.languages) { names(it.sorted().map { lang -> text(lang.title) }) }
-    compare(R.string.typo_tolerance, old.fuzzy, new.fuzzy) { text(it.title) }
+    compare(R.string.search_languages, old.languages, new.languages) { names(it.sorted().map { lang -> context.getString(lang.title) }) }
+    compare(R.string.typo_tolerance, old.fuzzy, new.fuzzy) { context.getString(it.title) }
     toggle(R.string.import_transliteration, old.transliteration, new.transliteration)
     toggle(R.string.search_history, old.historyEnabled, new.historyEnabled)
     toggle(R.string.usage_ranking, old.usageRanking, new.usageRanking)
     for (app in old.aliases.keys + new.aliases.keys) {
         val a = old.aliases[app]
         val b = new.aliases[app]
-        if (a != b) changes += ImportChange("${text(R.string.settings_aliases)} · $app", aliases(a), aliases(b))
+        if (a != b) changes += ImportChange("${context.getString(R.string.settings_aliases)} · $app", aliases(a), aliases(b))
     }
     services(R.string.settings_services, old.searchServices, new.searchServices)
     services(R.string.previous_search_services, old.previousSearchServices, new.previousSearchServices)
     toggle(R.string.contact_actions, old.contactActions, new.contactActions)
-    compare(R.string.contact_messengers, old.contactMessengers, new.contactMessengers) { names(it.sorted().map { messenger -> text(messenger.title) }) }
+    compare(R.string.contact_messengers, old.contactMessengers, new.contactMessengers) { names(it.sorted().map { messenger -> context.getString(messenger.title) }) }
     toggle(R.string.show_calendar, old.calendarWidgetEnabled, new.calendarWidgetEnabled)
     compare(R.string.settings_calendar, old.calendarIds, new.calendarIds) { ids ->
         if (ids == null) {
-            text(R.string.import_all_calendars)
+            context.getString(R.string.import_all_calendars)
         } else {
             names(
                 ids.sorted().map { id ->
@@ -182,29 +180,33 @@ internal fun SettingsUiState.importSummary(
     }
     compare(R.string.look_ahead, old.calendarDays, new.calendarDays) { context.resources.getQuantityString(R.plurals.calendar_days, it, it) }
     compare(R.string.upcoming_events, old.upcomingCount, new.upcomingCount)
-    val past = old.calendarDisplay
-    val future = new.calendarDisplay
-    toggle(R.string.calendar_all_today, past.allToday, future.allToday)
-    toggle(R.string.calendar_countdown_setting, past.countdown, future.countdown)
-    toggle(R.string.calendar_highlight_ongoing, past.highlightOngoing, future.highlightOngoing)
-    toggle(R.string.calendar_show_name, past.showCalendarName, future.showCalendarName)
-    compare(R.string.calendar_event_colors, past.colorSource, future.colorSource) { text(it.title) }
-    compare(R.string.calendar_past, past.pastMinutes, future.pastMinutes) { context.resources.getQuantityString(R.plurals.calendar_minutes, it, it) }
-    compare(R.string.calendar_soon, past.soonMinutes, future.soonMinutes) { context.resources.getQuantityString(R.plurals.calendar_minutes, it, it) }
-    compare(R.string.calendar_countdown_window, past.countdownHours, future.countdownHours) { context.resources.getQuantityString(R.plurals.calendar_hours, it, it) }
+    toggle(R.string.calendar_all_today, old.calendarDisplay.allToday, new.calendarDisplay.allToday)
+    toggle(R.string.calendar_countdown_setting, old.calendarDisplay.countdown, new.calendarDisplay.countdown)
+    toggle(R.string.calendar_highlight_ongoing, old.calendarDisplay.highlightOngoing, new.calendarDisplay.highlightOngoing)
+    toggle(R.string.calendar_show_name, old.calendarDisplay.showCalendarName, new.calendarDisplay.showCalendarName)
+    compare(R.string.calendar_event_colors, old.calendarDisplay.colorSource, new.calendarDisplay.colorSource) { context.getString(it.title) }
+    compare(R.string.calendar_past, old.calendarDisplay.pastMinutes, new.calendarDisplay.pastMinutes) {
+        context.resources.getQuantityString(R.plurals.calendar_minutes, it, it)
+    }
+    compare(R.string.calendar_soon, old.calendarDisplay.soonMinutes, new.calendarDisplay.soonMinutes) {
+        context.resources.getQuantityString(R.plurals.calendar_minutes, it, it)
+    }
+    compare(R.string.calendar_countdown_window, old.calendarDisplay.countdownHours, new.calendarDisplay.countdownHours) {
+        context.resources.getQuantityString(R.plurals.calendar_hours, it, it)
+    }
     compare(R.string.import_rate_source, old.rateSource, new.rateSource) { it.name }
     toggle(R.string.quick_currency, old.quickCurrencyEnabled, new.quickCurrencyEnabled)
     compare(R.string.import_pair, old.quickCurrencyPair, new.quickCurrencyPair) { "${it.from} → ${it.to}" }
     compare(R.string.suggested_currencies, old.suggestedCurrencies, new.suggestedCurrencies) { names(it.sorted().map { currency -> currency.name }) }
     toggle(R.string.date_calculations, old.dateCalculations, new.dateCalculations)
-    val a = old.animation
-    val b = new.animation
-    toggle(R.string.settings_animations, a.enabled, b.enabled)
-    compare(R.string.import_animation_types, a.manualTypes, b.manualTypes, ::animations)
-    compare(R.string.settings_animation_automatic_types, a.automaticTypes, b.automaticTypes, ::animations)
-    toggle(R.string.settings_animation_low_battery, a.lowBattery, b.lowBattery)
-    toggle(R.string.settings_animation_power_saver, a.powerSaver, b.powerSaver)
-    toggle(R.string.settings_animation_while_plugged_in, a.applyWhilePluggedIn, b.applyWhilePluggedIn)
-    compare(R.string.settings_animation_threshold, a.batteryThreshold, b.batteryThreshold) { context.getString(R.string.settings_animation_threshold_percent, it) }
+    toggle(R.string.settings_animations, old.animation.enabled, new.animation.enabled)
+    compare(R.string.import_animation_types, old.animation.manualTypes, new.animation.manualTypes, ::animations)
+    compare(R.string.settings_animation_automatic_types, old.animation.automaticTypes, new.animation.automaticTypes, ::animations)
+    toggle(R.string.settings_animation_low_battery, old.animation.lowBattery, new.animation.lowBattery)
+    toggle(R.string.settings_animation_power_saver, old.animation.powerSaver, new.animation.powerSaver)
+    toggle(R.string.settings_animation_while_plugged_in, old.animation.applyWhilePluggedIn, new.animation.applyWhilePluggedIn)
+    compare(R.string.settings_animation_threshold, old.animation.batteryThreshold, new.animation.batteryThreshold) {
+        context.getString(R.string.settings_animation_threshold_percent, it)
+    }
     return SettingsImportSummary(changes, warnings)
 }

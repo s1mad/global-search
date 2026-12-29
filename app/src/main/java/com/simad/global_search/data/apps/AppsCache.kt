@@ -21,7 +21,7 @@ internal class AppsCache(directory: File) {
                 AppEntry(
                     component = component,
                     label = item.getString("label"),
-                    localeLabels = locales.keys().asSequence().associateWith { locales.getString(it) },
+                    localeLabels = locales.keys().asSequence().associateWith(locales::getString),
                 )
             }
         } catch (_: Exception) {

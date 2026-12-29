@@ -14,15 +14,14 @@ fun browserSearchIntent(
         Intent.ACTION_MAIN,
         Intent.CATEGORY_APP_BROWSER,
     )
-    val manager = context.packageManager
-    val packages = manager
+    val packages = context.packageManager
         .queryIntentActivities(
             selector,
             0,
         ).map { it.activityInfo.packageName }
         .distinct()
     if (packages.isEmpty()) throw ActivityNotFoundException("No browser installed")
-    val defaultPackage = manager
+    val defaultPackage = context.packageManager
         .resolveActivity(
             selector,
             android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
@@ -56,11 +55,10 @@ internal fun browsersFor(
     context: Context,
     uri: Uri,
 ): List<SearchBrowser> {
-    val manager = context.packageManager
     val selector = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
     val webIntent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
-    val candidates = manager.queryIntentActivities(selector, 0) +
-        manager
+    val candidates = context.packageManager.queryIntentActivities(selector, 0) +
+        context.packageManager
             .queryIntentActivities(
                 webIntent,
                 android.content.pm.PackageManager.MATCH_DEFAULT_ONLY or android.content.pm.PackageManager.GET_RESOLVED_FILTER,
@@ -68,15 +66,14 @@ internal fun browsersFor(
     return candidates
         .distinctBy { it.activityInfo.packageName }
         .mapNotNull { browser ->
-            val packageName = browser.activityInfo.packageName
-            val intent = Intent(webIntent).setPackage(packageName)
-            if (manager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) == null) {
+            val intent = Intent(webIntent).setPackage(browser.activityInfo.packageName)
+            if (context.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) == null) {
                 null
             } else {
                 SearchBrowser(
-                    component = ComponentName(packageName, browser.activityInfo.name),
+                    component = ComponentName(browser.activityInfo.packageName, browser.activityInfo.name),
                     label = browser.activityInfo.applicationInfo
-                        .loadLabel(manager)
+                        .loadLabel(context.packageManager)
                         .toString(),
                 )
             }

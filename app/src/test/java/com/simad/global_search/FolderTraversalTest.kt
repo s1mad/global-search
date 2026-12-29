@@ -15,7 +15,7 @@ class FolderTraversalTest {
             for (root in roots) {
                 val directories = scan.Directories(root)
                 while (true) {
-                    val id = directories.next() ?: break
+                    val id = directories.next()?.id ?: break
                     queries.add(id)
                     when (id) {
                         "parent" -> directories.add("intermediate")
@@ -23,7 +23,7 @@ class FolderTraversalTest {
                         "child" -> directories.add("grandchild")
                         "grandchild" -> directories.add("child")
                     }
-                    directories.complete(id)
+                    directories.complete()
                 }
                 assertFalse(directories.limited)
             }
@@ -36,15 +36,16 @@ class FolderTraversalTest {
     fun pathUsesDirectoryNamesWhenAnOverlappingGrantReusesTraversal() {
         val scan = FolderTraversal()
         val selected = scan.Directories("child", "Selected")
-        assertEquals("child", selected.next())
+        assertEquals("child", selected.next()?.id)
         selected.add("subfolder-id", "North")
-        selected.complete("child")
+        selected.complete()
         val parent = scan.Directories("parent", "Root")
-        assertEquals("parent", parent.next())
+        assertEquals("parent", parent.next()?.id)
         parent.add("child", "Selected")
-        parent.complete("parent")
-        assertEquals("subfolder-id", parent.next())
-        assertEquals("Root/Selected/North", parent.path)
+        parent.complete()
+        val subfolder = requireNotNull(parent.next())
+        assertEquals("subfolder-id", subfolder.id)
+        assertEquals("Root/Selected/North", subfolder.path)
     }
 
     @Test
@@ -53,10 +54,10 @@ class FolderTraversalTest {
             val scan = FolderTraversal()
             val directories = scan.Directories(root)
             if (root == "parent") {
-                assertEquals("parent", directories.next())
+                assertEquals("parent", directories.next()?.id)
                 directories.add("child")
             }
-            assertEquals("child", directories.next())
+            assertEquals("child", directories.next()?.id)
         }
     }
 
@@ -65,33 +66,33 @@ class FolderTraversalTest {
         val scan = FolderTraversal()
         val directories = scan.Directories("0")
         for (depth in 0..12) {
-            assertEquals(depth.toString(), directories.next())
+            assertEquals(depth.toString(), directories.next()?.id)
             directories.add((depth + 1).toString())
-            directories.complete(depth.toString())
+            directories.complete()
         }
         assertEquals(null, directories.next())
         assertTrue(directories.limited)
         val nested = scan.Directories("13")
-        assertEquals("13", nested.next())
+        assertEquals("13", nested.next()?.id)
         nested.add("14")
-        assertEquals("14", nested.next())
+        assertEquals("14", nested.next()?.id)
     }
 
     @Test
     fun aNestedGrantKeepsItsPlaceBeforeASiblingThatFillsTheIndex() {
         val scan = FolderTraversal()
         val parent = scan.Directories("root")
-        assertEquals("root", parent.next())
+        assertEquals("root", parent.next()?.id)
         parent.add("selected")
         parent.add("large")
-        parent.complete("root")
+        parent.complete()
         val results = mutableListOf<String>()
         while (results.size < 5000) {
-            val id = parent.next() ?: break
+            val id = parent.next()?.id ?: break
             repeat(if (id == "selected") 2000 else 28000) { index ->
                 if (results.size < 5000 && scan.includeFile("$id/$index")) results.add(id)
             }
-            parent.complete(id)
+            parent.complete()
         }
         assertEquals(2000, results.count { it == "selected" })
         assertEquals(3000, results.count { it == "large" })
@@ -102,32 +103,32 @@ class FolderTraversalTest {
     fun aFailedSubfolderCanBeReadThroughAnotherGrantWithoutRepeatingCompletedQueries() {
         val scan = FolderTraversal()
         val child = scan.Directories("child")
-        assertEquals("child", child.next())
+        assertEquals("child", child.next()?.id)
         child.add("readable")
         child.add("failed")
-        child.complete("child")
-        assertEquals("readable", child.next())
-        child.complete("readable")
-        assertEquals("failed", child.next())
+        child.complete()
+        assertEquals("readable", child.next()?.id)
+        child.complete()
+        assertEquals("failed", child.next()?.id)
         val parent = scan.Directories("parent")
-        assertEquals("parent", parent.next())
+        assertEquals("parent", parent.next()?.id)
         parent.add("child")
-        parent.complete("parent")
-        assertEquals("failed", parent.next())
-        parent.complete("failed")
+        parent.complete()
+        assertEquals("failed", parent.next()?.id)
+        parent.complete()
         assertEquals(null, parent.next())
     }
 
     @Test
     fun aFailedDirectGrantCanBeRetriedThroughItsParent() {
         val scan = FolderTraversal()
-        assertEquals("child", scan.Directories("child").next())
+        assertEquals("child", scan.Directories("child").next()?.id)
         val parent = scan.Directories("parent")
-        assertEquals("parent", parent.next())
+        assertEquals("parent", parent.next()?.id)
         parent.add("child")
-        parent.complete("parent")
-        assertEquals("child", parent.next())
-        parent.complete("child")
+        parent.complete()
+        assertEquals("child", parent.next()?.id)
+        parent.complete()
         assertEquals(null, scan.Directories("child").next())
     }
 

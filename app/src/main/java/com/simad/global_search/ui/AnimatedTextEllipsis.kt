@@ -9,24 +9,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import java.util.Locale
 
 internal fun tightEllipsisLayout(native: TextLayoutResult): TextLayoutResult {
-    val input = native.layoutInput
-    if (input.overflow != TextOverflow.Ellipsis || (0 until native.lineCount).none(native::isLineEllipsized)) return native
+    if (native.layoutInput.overflow != TextOverflow.Ellipsis || (0 until native.lineCount).none(native::isLineEllipsized)) return native
 
-    val full = input.text
-    val measurer = TextMeasurer(input.fontFamilyResolver, input.defaultLocaleList, input.density, input.layoutDirection, cacheSize = 0)
+    val full = native.layoutInput.text
+    val measurer = TextMeasurer(
+        native.layoutInput.fontFamilyResolver,
+        native.layoutInput.defaultLocaleList,
+        native.layoutInput.density,
+        native.layoutInput.layoutDirection,
+        cacheSize = 0,
+    )
     val breaks = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(full.text) }
-    val constraints = input.constraints.copy(minWidth = native.size.width, maxWidth = native.size.width)
+    val constraints = native.layoutInput.constraints.copy(minWidth = native.size.width, maxWidth = native.size.width)
 
     fun measure(text: AnnotatedString) = measurer.measure(
         text = text,
-        style = input.style,
+        style = native.layoutInput.style,
         overflow = TextOverflow.Ellipsis,
-        softWrap = input.softWrap,
+        softWrap = native.layoutInput.softWrap,
         maxLines = native.lineCount,
         constraints = constraints,
-        density = input.density,
-        layoutDirection = input.layoutDirection,
-        fontFamilyResolver = input.fontFamilyResolver,
+        density = native.layoutInput.density,
+        layoutDirection = native.layoutInput.layoutDirection,
+        fontFamilyResolver = native.layoutInput.fontFamilyResolver,
         skipCache = true,
     )
 

@@ -14,7 +14,6 @@ import com.simad.global_search.feature.search.presentation.SearchResultItem
 import com.simad.global_search.feature.search.presentation.SearchRowCard
 import com.simad.global_search.feature.search.ui.elements.MinimumSubtitleSize
 import com.simad.global_search.feature.search.ui.elements.localized
-import com.simad.global_search.feature.search.ui.layout.ResultRowSpacing
 import com.simad.global_search.feature.search.ui.layout.resultRowHeight
 import com.simad.global_search.ui.components.AdviceAction
 import com.simad.global_search.ui.components.AdviceCard
@@ -32,11 +31,10 @@ internal fun needsSingleColumn(
 ): Boolean {
     val measurer = rememberTextMeasurer()
     val typography = MaterialTheme.typography
-    val density = LocalDensity.current
-    val inset = with(density) { AppDimensions.CardInset.roundToPx() }
-    val reserved = with(density) { AppDimensions.BadgeSize.roundToPx() } + inset * 3
-    val height = with(density) { resultRowHeight().roundToPx() }
-    val gridWidth = (width - with(density) { ResultRowSpacing.roundToPx() }) / 2 - reserved
+    val inset = with(LocalDensity.current) { AppDimensions.CardInset.roundToPx() }
+    val reserved = with(LocalDensity.current) { AppDimensions.BadgeSize.roundToPx() } + inset * 3
+    val height = with(LocalDensity.current) { resultRowHeight().roundToPx() }
+    val gridWidth = (width - with(LocalDensity.current) { AppDimensions.ItemGap.roundToPx() }) / 2 - reserved
     if (gridWidth <= 0) return false
     val rowWidth = width - reserved
 

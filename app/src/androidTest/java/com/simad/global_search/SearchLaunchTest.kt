@@ -93,11 +93,10 @@ class SearchLaunchTest {
     @Test
     @SdkSuppress(minSdkVersion = 31)
     fun newSearchShowsKeyboardAfterWindowRegainsFocus() {
-        val flag = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         val field = compose.onNode(hasSetTextAction())
         field.performTextReplacement("chrome")
         try {
-            compose.runOnUiThread { activity.window.addFlags(flag) }
+            compose.runOnUiThread { activity.window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) }
             compose.waitUntil(5000) { !activity.hasWindowFocus() }
             compose.runOnUiThread {
                 activity.startActivity(
@@ -110,7 +109,7 @@ class SearchLaunchTest {
                 compose.onAllNodes(hasSetTextAction() and hasText("")).fetchSemanticsNodes().isNotEmpty()
             }
         } finally {
-            compose.runOnUiThread { activity.window.clearFlags(flag) }
+            compose.runOnUiThread { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) }
         }
         compose.waitUntil(5000) {
             compose.runOnUiThread {

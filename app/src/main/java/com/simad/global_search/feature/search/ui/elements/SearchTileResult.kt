@@ -23,7 +23,7 @@ import com.simad.global_search.R
 import com.simad.global_search.core.settings.AnimationType
 import com.simad.global_search.feature.search.model.ResultChoice
 import com.simad.global_search.feature.search.model.SearchResult
-import com.simad.global_search.feature.search.model.selection
+import com.simad.global_search.feature.search.model.SearchResultSelection
 import com.simad.global_search.feature.search.presentation.SearchResultCard
 import com.simad.global_search.feature.search.ui.animations.LocalSearchTileReplacement
 import com.simad.global_search.platform.AppIcons
@@ -56,7 +56,7 @@ internal fun SearchAppTile(
         selected = selected,
         titleCrossfadeKey = resultQuery,
         icon = { size -> SearchAppArtwork(component = app.component, size = size) },
-        onClick = { actions.execute(result.selection()) },
+        onClick = { actions.execute(SearchResultSelection(result)) },
         onLongClick = { expanded = true },
         onLongClickLabel = stringResource(R.string.app_actions),
     )
@@ -94,17 +94,15 @@ internal fun SearchWebTile(
     actions: SearchResultActions,
     resultQuery: String?,
 ) {
-    val title = web.titleFor(LocalConfiguration.current.locales[0].language)
-    val url = web.browserUrl
-    val menuTitle = url?.let { stringResource(R.string.choose_browser) }
-    var browsers by remember(url) { mutableStateOf(emptyList<SearchBrowser>()) }
+    val menuTitle = web.browserUrl?.let { stringResource(R.string.choose_browser) }
+    var browsers by remember(web.browserUrl) { mutableStateOf(emptyList<SearchBrowser>()) }
     TileSearchElement(
-        title = title,
+        title = web.titleFor(LocalConfiguration.current.locales[0].language),
         selected = selected,
         titleCrossfadeKey = resultQuery,
         icon = { size -> SearchWebArtwork(icon = web.icon, size = size) },
-        onClick = { actions.execute(result.selection()) },
-        onLongClick = url?.let { { browsers = actions.browsers(it) } },
+        onClick = { actions.execute(SearchResultSelection(result)) },
+        onLongClick = web.browserUrl?.let { { browsers = actions.browsers(it) } },
         onLongClickLabel = menuTitle,
     )
     if (menuTitle != null) {
@@ -114,7 +112,7 @@ internal fun SearchWebTile(
                 ContextMenuOption(
                     title = browser.label,
                     leadingIcon = { AppIcon(component = browser.component, size = scaledIconSize()) },
-                ) { actions.execute(result.selection(ResultChoice.Browser(browser.component.packageName))) }
+                ) { actions.execute(SearchResultSelection(result, ResultChoice.Browser(browser.component.packageName))) }
             },
             onDismiss = { browsers = emptyList() },
             title = menuTitle,
@@ -127,31 +125,30 @@ private fun SearchWebArtwork(
     icon: ServiceIcon,
     size: Dp,
 ) {
-    val serviceArtwork = icon.artwork
     if (!animationsEnabled(AnimationType.SEARCH_RESULTS)) {
-        SearchServiceIcon(artwork = serviceArtwork, size = size, websiteIcon = icon.websiteIcon)
+        SearchServiceIcon(artwork = icon.artwork, size = size, websiteIcon = icon.websiteIcon)
         return
     }
-    val artwork = remember { TileArtworkBlend(serviceArtwork) }
+    val artwork = remember { TileArtworkBlend(icon.artwork) }
     val iconGeneration = LocalIconGeneration.current
-    if (artwork.layers.singleOrNull()?.key != serviceArtwork) {
+    if (artwork.layers.singleOrNull()?.key != icon.artwork) {
         val ownPackage = LocalContext.current.packageName
         val colors = MaterialTheme.colorScheme
         val latestIconGeneration by rememberUpdatedState(iconGeneration)
         val onReplacement by rememberUpdatedState(LocalSearchTileReplacement.current)
-        LaunchedEffect(artwork, serviceArtwork) {
-            val incoming = serviceArtwork.component
+        LaunchedEffect(artwork, icon.artwork) {
+            val incoming = icon.artwork.component
                 ?.takeUnless { it.packageName == ownPackage }
                 ?.let(AppIcons::cached)
                 ?.let { LoadedTileIcon(it, iconGeneration) }
-            artwork.blendTo(serviceArtwork, incoming, latestIconGeneration, onReplacement) { key, loaded ->
+            artwork.blendTo(icon.artwork, incoming, latestIconGeneration, onReplacement) { key, loaded ->
                 val background = loaded?.bitmap?.sampleBackground()?.takeIf { it.isSpecified } ?: key.background(colors)
                 background.convert(ColorSpaces.Srgb)
             }
         }
     }
     TileArtworkLayers(artwork, size, iconGeneration) { key, loaded, blend ->
-        val current = key == serviceArtwork
+        val current = key == icon.artwork
         var retainedWebsiteIcon by remember { mutableStateOf(icon.websiteIcon.takeIf { current }) }
         if (current) SideEffect { retainedWebsiteIcon = icon.websiteIcon }
         SearchServiceIcon(

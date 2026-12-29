@@ -57,8 +57,6 @@ internal fun TileSearchElement(
     titleCrossfadeKey: Any? = null,
     icon: @Composable (size: Dp) -> Unit,
 ) {
-    val density = LocalDensity.current
-    val colors = MaterialTheme.colorScheme
     val action = if (onClick == null) {
         Modifier
     } else {
@@ -77,7 +75,7 @@ internal fun TileSearchElement(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(density.iconTileHeight(iconSize = size))
+                .height(LocalDensity.current.iconTileHeight(iconSize = size))
                 .then(action)
                 .padding(bottom = AppDimensions.IconTileBottomInset),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -93,14 +91,14 @@ internal fun TileSearchElement(
             AnimatedText(
                 text = title,
                 crossfadeKey = titleCrossfadeKey,
-                modifier = Modifier.fillMaxWidth().height(density.iconTileLabelHeight()).padding(top = AppDimensions.ItemGap),
+                modifier = Modifier.fillMaxWidth().height(LocalDensity.current.iconTileLabelHeight()).padding(top = AppDimensions.ItemGap),
                 style = MaterialTheme.typography.labelMedium.copy(
                     lineHeight = IconTileLineHeight,
                     fontSize = IconTileLabelSize,
                     fontWeight = lerpWeight(FontWeight.Medium, FontWeight.SemiBold, selection),
                     letterSpacing = 0.sp,
                 ),
-                color = lerp(colors.onSurface, colors.primary, selection),
+                color = lerp(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.primary, selection),
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

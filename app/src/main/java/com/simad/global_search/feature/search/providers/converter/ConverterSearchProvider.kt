@@ -89,9 +89,9 @@ class ConverterSearchProvider
             fun results(snapshot: RateSnapshot): ConversionAssessment<SearchResult> {
                 val assessment = CurrencyConverter.assess(requests = queries, snapshot = snapshot)
                 val results = assessment.results.map { value ->
-                    val output = "${formatConversionResult(value.preciseValue)} ${value.unit}"
+                    val output = "${formatConversionResult(value.preciseValue)} ${value.request.to}"
                     SearchResult(
-                        id = if (quick != null) "currency:quick" else "currency:${value.interpretation}",
+                        id = if (quick != null) "currency:quick" else "currency:${value.request.interpretation}",
                         title = output,
                         subtitle = "",
                         source = source,
@@ -147,8 +147,7 @@ class ConverterSearchProvider
                 ),
             )
             val updated = currencies.refresh(rateSource)
-            val snapshot = updated.snapshot
-            val converted = snapshot?.let(::results)
+            val converted = updated.snapshot?.let(::results)
             emit(
                 SearchProviderUpdate(
                     results = unitResults + when {

@@ -49,9 +49,8 @@ internal fun SearchRowResult(
     resultQuery: String? = null,
     neighbor: SearchRowCard? = null,
 ) {
-    val menu = card.menu
     val title = card.title.localized()
-    var expanded by remember(resultId, menu) { mutableStateOf(false) }
+    var expanded by remember(resultId, card.menu) { mutableStateOf(false) }
     SearchElement(
         variant = variant,
         shape = shape,
@@ -68,21 +67,21 @@ internal fun SearchRowResult(
         shrinkSubtitleToFit = card.shrinkSubtitleToFit,
         subtitleMatches = card.subtitleMatches,
         onClick = { onAction(ResultChoice.Default) },
-        onLongClick = menu?.let { { expanded = true } },
-        onLongClickLabel = menu?.let { stringResource(it.label) },
+        onLongClick = card.menu?.let { { expanded = true } },
+        onLongClickLabel = card.menu?.let { stringResource(it.label) },
         leading = { RowBadge(card.badge, resultQuery = resultQuery) },
         modifier = modifier,
     )
-    if (menu != null) {
+    if (card.menu != null) {
         key(resultId) {
             ContextMenuDialog(
                 expanded = expanded,
-                options = menu.options.map { option ->
+                options = card.menu.options.map { option ->
                     ContextMenuOption(title = option.title.localized(), icon = option.icon) { onAction(option.choice) }
                 },
                 onDismiss = { expanded = false },
                 title = title,
-                titleLeading = { ContextMenuTitleIcon { RowBadge(menu.badge, menu = true) } },
+                titleLeading = { ContextMenuTitleIcon { RowBadge(card.menu.badge, menu = true) } },
             )
         }
     }
@@ -126,11 +125,10 @@ internal fun RowBadge(
 ) {
     when (badge) {
         is SearchRowBadge.File -> {
-            val icon = badge.category.fileSearchIconResource
             if (menu) {
-                AppSymbol(painterResource(icon), contentDescription = null)
+                AppSymbol(painterResource(badge.category.fileSearchIconResource), contentDescription = null)
             } else {
-                FileSearchBadge(icon = icon, extension = badge.extension)
+                FileSearchBadge(icon = badge.category.fileSearchIconResource, extension = badge.extension)
             }
         }
 

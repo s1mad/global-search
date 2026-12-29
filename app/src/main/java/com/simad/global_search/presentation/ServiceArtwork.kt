@@ -44,9 +44,8 @@ internal fun presentService(
     websiteIcons: Map<SearchServiceDestination, Bitmap>,
     installedApps: List<AppEntry>,
 ): ServicePresentation {
-    val destination = service.destination
-    val brand = SearchServiceCatalog.brandId(destination)?.let(SearchBrandArtwork::valueOf)
-    val appDestination = destination as? SearchServiceDestination.App
+    val brand = SearchServiceCatalog.brandId(service.destination)?.let(SearchBrandArtwork::valueOf)
+    val appDestination = service.destination as? SearchServiceDestination.App
     val packageName = appDestination?.packageName
     val app = appDestination?.installedApp(installedApps)
     val title = app?.label ?: packageName ?: if (appDestination != null) service.title.ifBlank { service.id } else service.title
@@ -65,7 +64,7 @@ internal fun presentService(
         localizedLabels = localizedTitles.mapValues { (_, label) -> label.monogram() },
         websiteIdentity = if (brand == null && component == null) WebsiteIconLocation.origin(service)?.toString() else null,
     )
-    return ServicePresentation(title, localizedTitles, ServiceIcon(artwork, websiteIcons[destination]))
+    return ServicePresentation(title, localizedTitles, ServiceIcon(artwork, websiteIcons[service.destination]))
 }
 
 internal fun String.monogram(): String? {

@@ -74,22 +74,21 @@ private fun closestOrderedMatchesWithLookahead(
 }
 
 internal fun maximumWeightAssignment(scores: Array<FloatArray>): List<Int> {
-    val size = scores.size
-    val rowOffsets = FloatArray(size + 1)
-    val columnOffsets = FloatArray(size + 1)
-    val rowByColumn = IntArray(size + 1)
-    for (row in 1..size) {
+    val rowOffsets = FloatArray(scores.size + 1)
+    val columnOffsets = FloatArray(scores.size + 1)
+    val rowByColumn = IntArray(scores.size + 1)
+    for (row in 1..scores.size) {
         rowByColumn[0] = row
-        val previousColumn = IntArray(size + 1)
-        val visited = BooleanArray(size + 1)
-        val remainingCost = FloatArray(size + 1) { Float.POSITIVE_INFINITY }
+        val previousColumn = IntArray(scores.size + 1)
+        val visited = BooleanArray(scores.size + 1)
+        val remainingCost = FloatArray(scores.size + 1) { Float.POSITIVE_INFINITY }
         var column = 0
         do {
             visited[column] = true
             val currentRow = rowByColumn[column]
             var delta = Float.POSITIVE_INFINITY
             var nextColumn = 0
-            for (candidate in 1..size) {
+            for (candidate in 1..scores.size) {
                 if (visited[candidate]) continue
                 val cost = -scores[currentRow - 1][candidate - 1] - rowOffsets[currentRow] - columnOffsets[candidate]
                 if (cost < remainingCost[candidate]) {
@@ -101,7 +100,7 @@ internal fun maximumWeightAssignment(scores: Array<FloatArray>): List<Int> {
                     nextColumn = candidate
                 }
             }
-            for (candidate in 0..size) {
+            for (candidate in 0..scores.size) {
                 if (visited[candidate]) {
                     rowOffsets[rowByColumn[candidate]] += delta
                     columnOffsets[candidate] -= delta
@@ -118,5 +117,5 @@ internal fun maximumWeightAssignment(scores: Array<FloatArray>): List<Int> {
             column = previous
         }
     }
-    return (1..size).map { rowByColumn[it] - 1 }
+    return (1..scores.size).map { rowByColumn[it] - 1 }
 }

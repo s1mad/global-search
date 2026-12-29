@@ -37,7 +37,6 @@ internal class SmsRepository
         @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
         private val contactDirectory: SmsContactDirectory,
     ) {
-        private val resolver = context.contentResolver
         private val access = MutableStateFlow(hasPermission())
 
         init {
@@ -60,7 +59,7 @@ internal class SmsRepository
             return access
                 .flatMapLatest { granted ->
                     if (granted) {
-                        combine(resolver.providerChanges(Sms.CONTENT_URI), contactDirectory.entries) { _, names -> names }
+                        combine(context.contentResolver.providerChanges(Sms.CONTENT_URI), contactDirectory.entries) { _, names -> names }
                             .transformLatest { names -> if (names != null) emit(read(search, names)) }
                     } else {
                         flowOf(SmsSearchResults())
@@ -75,7 +74,7 @@ internal class SmsRepository
             if (!hasPermission()) return SmsSearchResults()
             val contacts = if (context.canReadSmsContacts()) names else SmsContactNames.Empty
             return try {
-                val results = resolver.readProvider(
+                val results = context.contentResolver.readProvider(
                     Sms.CONTENT_URI,
                     arrayOf(Sms._ID, Sms.ADDRESS, Sms.BODY, Sms.DATE),
                     "${Sms.TYPE} IN (?, ?)",

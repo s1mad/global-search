@@ -39,9 +39,8 @@ internal data class ExpressionConnection(
 )
 
 internal fun expressionConnection(reveal: Float): ExpressionConnection {
-    val inner = AppDimensions.GroupInnerCorner
     val separation = expressionStage(fraction = reveal, start = 0.84f, end = 1f)
-    val joint = inner * expressionStage(fraction = reveal, start = 0.66f, end = 0.84f)
+    val joint = AppDimensions.GroupInnerCorner * expressionStage(fraction = reveal, start = 0.66f, end = 0.84f)
     return ExpressionConnection(
         answerHeight = expressionStage(fraction = reveal, start = 0f, end = 0.66f),
         fieldBottomCorner = joint,

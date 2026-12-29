@@ -98,13 +98,12 @@ internal fun ConversionSearchElement(
     val measurer = rememberTextMeasurer()
     Column(verticalArrangement = Arrangement.spacedBy(AppDimensions.SearchResultGap)) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val density = LocalDensity.current
             val badgeAndGap = AppDimensions.CardInset + AppDimensions.BadgeSize
             val halfWidth = (maxWidth - AppDimensions.ConversionSeam) / 2
-            val horizontalTextWidth = with(density) {
+            val horizontalTextWidth = with(LocalDensity.current) {
                 (halfWidth - AppDimensions.CardInset - AppDimensions.ConversionCenterInset - badgeAndGap).roundToPx()
             }
-            val fullTextWidth = with(density) {
+            val fullTextWidth = with(LocalDensity.current) {
                 (maxWidth - AppDimensions.CardInset * 2 - badgeAndGap).roundToPx()
             }
 
@@ -170,21 +169,20 @@ private fun ConversionPairLayout(
             swap()
         },
     ) { measurables, constraints ->
-        val width = constraints.maxWidth
         val gap = AppDimensions.ConversionSeam.roundToPx()
-        val available = (width - gap).coerceAtLeast(0)
-        val fromWidth = lerp(available / 2, width, widthProgress(progress))
-        val toWidth = lerp(available - available / 2, width, widthProgress(progress))
+        val available = (constraints.maxWidth - gap).coerceAtLeast(0)
+        val fromWidth = lerp(available / 2, constraints.maxWidth, widthProgress(progress))
+        val toWidth = lerp(available - available / 2, constraints.maxWidth, widthProgress(progress))
         val fromCell = measurables[0].measure(Constraints.fixedWidth(fromWidth))
         val toCell = measurables[1].measure(Constraints.fixedWidth(toWidth))
-        val swapButton = measurables[2].measure(Constraints(maxWidth = width))
+        val swapButton = measurables[2].measure(Constraints(maxWidth = constraints.maxWidth))
         val cellHeight = maxOf(fromCell.height, toCell.height)
         val separation = lerp(0, cellHeight + gap, heightProgress(progress))
         val height = cellHeight + separation
-        layout(width, height) {
+        layout(constraints.maxWidth, height) {
             fromCell.placeRelative(0, (cellHeight - fromCell.height) / 2)
-            toCell.placeRelative(width - toWidth, (cellHeight - toCell.height) / 2 + separation)
-            swapButton.placeRelative((width - swapButton.width) / 2, (height - swapButton.height) / 2)
+            toCell.placeRelative(constraints.maxWidth - toWidth, (cellHeight - toCell.height) / 2 + separation)
+            swapButton.placeRelative((constraints.maxWidth - swapButton.width) / 2, (height - swapButton.height) / 2)
         }
     }
 }
@@ -199,15 +197,13 @@ private fun conversionCellShape(
     from: Boolean,
     progress: Float,
 ): Shape {
-    val outer = AppDimensions.GroupOuterCorner
-    val inner = AppDimensions.GroupInnerCorner
-    val widening = lerp(inner, outer, progress)
-    val narrowing = lerp(outer, inner, progress)
+    val widening = lerp(AppDimensions.GroupInnerCorner, AppDimensions.GroupOuterCorner, progress)
+    val narrowing = lerp(AppDimensions.GroupOuterCorner, AppDimensions.GroupInnerCorner, progress)
     return RoundedCornerShape(
-        topStart = if (from) outer else inner,
+        topStart = if (from) AppDimensions.GroupOuterCorner else AppDimensions.GroupInnerCorner,
         topEnd = if (from) widening else narrowing,
         bottomStart = if (from) narrowing else widening,
-        bottomEnd = if (from) inner else outer,
+        bottomEnd = if (from) AppDimensions.GroupInnerCorner else AppDimensions.GroupOuterCorner,
     )
 }
 
@@ -217,13 +213,12 @@ private fun ConversionSwap(
     onSwap: (() -> Unit)?,
     rotation: Float,
 ) {
-    val colors = MaterialTheme.colorScheme
     FilledIconButton(
         onClick = { onSwap?.invoke() },
         modifier = Modifier.size(AppDimensions.CurrencySwapSize),
         enabled = onSwap != null,
         shape = RoundedCornerShape(AppDimensions.BadgeCorner),
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
     ) {
         AppSymbol(
             painter = painterResource(R.drawable.symbol_swap_horiz),
@@ -243,12 +238,9 @@ private fun ConversionCell(
     emphasized: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val foreground = if (emphasized) colors.onPrimaryContainer else colors.onSurface
-    val inset = AppDimensions.CardInset
-    val centerInset = AppDimensions.ConversionCenterInset
-    val horizontalInset = lerp(centerInset, inset, widthProgress(progress))
-    val verticalInset = lerp(inset, centerInset, heightProgress(progress))
+    val foreground = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val horizontalInset = lerp(AppDimensions.ConversionCenterInset, AppDimensions.CardInset, widthProgress(progress))
+    val verticalInset = lerp(AppDimensions.CardInset, AppDimensions.ConversionCenterInset, heightProgress(progress))
     Surface(
         onClick = { display.onCopy?.invoke() },
         enabled = display.onCopy != null,
@@ -259,24 +251,24 @@ private fun ConversionCell(
             }
         },
         shape = conversionCellShape(from, progress),
-        color = if (emphasized) colors.primaryContainer else colors.surfaceContainer,
+        color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         contentColor = foreground,
     ) {
         Row(
             modifier = Modifier.heightIn(min = AppDimensions.ConversionCellHeight).padding(
-                start = if (from) inset else horizontalInset,
-                end = if (from) horizontalInset else inset,
-                top = if (from) inset else verticalInset,
-                bottom = if (from) verticalInset else inset,
+                start = if (from) AppDimensions.CardInset else horizontalInset,
+                end = if (from) horizontalInset else AppDimensions.CardInset,
+                top = if (from) AppDimensions.CardInset else verticalInset,
+                bottom = if (from) verticalInset else AppDimensions.CardInset,
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(inset),
+            horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
         ) {
             val badge: @Composable () -> Unit = {
                 SearchBadge(
                     modifier = Modifier.size(AppDimensions.BadgeSize).semantics { contentDescription = display.unitDescription },
                     selected = emphasized,
-                    contentColor = if (emphasized) colors.primary else colors.onPrimaryContainer,
+                    contentColor = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
                     onClick = display.onChoose,
                 ) {
                     ConversionBadge(unit = display.unit, copySequence = display.copySequence)
@@ -299,7 +291,7 @@ private fun ConversionCell(
                     text = display.unitName,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Normal,
-                    color = if (emphasized) foreground else colors.onSurfaceVariant,
+                    color = if (emphasized) foreground else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

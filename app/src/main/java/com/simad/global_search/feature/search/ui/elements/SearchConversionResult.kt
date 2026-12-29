@@ -30,7 +30,6 @@ internal fun SearchConversionResult(
     onConversion: (ConversionAction) -> Unit,
 ) {
     var picker by remember(card.units) { mutableStateOf<ConversionSide?>(null) }
-    val status = card.status
     ConversionSearchElement(
         from = card.from.display(
             side = ConversionSide.FROM,
@@ -42,11 +41,11 @@ internal fun SearchConversionResult(
         to = card.to.display(
             side = ConversionSide.TO,
             isCurrency = card.currency,
-            loading = status?.loading == true,
+            loading = card.status?.loading == true,
             onAction = onAction,
             onChoose = if (card.units.isNotEmpty()) ({ picker = ConversionSide.TO }) else null,
         ),
-        status = status,
+        status = card.status,
         selected = selected,
         swapDescription = stringResource(if (card.currency) R.string.swap_currencies else R.string.swap_units),
         onSwap = if (card.canSwap) ({ onConversion(ConversionAction.Swap) }) else null,

@@ -86,7 +86,7 @@ internal fun SettingsListScope.sourceColumns(source: SearchSource) {
         ColumnPreviewSetting(
             item = item,
             source = source,
-            count = preferences.resultColumns.forSource(source),
+            count = state.preferences.resultColumns.forSource(source),
             onChange = { onEvent(SettingsEvent.Columns(source, it)) },
         )
     }

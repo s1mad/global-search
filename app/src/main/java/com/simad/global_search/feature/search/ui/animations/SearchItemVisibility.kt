@@ -96,20 +96,19 @@ internal class SearchItemVisibility(private val scope: CoroutineScope) {
     ) {
         ready = enabled
         expansionCounts = placement.expansionCounts
-        val keys = placement.sectionByKey.keys
         if (!enabled) {
             tracks.values.forEach {
                 it.scaleAnimation?.cancel()
                 it.exit?.cancel()
             }
             tracks.clear()
-            currentKeys = keys
+            currentKeys = placement.sectionByKey.keys
             return
         }
-        if (currentKeys == keys) return
-        currentKeys = keys
+        if (currentKeys == placement.sectionByKey.keys) return
+        currentKeys = placement.sectionByKey.keys
         for ((key, track) in tracks.toMap()) {
-            if (key in keys) {
+            if (key in placement.sectionByKey.keys) {
                 track.exit?.cancel()
                 track.exit = null
                 track.exitPaints = false
@@ -221,11 +220,10 @@ internal fun rememberSearchItemVisibility(
     placement: SearchPlacementLayout,
     enabled: Boolean,
 ): SearchVisibilityFrame {
-    val keys = placement.sectionByKey.keys
     val scope = rememberCoroutineScope()
     val state = remember(scope, grid) { SearchItemVisibility(scope) }
     val frame = remember(state, placement, enabled) {
-        SearchVisibilityFrame(state, state.arrivals(keys, enabled), placement, Snapshot.withoutReadObservation { grid.layoutInfo })
+        SearchVisibilityFrame(state, state.arrivals(placement.sectionByKey.keys, enabled), placement, Snapshot.withoutReadObservation { grid.layoutInfo })
     }
     SideEffect { state.update(placement, enabled) }
     LaunchedEffect(frame) { if (enabled) frame.measure(grid) }
@@ -299,8 +297,8 @@ internal fun Modifier.revealSearchItem(
         visibility.state.revealTile(track)
         if (track.alpha.value < 1f) track.alpha.animateTo(1f, SearchFadeIn)
     }
-    val actionable = remember(track, motion, visibility) { derivedStateOf { alpha() > 0f } }
-    val interaction = if (actionable.value) {
+    val actionable by remember(track, motion, visibility) { derivedStateOf { alpha() > 0f } }
+    val interaction = if (actionable) {
         Modifier
     } else {
         Modifier.zIndex(-4f).semantics { hideFromAccessibility() }.pointerInput(Unit) {

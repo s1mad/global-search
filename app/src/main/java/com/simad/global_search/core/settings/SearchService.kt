@@ -60,15 +60,14 @@ data class SearchService(
         template: String,
         component: String?,
     ): SearchService {
-        val target = destination
-        if (target is SearchServiceDestination.App) {
-            return copy(destination = target.copy(componentId = component)).normalizedForSearch()
+        if (destination is SearchServiceDestination.App) {
+            return copy(destination = destination.copy(componentId = component)).normalizedForSearch()
         }
         val enteredName = name.trim()
         val renamed = enteredName != displayedTitle
         return copy(
             title = if (renamed) enteredName else title,
-            destination = if (target is SearchServiceDestination.Url) target.copy(template = template) else target,
+            destination = if (destination is SearchServiceDestination.Url) destination.copy(template = template) else destination,
             localizedTitles = if (renamed) emptyMap() else localizedTitles,
         ).normalizedForSearch()
     }
@@ -78,9 +77,9 @@ data class SearchService(
         return copy(
             enabled = true,
             title = title.trim().take(MAX_TITLE_LENGTH),
-            destination = when (val target = destination) {
-                is SearchServiceDestination.Url -> target.copy(template = target.template.trim())
-                else -> target
+            destination = when (destination) {
+                is SearchServiceDestination.Url -> destination.copy(template = destination.template.trim())
+                else -> destination
             },
         )
     }
@@ -123,15 +122,14 @@ internal object SearchServiceSerializer : KSerializer<SearchService> {
         value: SearchService,
     ) {
         val service = value.withoutAppCustomTitle()
-        val target = service.destination
-        val handoff = when (target) {
+        val handoff = when (service.destination) {
             SearchServiceDestination.Assistant.CHATGPT -> StoredHandoff.CHATGPT
 
             SearchServiceDestination.Assistant.CLAUDE -> StoredHandoff.CLAUDE
 
             is SearchServiceDestination.App -> StoredHandoff.COPY_AND_OPEN_APP
 
-            is SearchServiceDestination.Url -> when (target.kind) {
+            is SearchServiceDestination.Url -> when (service.destination.kind) {
                 SearchUrlKind.WEBSITE -> StoredHandoff.URL
                 SearchUrlKind.PLAY_STORE -> StoredHandoff.PLAY_STORE
                 SearchUrlKind.RUSTORE -> StoredHandoff.RUSTORE
@@ -142,12 +140,12 @@ internal object SearchServiceSerializer : KSerializer<SearchService> {
             value = StoredSearchService(
                 id = service.id,
                 title = service.title,
-                template = (target as? SearchServiceDestination.Url)?.template.orEmpty(),
+                template = (service.destination as? SearchServiceDestination.Url)?.template.orEmpty(),
                 handoff = handoff,
                 badge = service.badge,
                 enabled = service.enabled,
                 localizedTitles = service.localizedTitles,
-                appComponent = (target as? SearchServiceDestination.App)?.componentId,
+                appComponent = (service.destination as? SearchServiceDestination.App)?.componentId,
             ),
         )
     }

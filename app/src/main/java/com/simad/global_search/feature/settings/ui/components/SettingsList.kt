@@ -29,10 +29,7 @@ internal class SettingsBindings(
     val onResetIconsClick: () -> Unit = {},
     val onClearActivityClick: (SettingsEvent.ClearActivity) -> Unit = {},
     val onFolderRemoveClick: (String) -> Unit = {},
-) {
-    val preferences get() = state.preferences
-    val device get() = state.device
-}
+)
 
 internal class SettingsListScope {
     internal class Item(
@@ -79,10 +76,9 @@ internal class SettingsListScope {
         val secondaryItem = onSecondary?.let { SettingsCatalog.item("$key:secondary") }
         val primaryItem = SettingsCatalog.item("$key:primary")
         settingsBlock(key = key, separated = separated, targets = listOfNotNull(secondaryItem, primaryItem)) {
-            val context = LocalContext.current
             SettingsActions(
-                secondary = secondaryItem?.title?.resolve(context),
-                primary = primaryItem.title.resolve(context),
+                secondary = secondaryItem?.title?.resolve(LocalContext.current),
+                primary = primaryItem.title.resolve(LocalContext.current),
                 onSecondary = { onSecondary?.invoke(this) },
                 onPrimary = { onPrimary() },
                 modifier = modifier,

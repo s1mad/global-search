@@ -21,21 +21,20 @@ internal fun DateAnswer.toResult(
         }
 
         is DateAnswer.Distance -> {
-            val resources = context.resources
             val magnitude = abs(days).toInt()
             val weeks = magnitude / 7
             val remainder = magnitude % 7
             val sign = if (days < 0) "−" else ""
-            val total = resources.getQuantityString(R.plurals.date_days, magnitude, magnitude)
+            val total = context.resources.getQuantityString(R.plurals.date_days, magnitude, magnitude)
             val text = if (inWeeks && weeks > 0) {
-                val weekText = resources.getQuantityString(R.plurals.date_weeks, weeks, weeks)
+                val weekText = context.resources.getQuantityString(R.plurals.date_weeks, weeks, weeks)
                 val duration = if (remainder == 0) {
                     weekText
                 } else {
-                    val remainingDays = resources.getQuantityString(R.plurals.date_days, remainder, remainder)
-                    resources.getString(R.string.date_distance_weeks_and_days, weekText, remainingDays)
+                    val remainingDays = context.resources.getQuantityString(R.plurals.date_days, remainder, remainder)
+                    context.resources.getString(R.string.date_distance_weeks_and_days, weekText, remainingDays)
                 }
-                resources.getString(R.string.date_distance_with_total, sign + duration, sign + total)
+                context.resources.getString(R.string.date_distance_with_total, sign + duration, sign + total)
             } else {
                 "$sign$total"
             }

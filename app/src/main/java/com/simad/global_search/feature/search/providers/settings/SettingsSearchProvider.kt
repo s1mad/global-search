@@ -27,7 +27,6 @@ class SettingsSearchProvider
         @ApplicationContext private val context: Context,
     ) : SearchProvider {
         override val source = SearchSource.SETTINGS
-        private val entries = systemSettings
 
         private val localizedContexts by lazy {
             listOf(
@@ -41,7 +40,7 @@ class SettingsSearchProvider
         }
 
         private val documents by lazy {
-            entries.associate { entry ->
+            systemSettings.associate { entry ->
                 entry.id to
                     SearchDocument.create(
                         id = entry.id,
@@ -54,8 +53,8 @@ class SettingsSearchProvider
             SettingsCatalog.searchItems(supportsSharedStorage = SharedStorageAccess.canRequest(context)).associateWith { entry ->
                 SearchDocument.create(
                     id = entry.item.id,
-                    labels = localizedContexts.map { entry.title(it) },
-                    aliases = entry.aliases,
+                    labels = localizedContexts.map(entry::title),
+                    aliases = entry.item.aliases,
                 )
             }
         }
@@ -69,7 +68,7 @@ class SettingsSearchProvider
                 }
             } else {
                 val searchContext = currentCoroutineContext()
-                val systemResults = entries.mapNotNull { entry ->
+                val systemResults = systemSettings.mapNotNull { entry ->
                     searchContext.ensureActive()
                     val score = SearchRanker.score(
                         document = documents.getValue(entry.id),

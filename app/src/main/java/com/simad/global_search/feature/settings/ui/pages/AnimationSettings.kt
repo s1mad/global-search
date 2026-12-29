@@ -20,7 +20,7 @@ internal fun SettingsListScope.animationSettings() {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.ANIMATIONS.id),
             action = {
-                SettingsElementAction.Switch(checked = preferences.animation.enabled) {
+                SettingsElementAction.Switch(checked = state.preferences.animation.enabled) {
                     onEvent(SettingsEvent.AnimationsEnabled(it))
                 }
             },
@@ -36,10 +36,9 @@ internal fun SettingsListScope.animationSettings() {
                     }
                 },
                 action = {
-                    val animation = preferences.animation
-                    val editable = animation.enabled && !LocalAnimationPolicy.current.isAutomaticallyDisabled(type)
+                    val editable = state.preferences.animation.enabled && !LocalAnimationPolicy.current.isAutomaticallyDisabled(type)
                     SettingsElementAction.Switch(
-                        checked = editable && type in animation.manualTypes,
+                        checked = editable && type in state.preferences.animation.manualTypes,
                         enabled = editable,
                     ) {
                         onEvent(SettingsEvent.ManualAnimation(type, it))
@@ -54,7 +53,7 @@ internal fun SettingsListScope.animationSettings() {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.ANIMATIONS_POWER_SAVER.id),
             action = {
-                SettingsElementAction.Switch(checked = preferences.animation.powerSaver) {
+                SettingsElementAction.Switch(checked = state.preferences.animation.powerSaver) {
                     onEvent(SettingsEvent.PowerSaverAnimations(it))
                 }
             },
@@ -62,7 +61,7 @@ internal fun SettingsListScope.animationSettings() {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.ANIMATIONS_LOW_BATTERY.id),
             action = {
-                SettingsElementAction.Switch(checked = preferences.animation.lowBattery) {
+                SettingsElementAction.Switch(checked = state.preferences.animation.lowBattery) {
                     onEvent(SettingsEvent.LowBatteryAnimations(it))
                 }
             },
@@ -76,7 +75,7 @@ internal fun SettingsListScope.animationSettings() {
                     valueRange = AnimationPreferences.MIN_THRESHOLD.toFloat()..AnimationPreferences.MAX_THRESHOLD.toFloat(),
                     steps = AnimationPreferences.SLIDER_STEPS,
                     onValueChange = { onEvent(SettingsEvent.PreviewAnimationBatteryThreshold(it)) },
-                    enabled = preferences.animation.lowBattery,
+                    enabled = state.preferences.animation.lowBattery,
                     onValueChangeFinished = { onEvent(SettingsEvent.CommitAnimationBatteryThreshold) },
                 )
             },
@@ -84,10 +83,9 @@ internal fun SettingsListScope.animationSettings() {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.ANIMATIONS_ON_CHARGE.id),
             action = {
-                val animation = preferences.animation
                 SettingsElementAction.Switch(
-                    checked = animation.applyWhilePluggedIn,
-                    enabled = animation.lowBattery,
+                    checked = state.preferences.animation.applyWhilePluggedIn,
+                    enabled = state.preferences.animation.lowBattery,
                 ) {
                     onEvent(SettingsEvent.AnimationsWhilePluggedIn(it))
                 }
@@ -101,10 +99,9 @@ internal fun SettingsListScope.animationSettings() {
             this += SettingsRow(
                 item = SettingsCatalog.item(SettingsSlot.AutomaticAnimation.option(type)),
                 action = {
-                    val animation = preferences.animation
-                    val editable = animation.enabled && type in animation.manualTypes
+                    val editable = state.preferences.animation.enabled && type in state.preferences.animation.manualTypes
                     SettingsElementAction.Switch(
-                        checked = editable && type in animation.automaticTypes,
+                        checked = editable && type in state.preferences.animation.automaticTypes,
                         enabled = editable,
                     ) {
                         onEvent(SettingsEvent.AutomaticAnimation(type, it))

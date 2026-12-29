@@ -41,11 +41,10 @@ class SettingsIndexTest {
         val request = SearchRequest("a", SearchNormalizer.normalize("a"), MatchOptions())
         var lookups = 0
         val search = launch {
-            val searchScope = this
             val context = object : ContextWrapper(ApplicationProvider.getApplicationContext()) {
                 override fun getPackageManager(): PackageManager {
                     lookups++
-                    if (lookups == 1) searchScope.cancel()
+                    if (lookups == 1) this@launch.cancel()
                     return super.getPackageManager()
                 }
             }

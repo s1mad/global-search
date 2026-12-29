@@ -8,7 +8,7 @@ internal class FolderTraversal {
         val name: String,
     )
 
-    private data class Directory(
+    data class Directory(
         val id: String,
         val depth: Int,
         val path: String,
@@ -25,18 +25,17 @@ internal class FolderTraversal {
         private val queue = ArrayDeque<Directory>().apply { add(Directory(root, 0, rootPath)) }
         private val discovered = mutableSetOf(root)
         private val pending = mutableListOf<Child>()
-        private var current = Directory(root, 0, rootPath)
-        val path: String get() = current.path
+        private var current = queue.first()
         private var truncated = false
         var limited = false
             private set
 
-        fun next(): String? {
+        fun next(): Directory? {
             while (queue.isNotEmpty()) {
                 current = queue.removeFirst()
                 pending.clear()
                 truncated = false
-                val cached = children[current.id] ?: return current.id
+                val cached = children[current.id] ?: return current
                 cached.forEach { add(it.id, it.name) }
             }
             return null
@@ -57,8 +56,8 @@ internal class FolderTraversal {
             queue.add(Directory(id, current.depth + 1, "${current.path}/$name"))
         }
 
-        fun complete(id: String) {
-            if (!truncated) children[id] = pending.toList()
+        fun complete() {
+            if (!truncated) children[current.id] = pending.toList()
         }
     }
 }

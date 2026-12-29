@@ -117,10 +117,11 @@ internal fun InfoDialog(
     }
 
     fun slideProgress(): Float = if (dialogAnimation) dismissProgress.value else 0f
+    val textInset = AppDimensions.DialogTextInset - AppDimensions.DialogActionInset
     val bottom = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding()
-        .coerceAtLeast(16.dp)
+        .coerceAtLeast(AppDimensions.DialogBottomInset)
     val content: @Composable () -> Unit = {
         val dim = .22f * (1f - slideProgress())
         Box(
@@ -160,20 +161,24 @@ internal fun InfoDialog(
                         translationY = (size.height + 48.dp.toPx()) * slideProgress()
                     }.semantics { paneTitle = title }
                     .pointerInput(Unit) { detectTapGestures {} },
-                shape = RoundedCornerShape(42.5.dp),
+                shape = RoundedCornerShape(AppDimensions.DialogCorner),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 val verticalActions = latestActions.size > 2
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.5.dp)
-                        .then(if (verticalActions) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                        .padding(
+                            start = AppDimensions.DialogActionInset,
+                            end = AppDimensions.DialogActionInset,
+                            top = AppDimensions.DialogTextInset,
+                            bottom = AppDimensions.DialogActionInset,
+                        ).then(if (verticalActions) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     AnimatedText(
                         text = title,
-                        modifier = Modifier.semantics { heading() },
+                        modifier = Modifier.padding(horizontal = textInset).semantics { heading() },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
@@ -181,13 +186,9 @@ internal fun InfoDialog(
                     )
                     if (text.isNotBlank()) {
                         Box(
-                            modifier = if (verticalActions) {
-                                Modifier
-                            } else {
-                                Modifier
-                                    .weight(weight = 1f, fill = false)
-                                    .verticalScroll(rememberScrollState())
-                            },
+                            modifier = Modifier
+                                .padding(horizontal = textInset)
+                                .then(if (verticalActions) Modifier else Modifier.weight(weight = 1f, fill = false).verticalScroll(rememberScrollState())),
                         ) {
                             if (selectable) {
                                 SelectionContainer {

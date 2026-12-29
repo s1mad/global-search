@@ -1,5 +1,7 @@
 package com.simad.global_search.feature.search.ui.elements
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -10,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalConfiguration
@@ -25,10 +28,12 @@ import com.simad.global_search.feature.search.presentation.SearchResultCard
 import com.simad.global_search.feature.search.ui.animations.LocalSearchTileReplacement
 import com.simad.global_search.platform.AppIcons
 import com.simad.global_search.platform.SearchBrowser
+import com.simad.global_search.presentation.ServiceArtwork
 import com.simad.global_search.presentation.ServiceIcon
 import com.simad.global_search.ui.components.AppIcon
 import com.simad.global_search.ui.components.ContextMenuDialog
 import com.simad.global_search.ui.components.ContextMenuOption
+import com.simad.global_search.ui.components.SearchServiceBadge
 import com.simad.global_search.ui.components.SearchServiceIcon
 import com.simad.global_search.ui.components.TileSearchElement
 import com.simad.global_search.ui.components.background
@@ -59,7 +64,7 @@ internal fun SearchAppTile(
         ContextMenuDialog(
             expanded = expanded,
             options = listOf(
-                ContextMenuOption(title = stringResource(R.string.app_info), icon = R.drawable.symbol_info) {
+                ContextMenuOption(title = stringResource(R.string.app_info), icon = R.drawable.symbol_settings) {
                     actions.appInfo(app.component)
                 },
                 ContextMenuOption(title = stringResource(R.string.add_to_home_screen), icon = R.drawable.symbol_add_to_home_screen) {
@@ -71,8 +76,12 @@ internal fun SearchAppTile(
             ),
             onDismiss = { expanded = false },
             title = result.title,
-            titleLeading = { AppIcon(component = app.component, size = scaledIconSize(AppDimensions.MenuTitleIconSize, AppDimensions.BadgeSize)) },
-            closeWidth = AppDimensions.AppMenuCloseWidth,
+            titleLeading = {
+                SearchServiceBadge(
+                    icon = ServiceIcon(artwork = ServiceArtwork(component = app.component), websiteIcon = null),
+                    modifier = Modifier.heightIn(min = AppDimensions.GroupedLinkMinHeight - AppDimensions.CardInset * 2).wrapContentHeight(),
+                )
+            },
         )
     }
 }

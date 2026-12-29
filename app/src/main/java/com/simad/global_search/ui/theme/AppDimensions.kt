@@ -28,15 +28,13 @@ internal object AppDimensions {
     val ConversionCellHeight = 72.dp
     val ConversionSeam = 6.dp
     val ConversionCenterInset = 24.dp
+    val DialogCorner = 30.dp
+    val DialogBottomInset = 28.dp
     val MenuTitleHeight = 64.dp
     val MenuTitleIconSize = 40.dp
     val MenuRowHeight = 52.dp
-    val MenuIconSize = 28.dp
     val MenuActionIconSize = 24.dp
-    val MenuTitleIconCorner = 12.dp
-    val MenuCloseHeight = 48.dp
-    val MenuCloseWidth = 400.dp
-    val AppMenuCloseWidth = 344.dp
+    val MenuTitleIconCorner = DialogCorner - CardInset
     val MenuVisibleRows = 6
     val MathKeyGap = ItemGap
     val CalculationProblemHeight = 72.dp
@@ -61,6 +59,8 @@ internal object AppDimensions {
     val GroupOuterCorner = 28.dp
     val GroupInnerCorner = 6.dp
     val ActionOuterCorner = 24.dp
+    val DialogActionInset = DialogCorner - ActionOuterCorner
+    val DialogTextInset = 18.5.dp
     val ActionInnerCorner = GroupInnerCorner
     val ActionMinHeight = 48.dp
     val ServiceEditorActionHeight = 52.dp

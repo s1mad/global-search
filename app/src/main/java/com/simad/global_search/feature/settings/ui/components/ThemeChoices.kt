@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import com.simad.global_search.core.settings.Appearance
 import com.simad.global_search.core.settings.ThemePalette
 import com.simad.global_search.feature.settings.catalog.SettingsItem
 import com.simad.global_search.ui.AnimatedText
+import com.simad.global_search.ui.components.animatedGroupedRowShape
 import com.simad.global_search.ui.components.gridShape
 import com.simad.global_search.ui.theme.AppDimensions
 import com.simad.global_search.ui.theme.motionColorAsState
@@ -156,7 +158,13 @@ private fun AppearanceChoice(
         animationSpec = tween(220),
         label = "appearanceChoiceColor",
     )
-    val shape = gridShape(row = row, rows = rows, column = column, cells = columns)
+    val shape = animatedGroupedRowShape(
+        shape = if (selected) {
+            RoundedCornerShape(AppDimensions.GroupOuterCorner)
+        } else {
+            gridShape(row = row, rows = rows, column = column, cells = columns)
+        },
+    )
     Surface(
         modifier = modifier.settingsTarget(item.id, shape).clip(shape).selectable(
             selected = selected,

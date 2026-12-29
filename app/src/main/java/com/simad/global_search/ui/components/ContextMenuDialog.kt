@@ -25,14 +25,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +51,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
@@ -67,7 +68,6 @@ internal fun ContextMenuDialog(
     onDismiss: () -> Unit,
     onBack: () -> Unit = onDismiss,
     titleLeading: (@Composable () -> Unit)? = null,
-    closeWidth: Dp = AppDimensions.MenuCloseWidth,
     options: List<ContextMenuOption>,
     dismissOnSelection: Boolean = true,
 ) {
@@ -96,7 +96,6 @@ internal fun ContextMenuDialog(
             title = currentTitle,
             titleLeading = currentLeading,
             onDismiss = currentDismiss,
-            closeWidth = closeWidth,
             options = currentOptions.value,
             onSelect = currentSelection,
         )
@@ -109,7 +108,6 @@ private fun ContextMenuContent(
     title: String,
     titleLeading: (@Composable () -> Unit)?,
     onDismiss: () -> Unit,
-    closeWidth: Dp,
     options: List<ContextMenuOption>,
     onSelect: (ContextMenuOption) -> Unit,
 ) {
@@ -121,8 +119,7 @@ private fun ContextMenuContent(
     val bottom = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding()
-        .coerceAtLeast(AppDimensions.ScreenInset)
-    val corner = RoundedCornerShape(AppDimensions.GroupOuterCorner)
+        .coerceAtLeast(AppDimensions.DialogBottomInset)
     val maxGroupHeight = AppDimensions.MenuTitleHeight + (AppDimensions.MenuRowHeight + AppDimensions.ItemGap) * AppDimensions.MenuVisibleRows
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -140,7 +137,8 @@ private fun ContextMenuContent(
                 .padding(start = AppDimensions.ScreenInset, end = AppDimensions.ScreenInset, bottom = bottom)
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .graphicsLayer { translationY = (size.height + bottom.toPx()) * (1f - reveal) },
+                .graphicsLayer { translationY = (size.height + bottom.toPx()) * (1f - reveal) }
+                .clip(RoundedCornerShape(AppDimensions.DialogCorner)),
             verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -148,7 +146,6 @@ private fun ContextMenuContent(
                 modifier = Modifier
                     .weight(weight = 1f, fill = false)
                     .heightIn(max = maxGroupHeight)
-                    .clip(corner)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
             ) {
@@ -161,25 +158,24 @@ private fun ContextMenuContent(
                         title = title,
                         minHeight = AppDimensions.MenuTitleHeight,
                         leading = titleLeading,
-                        titleWeight = FontWeight.Medium,
+                        titleStyle = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.semantics(mergeDescendants = true) { heading() },
                     ) {}
                 }
-                options.forEachIndexed { index, option ->
+                options.forEach { option ->
                     ContextMenuRow(
                         title = option.title,
                         subtitle = option.subtitle,
                         selected = option.selected,
                         leadingIcon = option.leadingIcon,
-                        last = index == options.lastIndex,
                         onClick = { onSelect(option) },
                     )
                 }
             }
             FilledTonalButton(
                 onClick = onDismiss,
-                modifier = Modifier.widthIn(max = closeWidth).fillMaxWidth().heightIn(min = AppDimensions.MenuCloseHeight),
-                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().heightIn(min = AppDimensions.MenuRowHeight),
+                shape = RoundedCornerShape(topStart = AppDimensions.GroupInnerCorner, topEnd = AppDimensions.GroupInnerCorner),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = colors.primaryContainer,
                     contentColor = colors.onPrimaryContainer,
@@ -207,39 +203,15 @@ internal fun ContextMenuTitleIcon(content: @Composable () -> Unit) {
 @Composable
 private fun ContextMenuRow(
     title: String,
-    last: Boolean,
     subtitle: String? = null,
     selected: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val leading: (@Composable () -> Unit)? = if (leadingIcon == null) {
-        null
-    } else {
-        {
-            Surface(
-                modifier = Modifier.size(scaledIconSize() + AppDimensions.MenuIconSize - AppDimensions.MenuActionIconSize),
-                shape = RoundedCornerShape(AppDimensions.GroupInnerCorner),
-                color = if (selected) colors.surfaceContainer else colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
-            ) {
-                Box(contentAlignment = Alignment.Center) { leadingIcon() }
-            }
-        }
-    }
-    val bottom = if (last) AppDimensions.GroupOuterCorner else AppDimensions.GroupInnerCorner
-    val shape = animatedGroupedRowShape(
-        shape = RoundedCornerShape(
-            topStart = AppDimensions.GroupInnerCorner,
-            topEnd = AppDimensions.GroupInnerCorner,
-            bottomStart = bottom,
-            bottomEnd = bottom,
-        ),
-    )
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = shape,
+        shape = RoundedCornerShape(AppDimensions.GroupInnerCorner),
         color = if (selected) colors.primaryContainer else colors.surfaceContainer,
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
     ) {
@@ -247,7 +219,18 @@ private fun ContextMenuRow(
             title = title,
             subtitle = subtitle,
             minHeight = AppDimensions.MenuRowHeight,
-            leading = leading,
+            leading = leadingIcon?.let { icon ->
+                {
+                    Box(
+                        modifier = Modifier.widthIn(min = scaledIconSize(AppDimensions.MenuTitleIconSize, AppDimensions.BadgeSize)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides if (selected) colors.onPrimaryContainer else colors.primary) {
+                            icon()
+                        }
+                    }
+                }
+            },
             modifier = Modifier
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { this.selected = selected },
@@ -268,7 +251,7 @@ private fun ContextMenuRowLayout(
     leading: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    titleWeight: FontWeight? = null,
+    titleStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     trailing: @Composable () -> Unit,
 ) {
     Row(
@@ -288,8 +271,7 @@ private fun ContextMenuRowLayout(
         ) {
             AnimatedText(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = titleWeight,
+                style = titleStyle,
             )
             if (!subtitle.isNullOrBlank()) {
                 AnimatedText(

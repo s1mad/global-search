@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -42,6 +43,7 @@ import com.simad.global_search.feature.search.presentation.SearchDraft
 import com.simad.global_search.feature.search.presentation.SearchKeyboardAction
 import com.simad.global_search.feature.search.presentation.SearchTextEdit
 import com.simad.global_search.ui.navigation.LocalScreenReceivingInput
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
 internal class SearchEditorState(
@@ -50,7 +52,12 @@ internal class SearchEditorState(
 ) {
     val focus = FocusRequester()
     var height by mutableIntStateOf(0)
+    var clearedQuery by mutableStateOf<TextFieldValue?>(null)
     var acceptedText = queryField.text.toString()
+        set(value) {
+            clearedQuery = null
+            field = value
+        }
 
     fun value(query: String) = TextFieldValue(text = query, selection = queryField.selection)
 
@@ -159,11 +166,39 @@ internal fun SearchEditor(
             }
         }
     }
+    val clearedQuery = state.clearedQuery
+    val accessibility = LocalAccessibilityManager.current
+    LaunchedEffect(state, clearedQuery, active) {
+        if (clearedQuery == null) return@LaunchedEffect
+        if (active) {
+            val timeout = accessibility?.calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis = 2000L,
+                containsIcons = true,
+                containsControls = true,
+            ) ?: 2000L
+            delay(timeout)
+        }
+        state.clearedQuery = null
+    }
     SearchInputBar(
         query = state.queryField,
         inputTransformation = inputTransformation,
         focusRequester = state.focus,
-        onClearQuery = { onQueryEdit(TextFieldValue()) },
+        onClearQuery = {
+            val text = state.queryField.text.toString()
+            if (text.isNotEmpty() && text == (editorInput?.value?.text ?: displayedQuery)) {
+                val previous = state.value(text)
+                onQueryEdit(TextFieldValue())
+                state.clearedQuery = previous
+            }
+        },
+        onUndoClear = clearedQuery?.let { previous ->
+            {
+                if (state.clearedQuery == previous && state.queryField.text.isEmpty() && (editorInput?.value?.text ?: displayedQuery).isEmpty()) {
+                    onQueryEdit(previous)
+                }
+            }
+        },
         onKeyboardAction = onKeyboardAction,
         calculatorMode = calculation.calculatorMode,
         showCalculatorControls = calculation.showControls,

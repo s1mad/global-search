@@ -111,8 +111,18 @@ internal fun SearchStyledTextField(
                 empty = value.text.isEmpty(),
                 shape = shape,
                 placeholder = placeholder,
-                closeDescription = closeDescription,
-                onClose = onClose,
+                hasTrailingIcon = onClose != null,
+                trailingIcon = { buttonModifier ->
+                    if (onClose != null) {
+                        IconButton(modifier = buttonModifier, onClick = onClose) {
+                            AppSymbol(
+                                painter = painterResource(R.drawable.symbol_close),
+                                contentDescription = closeDescription,
+                                tint = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
                 leadingIcon = leadingIcon,
                 iconAlignment = iconAlignment,
                 animatedHeightAlignment = animatedHeightAlignment,
@@ -136,8 +146,8 @@ internal fun SearchStyledTextField(
     focusRequester: FocusRequester,
     onFocused: () -> Unit,
     placeholder: String,
-    closeDescription: String,
-    onClose: (() -> Unit)?,
+    hasTrailingIcon: Boolean,
+    trailingIcon: @Composable (Modifier) -> Unit,
     keyboardOptions: KeyboardOptions,
     onKeyboardAction: () -> Unit,
     lineLimits: TextFieldLineLimits.MultiLine,
@@ -175,8 +185,8 @@ internal fun SearchStyledTextField(
                 empty = state.text.isEmpty(),
                 shape = SearchStyledTextFieldShape,
                 placeholder = placeholder,
-                closeDescription = closeDescription,
-                onClose = onClose,
+                hasTrailingIcon = hasTrailingIcon,
+                trailingIcon = trailingIcon,
                 leadingIcon = leadingIcon,
                 iconAlignment = iconAlignment,
                 animatedHeightAlignment = animatedHeightAlignment,
@@ -198,8 +208,8 @@ private fun SearchTextFieldDecoration(
     empty: Boolean,
     shape: Shape,
     placeholder: String,
-    closeDescription: String,
-    onClose: (() -> Unit)?,
+    hasTrailingIcon: Boolean,
+    trailingIcon: @Composable (Modifier) -> Unit,
     leadingIcon: (@Composable (Dp) -> Unit)?,
     iconAlignment: Alignment.Vertical,
     animatedHeightAlignment: Alignment?,
@@ -257,7 +267,7 @@ private fun SearchTextFieldDecoration(
                 .weight(1f)
                 .padding(
                     start = if (leadingIcon == null) FieldContentInset else FieldIconInset,
-                    end = if (onClose == null) FieldContentInset else FieldIconInset,
+                    end = if (hasTrailingIcon) FieldIconInset else FieldContentInset,
                     top = verticalInset,
                     bottom = verticalInset,
                 ).then(resize),
@@ -283,23 +293,15 @@ private fun SearchTextFieldDecoration(
                 }
             }
         }
-        if (onClose != null) {
-            IconButton(
-                modifier = Modifier
-                    .align(iconPlacement)
+        Box(modifier = Modifier.align(iconPlacement)) {
+            trailingIcon(
+                Modifier
                     .padding(
                         top = FieldIconInset,
                         bottom = FieldIconInset,
                         end = FieldIconInset,
                     ).size(FieldIconSize),
-                onClick = onClose,
-            ) {
-                AppSymbol(
-                    painter = painterResource(R.drawable.symbol_close),
-                    contentDescription = closeDescription,
-                    tint = colors.onSurfaceVariant,
-                )
-            }
+            )
         }
     }
 }

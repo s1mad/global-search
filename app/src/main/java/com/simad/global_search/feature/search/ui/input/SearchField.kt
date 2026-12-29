@@ -34,7 +34,10 @@ internal fun SearchField(
     onFocused: () -> Unit,
     interactionSource: MutableInteractionSource,
     modifier: Modifier = Modifier,
+    onUndoClear: (() -> Unit)? = null,
 ) {
+    val clear = onClearQuery.takeIf { state.text.isNotEmpty() }
+    val action = clear ?: onUndoClear
     val bodyStyle = MaterialTheme.typography.bodyLarge
     SearchStyledTextField(
         textStyle = if (multiline && state.text.isNotEmpty()) bodyStyle.copy(fontFamily = CalculatorFontFamily) else bodyStyle,
@@ -43,8 +46,14 @@ internal fun SearchField(
         focusRequester = focusRequester,
         onFocused = onFocused,
         placeholder = stringResource(R.string.search_hint),
-        closeDescription = stringResource(R.string.clear_query),
-        onClose = onClearQuery.takeIf { state.text.isNotEmpty() },
+        hasTrailingIcon = action != null,
+        trailingIcon = { buttonModifier ->
+            QueryActionButton(
+                undo = clear == null && onUndoClear != null,
+                onClick = action,
+                modifier = buttonModifier,
+            )
+        },
         interactionSource = interactionSource,
         modifier = modifier,
         leadingIcon = { inset ->

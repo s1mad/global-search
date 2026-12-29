@@ -80,6 +80,47 @@ class SearchFeaturesTest {
     }
 
     @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun undoClearRestoresQuerySelectionAndResults() {
+        val field = compose.onNode(hasSetTextAction())
+        val selection = TextRange(1, 4)
+        field.performTextReplacement("camera")
+        field.performTextInputSelection(selection)
+        val clear = compose.onNodeWithContentDescription("Clear query")
+        val undo = compose.onNodeWithContentDescription("Undo clear query")
+        val position = clear.fetchSemanticsNode().boundsInRoot.center
+        clear.performClick()
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))).assertIsFocused()
+        org.junit.Assert.assertEquals(position, undo.fetchSemanticsNode().boundsInRoot.center)
+        undo.performClick()
+        field.assertTextEquals("camera").assertIsFocused()
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, selection))
+        undo.assertDoesNotExist()
+        val camera = compose.onNode(hasText("Camera") and isSelected() and hasClickAction())
+        compose.waitUntil(5000) { camera.isDisplayed() }
+    }
+
+    @Test
+    fun undoClearExpiresAndDoesNotReturnAfterNewInput() {
+        val field = compose.onNode(hasSetTextAction())
+        val clear = compose.onNodeWithContentDescription("Clear query")
+        val undo = compose.onNodeWithContentDescription("Undo clear query")
+        field.performTextReplacement("camera")
+        clear.performClick()
+        undo.assertIsDisplayed()
+        field.performTextInput("maps")
+        undo.assertDoesNotExist()
+        field.performTextClearance()
+        undo.assertDoesNotExist()
+        field.performTextReplacement("calendar")
+        clear.performClick()
+        undo.assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(2100)
+        undo.assertDoesNotExist()
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+    }
+
+    @Test
     fun editingAppQueriesKeepsTheEditorAndBestResultAtTheBottom() {
         val field = compose.onNode(hasSetTextAction())
         field.performTextReplacement("camera")

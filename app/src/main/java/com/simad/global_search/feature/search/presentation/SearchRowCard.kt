@@ -21,6 +21,7 @@ internal data class SearchRowCard(
     val preserveGridShape: Boolean = false,
     val subtitleMatches: List<IntRange> = emptyList(),
     val menu: SearchRowMenu? = null,
+    @StringRes val defaultActionOnLongClickLabel: Int? = null,
     val caption: SearchCardText? = null,
 ) : SearchResultCard
 
@@ -137,18 +138,8 @@ internal fun SearchResult.contactCard(copied: Boolean): SearchRowCard {
         },
         shrinkSubtitleToFit = phone != null && !literal && !messagesOnly,
         preserveGridShape = true,
-        menu = numbers.takeIf(List<ContactNumber>::isNotEmpty)?.let {
-            SearchRowMenu(
-                label = R.string.copy_phone,
-                badge = call,
-                options = numbers.map { number ->
-                    SearchMenuChoice(
-                        title = if (numbers.size == 1) SearchCardText.Localized(R.string.copy_phone) else SearchCardText.Phone(number, R.string.copy_phone_choice),
-                        icon = R.drawable.symbol_content_copy,
-                        choice = ResultChoice.CopyContactNumber(number.copyText),
-                    )
-                },
-            )
+        defaultActionOnLongClickLabel = R.string.contact_actions.takeIf {
+            action is ResultAction.ContactMenu || action is ResultAction.Dial
         },
     )
 }

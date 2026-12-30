@@ -148,7 +148,7 @@ internal class SearchResultExecutor(
 
             is ResultAction.ContactMenu -> {
                 val channels = resolveContactChannels(action)
-                if (channels.isEmpty()) {
+                if (action.numbers.isEmpty()) {
                     ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
                 } else {
                     ExecutionResult.ChooseContact(ContactMenuChoices.Channels(channels))
@@ -201,7 +201,7 @@ internal class SearchResultExecutor(
                         ExecutionResult.Failed(SearchMessage.LAUNCH_FAILED)
                     }
 
-                    action.numbers.size == 1 -> {
+                    action.numbers.size == 1 && !action.showMenu -> {
                         context.startExternalActivity(requireNotNull(action.externalIntent()))
                         ExecutionResult.Opened()
                     }

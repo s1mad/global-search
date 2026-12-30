@@ -60,6 +60,7 @@ sealed interface ResultAction {
     data class Dial(
         val numbers: List<String>,
         val requiresAccess: Boolean = false,
+        val showMenu: Boolean = false,
     ) : ResultAction
 
     data class ContactMenu(

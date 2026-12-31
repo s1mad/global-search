@@ -123,7 +123,7 @@ class CalendarSearchElementUiTest {
         )
     }
 
-    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val instrument = InstrumentationRegistry.getInstrumentation()
 
     @Test
     fun longTitlesAndLargeFontsKeepTheDateAndProgressAlignedInA72DpCard() {
@@ -135,8 +135,7 @@ class CalendarSearchElementUiTest {
         var opens = 0
         compose.setContent {
             WithLocale(locale.value) {
-                val density = LocalDensity.current.density
-                CompositionLocalProvider(LocalDensity provides Density(density, fontScale.value)) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale.value)) {
                     MaterialTheme {
                         Column(modifier = Modifier.width(312.dp)) {
                             CalendarSearchElement(
@@ -161,7 +160,7 @@ class CalendarSearchElementUiTest {
         val cardHeight = with(compose.density) { 72.dp.toPx() }
         val square = with(compose.density) { 48.dp.toPx() }
         for (language in listOf(english, russian)) {
-            val ongoing = context.withLocale(language).getString(R.string.calendar_ongoing)
+            val ongoing = instrument.targetContext.withLocale(language).getString(R.string.calendar_ongoing)
             val month = Month.NOVEMBER.getDisplayName(TextStyle.SHORT, language).trimEnd('.')
             compose.runOnIdle { locale.value = language }
             for (scale in listOf(1f, 1.5f, 2f)) {
@@ -210,8 +209,13 @@ class CalendarSearchElementUiTest {
             event(title = "Design review", start = now - Duration.ofHours(3).toMillis()),
         )
         compose.setContent {
-            val display = preferences.value.calendarDisplay
-            val indicators = CalendarTimeline(events, now, showAgenda = true, display = display, zone = ZoneOffset.UTC).indicators(events)
+            val indicators = CalendarTimeline(
+                events,
+                now,
+                showAgenda = true,
+                display = preferences.value.calendarDisplay,
+                zone = ZoneOffset.UTC,
+            ).indicators(events)
             WithLocale(locale.value) {
                 MaterialTheme(colorScheme = colors.value) {
                     Column {
@@ -232,7 +236,7 @@ class CalendarSearchElementUiTest {
             }
         }
         for (language in listOf(english, russian)) {
-            val localized = context.withLocale(language)
+            val localized = instrument.targetContext.withLocale(language)
             val allDay = localized.getString(R.string.all_day)
             val soon = localized.getString(R.string.calendar_countdown_hours_minutes, 2, 5)
             val finished = localized.getString(R.string.calendar_finished_hours, 2)
@@ -284,9 +288,8 @@ class CalendarSearchElementUiTest {
         val offsetMinutes = mutableStateOf(-90L)
         compose.setContent {
             val result = event.value
-            val events = listOf(result)
             val timeline = CalendarTimeline(
-                results = events,
+                results = listOf(result),
                 now = start + Duration.ofMinutes(offsetMinutes.value).toMillis(),
                 showAgenda = true,
                 display = preferences.value.calendarDisplay,
@@ -306,7 +309,7 @@ class CalendarSearchElementUiTest {
             }
         }
         val card = compose.onNode(hasText(title) and hasClickAction())
-        val local = context.withLocale(english)
+        val local = instrument.targetContext.withLocale(english)
         val timeLabel = DateUtils.formatDateRange(local, start, start + Duration.ofHours(1).toMillis(), DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)
         val time = compose.onNodeWithText(timeLabel, useUnmergedTree = true)
         val progress = compose.onNodeWithContentDescription(local.getString(R.string.calendar_ongoing), useUnmergedTree = true)
@@ -367,8 +370,7 @@ class CalendarSearchElementUiTest {
         val action = ResultAction.OpenCalendarEvent(id = 41L, start = 0L, end = 3_600_000L)
         val event = event(title = "Design review").copy(action = action)
         val eventUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, action.id)
-        val instrument = InstrumentationRegistry.getInstrumentation()
-        instrument.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.READ_CALENDAR)
+        instrument.uiAutomation.grantRuntimePermission(instrument.targetContext.packageName, Manifest.permission.READ_CALENDAR)
         var opened: Intent? = null
         val monitor = object : Instrumentation.ActivityMonitor() {
             override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
@@ -385,7 +387,7 @@ class CalendarSearchElementUiTest {
                     shape = SearchElementShape.Single,
                     indicator = null,
                     preferences = SearchPreferences(calendarDisplay = CalendarDisplay(colorSource = CalendarColorSource.APP_THEME)),
-                    onClick = { executor.execute(it) },
+                    onClick = executor::execute,
                 )
             }
         }
@@ -434,8 +436,7 @@ class CalendarSearchElementUiTest {
         content: @Composable () -> Unit,
     ) {
         val context = LocalContext.current
-        val configuration = LocalConfiguration.current
-        val localized = remember(context, configuration, locale) { context.withLocale(locale) }
+        val localized = remember(context, LocalConfiguration.current, locale) { context.withLocale(locale) }
         CompositionLocalProvider(
             LocalContext provides localized,
             LocalConfiguration provides localized.resources.configuration,

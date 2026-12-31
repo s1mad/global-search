@@ -122,7 +122,7 @@ internal data class GlyphPosition(
     val baseline: Float,
     val word: Int = 0,
 ) {
-    private val canonicalText = Normalizer.normalize(text, Normalizer.Form.NFC)
+    val canonicalText = Normalizer.normalize(text, Normalizer.Form.NFC)
     private val opticalChar = canonicalText.singleOrNull()
     private val decomposed = Normalizer.normalize(canonicalText, Normalizer.Form.NFD).codePoints().toArray()
     private val hasDiacritic = decomposed.size == 2 && Character.getType(decomposed[1]) == Character.NON_SPACING_MARK.toInt()
@@ -135,8 +135,6 @@ internal data class GlyphPosition(
             }
     }
 
-    val glyphProbe: String get() = canonicalText
-
     fun usesIsolatedRingWith(other: GlyphPosition): Boolean = opticalChar != null && other.opticalChar != null &&
         opticalChar in SINGLE_RING_GLYPHS && other.opticalChar in SINGLE_RING_GLYPHS
 
@@ -148,7 +146,7 @@ internal data class GlyphPosition(
         OpticalPairKind.Tail -> opticalChar == 'Q'
         OpticalPairKind.Arch -> opticalChar == 'm'
         OpticalPairKind.Diagonals -> opticalChar == 'V'
-        OpticalPairKind.Rotate -> glyphProbe < other.glyphProbe
+        OpticalPairKind.Rotate -> canonicalText < other.canonicalText
         else -> false
     }
 
@@ -350,7 +348,7 @@ private fun findOpticalCandidates(
             if (checks == MAX_SHAPE_CHECKS) break
             if (accepts(pair, kind)) {
                 add(SimilarGlyphMatch(pair, kind))
-            } else if (kind == OpticalPairKind.Discovered && old[pair.old].glyphProbe != new[pair.new].glyphProbe) {
+            } else if (kind == OpticalPairKind.Discovered && old[pair.old].canonicalText != new[pair.new].canonicalText) {
                 rotations.add(pair)
             }
         }
@@ -458,10 +456,9 @@ private fun assignLargeMixedGroup(
     val newUsed = mutableSetOf<Int>()
     return buildList {
         for ((match, score) in ranked) {
-            val (before, after) = match.pair
-            if (score <= 0f || before in oldUsed || after in newUsed) continue
-            oldUsed.add(before)
-            newUsed.add(after)
+            if (score <= 0f || match.pair.old in oldUsed || match.pair.new in newUsed) continue
+            oldUsed.add(match.pair.old)
+            newUsed.add(match.pair.new)
             add(match)
         }
     }

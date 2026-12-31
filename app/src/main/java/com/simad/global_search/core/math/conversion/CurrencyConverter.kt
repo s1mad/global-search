@@ -21,10 +21,7 @@ object CurrencyConverter {
         val value: String,
         val request: Request,
         val preciseValue: String = value,
-    ) {
-        val unit: String get() = request.to
-        val interpretation: String get() = request.interpretation
-    }
+    )
 
     private val aliases by lazy {
         mutableMapOf<String, List<String>>().apply {
@@ -249,7 +246,7 @@ object CurrencyConverter {
                     request = request,
                     preciseValue = result.stripTrailingZeros().toPlainString(),
                 )
-            }.distinctBy { Triple(it.preciseValue, it.unit, it.interpretation) }
+            }.distinctBy { Triple(it.preciseValue, it.request.to, it.request.interpretation) }
             .take(12)
         return ConversionAssessment(results, amountTooLarge)
     }

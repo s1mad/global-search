@@ -107,25 +107,23 @@ internal fun SearchElement(
     onLongClickLabel: String? = null,
     leading: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
     val grid = variant == SearchElementVariant.Grid
     val copyStatus = if (copied) stringResource(R.string.copied) else null
     val container by motionColorAsState(
         AnimationType.SEARCH_RESULTS,
-        targetValue = if (selected && preserveGroupShape) colors.primaryContainer else colors.searchResultColor(selected = selected),
+        targetValue = if (selected && preserveGroupShape) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.searchResultColor(selected = selected),
         animationSpec = AppMotion.spatial(),
         label = "search element container",
     )
     val foreground by motionColorAsState(
         AnimationType.SEARCH_RESULTS,
-        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         animationSpec = AppMotion.spatial(),
         label = "search element title",
     )
     val subtitleColor by motionColorAsState(
         AnimationType.SEARCH_RESULTS,
-        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = AppMotion.spatial(),
         label = "search element subtitle",
     )
@@ -137,8 +135,8 @@ internal fun SearchElement(
         contentColor = foreground,
     ) {
         ResultRowLayout(
-            titleStyle = if (grid) typography.bodyMedium else typography.bodyLarge,
-            subtitleStyle = if (grid) typography.bodySmall else typography.bodyMedium,
+            titleStyle = if (grid) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+            subtitleStyle = if (grid) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
             title = title,
             subtitle = subtitle,
             hasCaption = caption != null,
@@ -299,15 +297,14 @@ private fun SearchElementSubtitle(
     color: Color,
     resultQuery: String?,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val highlight = SpanStyle(color = colors.onPrimary)
+    val highlight = SpanStyle(color = MaterialTheme.colorScheme.onPrimary)
     val display = remember(text, matches, highlight) {
         highlightedSubtitle(text = text, matches = matches, highlight = highlight)
     }
     BoxWithConstraints {
         AnimatedText(
             text = display,
-            roundedHighlight = (highlight to colors.primary).takeIf { matches.isNotEmpty() },
+            roundedHighlight = (highlight to MaterialTheme.colorScheme.primary).takeIf { matches.isNotEmpty() },
             crossfadeKey = resultQuery,
             style = if (shrinkToFit) fittedSubtitleStyle(display, style, constraints.maxWidth) else style,
             color = color,

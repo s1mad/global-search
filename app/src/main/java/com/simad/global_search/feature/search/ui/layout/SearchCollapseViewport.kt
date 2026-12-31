@@ -17,7 +17,7 @@ internal class SearchCollapseViewport(
     private val tileHeight: Int,
     private val measurements: SearchItemMeasurements,
 ) {
-    private val spacing = with(density) { ResultRowSpacing.roundToPx() }
+    private val spacing = with(density) { AppDimensions.ItemGap.roundToPx() }
     private val gap = with(density) { AppDimensions.SearchResultGap.roundToPx() }
 
     val anchorScrollOffset: Int get() = -spacing
@@ -28,14 +28,13 @@ internal class SearchCollapseViewport(
         var columns = 0
         for (item in entries) {
             val geometry = item.geometry()
-            val span = geometry.span
-            if (columns + span > AppGrid.COLUMNS) {
+            if (columns + geometry.span > AppGrid.COLUMNS) {
                 total += rowHeight + spacing
                 columns = 0
                 rowHeight = 0
             }
             rowHeight = maxOf(rowHeight, heightOf(item, geometry) ?: return false)
-            columns += span
+            columns += geometry.span
             if (columns == AppGrid.COLUMNS) {
                 total += rowHeight + spacing
                 columns = 0
@@ -50,16 +49,14 @@ internal class SearchCollapseViewport(
         item: SearchGridItem,
         geometry: SearchItemGeometry,
     ): Int? = with(density) {
-        val content = when (val rule = geometry.height) {
-            is SearchItemHeight.Fixed -> rule.value.roundToPx()
+        val content = when (geometry.height) {
+            is SearchItemHeight.Fixed -> geometry.height.value.roundToPx()
             SearchItemHeight.Row -> if (resultRowHeight() == SearchElementHeight) SearchElementHeight.roundToPx() else measurements.heightOf(item) ?: return null
             SearchItemHeight.Tile -> tileHeight
             SearchItemHeight.Measured -> measurements.heightOf(item) ?: return null
         }
         content + geometry.top.roundToPx() + geometry.bottom.roundToPx()
     }
-
-    fun keyOf(item: SearchGridItem): Any = item.key()
 }
 
 internal fun LazyGridState.captureCollapseTarget(
@@ -70,7 +67,7 @@ internal fun LazyGridState.captureCollapseTarget(
 ): (List<SearchGridItem>) -> SearchCollapseTarget? {
     val sectionIndex = sections.indexOfFirst { it.header.source == source }
     val previousItems = if (sectionIndex > 0) sections[sectionIndex - 1].visualItems else emptyList()
-    val previousKeys = previousItems.filterNot { it is SearchGridItem.EmptyCells }.mapTo(mutableSetOf(), viewport::keyOf)
+    val previousKeys = previousItems.filterNot { it is SearchGridItem.EmptyCells }.mapTo(mutableSetOf(), SearchGridItem::key)
     val layout = layoutInfo
     val anchor = layout.visibleItemsInfo
         .firstOrNull {
@@ -82,7 +79,7 @@ internal fun LazyGridState.captureCollapseTarget(
     return { collapsed ->
         when {
             viewport.fits(collapsed) -> {
-                SearchCollapseTarget(viewport.keyOf(collapsed.first()), 0).takeUnless { wasAtField }
+                SearchCollapseTarget(collapsed.first().key(), 0).takeUnless { wasAtField }
             }
 
             anchor != null -> {
@@ -90,8 +87,8 @@ internal fun LazyGridState.captureCollapseTarget(
             }
 
             else -> {
-                collapsed.firstOrNull { it.result?.source == source }?.let(viewport::keyOf)?.let { firstKey ->
-                    val oldIndex = entries.indexOfFirst { viewport.keyOf(it) == firstKey }
+                collapsed.firstOrNull { it.result?.source == source }?.key()?.let { firstKey ->
+                    val oldIndex = entries.indexOfFirst { it.key() == firstKey }
                     SearchCollapseTarget(firstKey, viewport.anchorScrollOffset).takeIf { oldIndex in 0 until firstVisible }
                 }
             }

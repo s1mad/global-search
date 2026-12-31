@@ -70,10 +70,8 @@ object SearchRanker {
         options: MatchOptions,
         alias: Boolean,
     ): Int {
-        val value = term.normalized
-        val q = query.normalized
-        if (value == q) return if (alias) 8500 else 9000
-        if (value.startsWith(q)) return 8000
+        if (term.normalized == query.normalized) return if (alias) 8500 else 9000
+        if (term.normalized.startsWith(query.normalized)) return 8000
         if (query.tokens.all { part -> term.tokens.any { it.startsWith(part) } }) return 7500
         if (
             options.transliteration &&
@@ -88,7 +86,7 @@ object SearchRanker {
         ) {
             return 7000
         }
-        if (value.contains(q)) return 6500
+        if (term.normalized.contains(query.normalized)) return 6500
         if (
             options.transliteration &&
             query.transliterations.any { part ->
@@ -103,13 +101,13 @@ object SearchRanker {
             }
 
             FuzzyMode.CONSERVATIVE -> {
-                if (q.length >= 5) 1 else 0
+                if (query.normalized.length >= 5) 1 else 0
             }
 
             FuzzyMode.NORMAL -> {
-                if (q.length >= 7) {
+                if (query.normalized.length >= 7) {
                     2
-                } else if (q.length >= 3) {
+                } else if (query.normalized.length >= 3) {
                     1
                 } else {
                     0
@@ -117,10 +115,10 @@ object SearchRanker {
             }
         }
         if (maxDistance == 0) return 0
-        val candidates = term.tokens.map { it to if (it == value) 0 else 150 } +
-            listOf(value to 0) +
+        val candidates = term.tokens.map { it to if (it == term.normalized) 0 else 150 } +
+            listOf(term.normalized to 0) +
             if (options.transliteration) term.transliterations.map { it to 0 } else emptyList()
-        val queries = listOf(q) +
+        val queries = listOf(query.normalized) +
             if (options.transliteration) query.transliterations.toList() else emptyList()
         val scores = queries.flatMap { part ->
             candidates.map { (candidate, penalty) ->

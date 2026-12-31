@@ -14,9 +14,7 @@ internal val SearchElementHeight = AppDimensions.BadgeSize + AppDimensions.CardI
 
 internal fun Density.resultRowHeight(): Dp = maxOf(SearchElementHeight, AppDimensions.ResultTitleLineHeight * fontScale * 2 + AppDimensions.CardInset)
 
-internal val ResultRowSpacing = AppDimensions.ItemGap
 internal val ExtraResultSectionGap = AppDimensions.SearchHeaderGap - AppDimensions.SearchResultGap
-internal val ResultHeaderHeight = AppDimensions.SectionHeaderHeight
 
 internal sealed interface SearchItemHeight {
     data class Fixed(val value: Dp) : SearchItemHeight
@@ -39,11 +37,11 @@ internal fun SearchGridItem.geometry(): SearchItemGeometry {
     val height = when (this) {
         SearchGridItem.Bottom, is SearchGridItem.EmptyCells -> SearchItemHeight.Fixed(0.dp)
 
-        is SearchGridItem.EndCollapse -> SearchItemHeight.Fixed(ResultHeaderHeight)
+        is SearchGridItem.EndCollapse -> SearchItemHeight.Fixed(AppDimensions.SectionHeaderHeight)
 
         is SearchGridItem.CalendarEvent -> SearchItemHeight.Fixed(SearchElementHeight)
 
-        is SearchGridItem.Result -> when (value.source) {
+        is SearchGridItem.Result -> when (item.result.source) {
             SearchSource.APPS, SearchSource.WEB -> {
                 SearchItemHeight.Tile
             }
@@ -66,14 +64,14 @@ internal fun SearchGridItem.geometry(): SearchItemGeometry {
         else -> null
     } ?: 0.dp
     val gap = when (this) {
-        SearchGridItem.Bottom, is SearchGridItem.EmptyCells -> ResultRowSpacing
+        SearchGridItem.Bottom, is SearchGridItem.EmptyCells -> AppDimensions.ItemGap
 
         is SearchGridItem.Header -> if (accessAction == null && issue == null) AppDimensions.SearchHeaderGap else AppDimensions.SearchResultGap
 
-        is SearchGridItem.CalendarEvent -> if (firstInSection || separateDay) AppDimensions.SearchResultGap else ResultRowSpacing
+        is SearchGridItem.CalendarEvent -> if (firstInSection || separateDay) AppDimensions.SearchResultGap else AppDimensions.ItemGap
 
-        is SearchGridItem.Result -> if (height != SearchItemHeight.Tile && row < rowCount - 1 && value.source != SearchSource.CONVERTER) {
-            ResultRowSpacing
+        is SearchGridItem.Result -> if (height != SearchItemHeight.Tile && row < rowCount - 1 && item.result.source != SearchSource.CONVERTER) {
+            AppDimensions.ItemGap
         } else {
             AppDimensions.SearchResultGap
         }
@@ -84,7 +82,7 @@ internal fun SearchGridItem.geometry(): SearchItemGeometry {
         span = gridSpan,
         height = height,
         top = top,
-        bottom = gap - ResultRowSpacing,
+        bottom = gap - AppDimensions.ItemGap,
     )
 }
 
@@ -111,7 +109,7 @@ internal class SearchItemMeasurements(private val adaptiveRows: Boolean = false)
         retainedEntries = entries
         val measured = entries.filter { it.geometry().height.needsMeasurement() }
         val active = measured.mapTo(mutableSetOf()) { it.measurementKey(it.key()) }
-        val headerSlots = measured.filterIsInstance<SearchGridItem.Header>().mapTo(mutableSetOf()) { it.key() }
+        val headerSlots = measured.filterIsInstance<SearchGridItem.Header>().mapTo(mutableSetOf(), SearchGridItem::key)
         heights.keys.retainAll { key ->
             key in active || (key.slot in headerSlots && key.content is SearchGridItem.Header && heights[key] != null)
         }
@@ -133,7 +131,7 @@ internal class SearchItemMeasurements(private val adaptiveRows: Boolean = false)
         slot = slot,
         content = when (this) {
             is SearchGridItem.Header -> copy(sectionGapAbove = false)
-            is SearchGridItem.Result -> if (adaptiveRows && item.card is SearchRowCard) RowKey(item.card, neighbor, columns) else value
+            is SearchGridItem.Result -> if (adaptiveRows && item.card is SearchRowCard) RowKey(item.card, neighbor, columns) else item.result
             is SearchGridItem.Draft -> draft
             is SearchGridItem.Problem -> value
             else -> Unit

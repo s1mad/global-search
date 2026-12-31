@@ -27,7 +27,6 @@ import com.simad.global_search.feature.search.model.SearchLaunchRequest
 import com.simad.global_search.feature.search.model.SearchReset
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.model.SearchResultSelection
-import com.simad.global_search.feature.search.model.selection
 import com.simad.global_search.feature.search.presentation.SearchEvent
 import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.feature.search.presentation.SearchViewModel
@@ -87,7 +86,7 @@ internal fun SearchRoute(
     val screenState = rememberSearchScreenState(
         initialSelection = initialSelection,
         query = state.input.text,
-        source = state.sourceFilter,
+        source = state.results.sourceFilter,
         editorQuery = { viewModel.editorInput.value.text },
     )
     val atStart by remember(screenState) {
@@ -103,7 +102,7 @@ internal fun SearchRoute(
     val executor = remember(context) { SearchResultExecutor(context) }
     val scope = rememberCoroutineScope()
     var contactMenu by remember { mutableStateOf<ContactMenuSelection?>(null) }
-    var contactMenuExpanded by remember(screenActive, state.input.text, state.sourceFilter, state.device.permissions.contacts, state.preferences.contactActions) {
+    var contactMenuExpanded by remember(screenActive, state.input.text, state.results.sourceFilter, state.device.permissions.contacts, state.preferences.contactActions) {
         mutableStateOf(false)
     }
 
@@ -111,18 +110,15 @@ internal fun SearchRoute(
         selection: SearchResultSelection,
         query: String? = null,
     ) {
-        val result = selection.result
         val action = viewModel.actionForSelection(selection) ?: return
         contactMenuExpanded = false
-        when (val outcome = executor.execute(result, action)) {
-            ExecutionResult.Ignored -> {
-                Unit
-            }
+        when (val outcome = executor.execute(selection.result, action)) {
+            ExecutionResult.Ignored -> {}
 
             is ExecutionResult.Opened -> {
                 viewModel.onEvent(
                     SearchEvent.ResultOpened(
-                        result = result.copy(action = action),
+                        result = selection.result.copy(action = action),
                         message = outcome.message,
                         query = query,
                     ),
@@ -130,7 +126,7 @@ internal fun SearchRoute(
             }
 
             is ExecutionResult.ChooseContact -> {
-                contactMenu = ContactMenuSelection(result, outcome.choices)
+                contactMenu = ContactMenuSelection(selection.result, outcome.choices)
                 contactMenuExpanded = true
             }
 
@@ -148,7 +144,7 @@ internal fun SearchRoute(
         }
     }
 
-    val canReset = active && atStart && !contactMenuExpanded && state.sourceFilter == null &&
+    val canReset = active && atStart && !contactMenuExpanded && state.results.sourceFilter == null &&
         state.expansion == null && !state.calculation.workspaceVisible && !state.calculation.numericKeyboard
     SearchScreen(
         uiState = state,
@@ -181,7 +177,7 @@ internal fun SearchRoute(
             editDraft = viewModel::editDraft,
             removeDraft = viewModel::removeDraft,
             copyDraft = { id, expression, resultId ->
-                viewModel.draftAnswer(id, expression, resultId)?.let { activate(it.selection(), expression) }
+                viewModel.draftAnswer(id, expression, resultId)?.let { activate(SearchResultSelection(it), expression) }
             },
         ),
         onExpandSection = viewModel::expandSection,
@@ -193,7 +189,7 @@ internal fun SearchRoute(
         screenState = screenState,
         active = screenActive,
         onSubmitResult = { result ->
-            viewModel.resultForKeyboardSelection(displayedState = state, result = result)?.let { activate(it.selection()) }
+            viewModel.resultForKeyboardSelection(displayedState = state, result = result)?.let { activate(SearchResultSelection(it)) }
         },
         onOpenSettings = { onNavigateToSettings(null) },
         onConfigureAccess = { source ->
@@ -205,7 +201,7 @@ internal fun SearchRoute(
             onAccessRequest(SearchAccessRequest(source, purpose))
         },
         resultActions = SearchResultActions(
-            execute = { activate(it) },
+            execute = ::activate,
             convert = { result, action ->
                 viewModel
                     .resultForKeyboardSelection(state, result)
@@ -238,13 +234,13 @@ internal fun SearchRoute(
             aliases = onEditAliases,
         ),
     )
-    contactMenu?.let { (result, choices) ->
+    contactMenu?.let { menu ->
         ContactResultMenu(
-            choices = choices,
-            title = result.title,
+            choices = menu.choices,
+            title = menu.result.title,
             expanded = contactMenuExpanded,
             onDismiss = { contactMenuExpanded = false },
-            onSelect = { choice -> activate(result.selection(choice)) },
+            onSelect = { choice -> activate(SearchResultSelection(menu.result, choice)) },
         )
     }
 }

@@ -12,7 +12,7 @@ class BaselineProfileGenerator {
 
     @Test
     fun startup() = profile.collect(
-        SEARCH_PACKAGE,
+        BuildConfig.SEARCH_PACKAGE,
         includeInStartupProfile = true,
     ) {
         pressHome()
@@ -20,7 +20,7 @@ class BaselineProfileGenerator {
     }
 
     @Test
-    fun searchAndSettings() = profile.collect(SEARCH_PACKAGE) {
+    fun searchAndSettings() = profile.collect(BuildConfig.SEARCH_PACKAGE) {
         pressHome()
         openSearch()
         device.searchAndNavigate()

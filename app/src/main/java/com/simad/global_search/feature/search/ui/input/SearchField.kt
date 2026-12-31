@@ -15,10 +15,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
-import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
 import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.SearchStyledTextField
 
@@ -38,9 +38,12 @@ internal fun SearchField(
 ) {
     val clear = onClearQuery.takeIf { state.text.isNotEmpty() }
     val action = clear ?: onUndoClear
-    val bodyStyle = MaterialTheme.typography.bodyLarge
     SearchStyledTextField(
-        textStyle = if (multiline && state.text.isNotEmpty()) bodyStyle.copy(fontFamily = CalculatorFontFamily) else bodyStyle,
+        textStyle = if (multiline && state.text.isNotEmpty()) {
+            MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace)
+        } else {
+            MaterialTheme.typography.bodyLarge
+        },
         state = state,
         inputTransformation = inputTransformation,
         focusRequester = focusRequester,

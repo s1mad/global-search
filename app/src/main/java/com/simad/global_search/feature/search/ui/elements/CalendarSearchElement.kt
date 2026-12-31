@@ -96,9 +96,8 @@ internal fun CalendarSearchElement(
     )
     val badge = remember(colors, calendarColor, background) { colors.calendarBadgeColors(calendarColor, background) }
     val foreground = if (eventAccent == EventAccent.ONGOING) colors.onPrimaryContainer else colors.onSurface
-    val secondary = colors.onSurfaceVariant
     val timeColor = if (eventAccent == EventAccent.DEFAULT) {
-        secondary
+        colors.onSurfaceVariant
     } else {
         toneAgainst(tint = colors.primary, background = background, fallback = foreground)
     }
@@ -122,7 +121,7 @@ internal fun CalendarSearchElement(
             dateBackground = badge.background,
             dateText = badge.foreground,
             timeColor = timeColor,
-            statusColor = secondary,
+            statusColor = colors.onSurfaceVariant,
             progress = progress,
         )
     }
@@ -141,19 +140,15 @@ private fun CalendarCardBody(
     statusColor: Color,
     progress: Float?,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    val density = LocalDensity.current
     val locale = LocalConfiguration.current.locales[0]
     val monthLabel = remember(date, locale) {
         val month = date.format(DateTimeFormatter.ofPattern("MMM", locale))
         if (locale.language == "ru") month.trimEnd('.') else month
     }
-    val inset = AppDimensions.CardInset
     Row(
-        modifier = Modifier.padding(inset),
+        modifier = Modifier.padding(AppDimensions.CardInset),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(inset),
+        horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
     ) {
         SearchBadge(
             modifier = Modifier.size(AppDimensions.BadgeSize),
@@ -168,14 +163,18 @@ private fun CalendarCardBody(
                 AnimatedText(
                     text = date.dayOfMonth.toString(),
                     crossfadeKey = resultQuery,
-                    style = with(density) { fitCalendarLineStyle(style = typography.titleMedium, height = CalendarDayHeight) },
+                    style = with(LocalDensity.current) {
+                        fitCalendarLineStyle(style = MaterialTheme.typography.titleMedium, height = CalendarDayHeight)
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 AnimatedText(
                     text = monthLabel,
                     crossfadeKey = resultQuery,
-                    style = with(density) { fitCalendarLineStyle(style = typography.labelSmall.copy(fontSize = 12.sp), height = CalendarMonthHeight) },
+                    style = with(LocalDensity.current) {
+                        fitCalendarLineStyle(style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp), height = CalendarMonthHeight)
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -189,7 +188,9 @@ private fun CalendarCardBody(
                 text = title,
                 crossfadeKey = resultQuery,
                 modifier = Modifier.fillMaxWidth(),
-                style = with(density) { fitCalendarLineStyle(style = typography.bodyLarge.copy(fontWeight = CalendarTitleWeight), height = CalendarTitleHeight) },
+                style = with(LocalDensity.current) {
+                    fitCalendarLineStyle(style = MaterialTheme.typography.bodyLarge.copy(fontWeight = CalendarTitleWeight), height = CalendarTitleHeight)
+                },
                 softWrap = false,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -204,7 +205,9 @@ private fun CalendarCardBody(
                     text = timeLabel,
                     crossfadeKey = resultQuery,
                     modifier = Modifier.weight(1f).then(textAlignment),
-                    style = with(density) { fitCalendarLineStyle(style = typography.bodyMedium, height = CalendarProgressSize) },
+                    style = with(LocalDensity.current) {
+                        fitCalendarLineStyle(style = MaterialTheme.typography.bodyMedium, height = CalendarProgressSize)
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = timeColor,
@@ -214,7 +217,9 @@ private fun CalendarCardBody(
                         text = statusLabel,
                         crossfadeKey = resultQuery,
                         modifier = textAlignment,
-                        style = with(density) { fitCalendarLineStyle(style = typography.labelMedium, height = CalendarProgressSize) },
+                        style = with(LocalDensity.current) {
+                            fitCalendarLineStyle(style = MaterialTheme.typography.labelMedium, height = CalendarProgressSize)
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         color = statusColor,
@@ -223,8 +228,8 @@ private fun CalendarCardBody(
                 if (progress != null) {
                     CalendarProgress(
                         progress = progress,
-                        color = colors.primary,
-                        trackColor = colors.outlineVariant,
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant,
                     )
                 }
             }

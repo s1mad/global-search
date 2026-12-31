@@ -41,7 +41,6 @@ internal fun ServiceDetails(
     } else {
         stringResource(R.string.search_service_editor)
     }
-    val icon = presentation?.icon
     val primary = when {
         active != null -> R.string.remove_search_service
         previous != null -> R.string.restore_search_service
@@ -56,9 +55,9 @@ internal fun ServiceDetails(
     }
     SettingsPageLayout(title = title, onBack = onBack) {
         Spacer(modifier = Modifier.weight(1f))
-        if (icon != null) {
+        if (presentation != null) {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                SearchServiceBadge(icon = icon)
+                SearchServiceBadge(icon = presentation.icon)
             }
         }
         Spacer(modifier = Modifier.weight(1f))

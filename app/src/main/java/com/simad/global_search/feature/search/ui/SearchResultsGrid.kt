@@ -31,7 +31,6 @@ import com.simad.global_search.feature.search.ui.animations.SearchSectionMotion
 import com.simad.global_search.feature.search.ui.elements.SearchEmptyNotice
 import com.simad.global_search.feature.search.ui.gestures.PullForSettings
 import com.simad.global_search.feature.search.ui.input.SearchImeDismissal
-import com.simad.global_search.feature.search.ui.layout.ResultRowSpacing
 import com.simad.global_search.feature.search.ui.layout.SearchCollapseViewport
 import com.simad.global_search.feature.search.ui.layout.SearchElementHeight
 import com.simad.global_search.feature.search.ui.layout.SearchGridItem
@@ -107,25 +106,24 @@ internal fun SearchResultsGrid(
                 measurements = measurements,
             )
             val renderedSections = sections.map { section ->
-                val source = section.header.source
                 section.content(
                     columnActions = columnActions,
-                    onConfigureAccess = { onConfigureAccess(source) },
+                    onConfigureAccess = { onConfigureAccess(section.header.source) },
                     onAddDraft = onAddDraft,
                     onExpand = {
                         viewport.cancelCollapse()
-                        onExpandSection(source)
+                        onExpandSection(section.header.source)
                     },
                     onCollapse = {
                         viewport.collapse(
-                            source = source,
+                            source = section.header.source,
                             viewport = collapseViewport,
                             sections = sections,
                             entries = entries,
                             placement = motion.placement,
                             activeMotion = motion.motion,
                             animated = animated,
-                        ) { onCollapseSection(source) }
+                        ) { onCollapseSection(section.header.source) }
                     },
                 )
             }
@@ -145,8 +143,8 @@ internal fun SearchResultsGrid(
                     .clipToBounds(),
                 reverseLayout = true,
                 contentPadding = reachPadding,
-                horizontalArrangement = Arrangement.spacedBy(ResultRowSpacing),
-                verticalArrangement = Arrangement.spacedBy(ResultRowSpacing, Alignment.Bottom),
+                horizontalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap),
+                verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap, Alignment.Bottom),
             ) {
                 item(key = SearchGridItem.Bottom.key(), span = { GridItemSpan(maxLineSpan) }) {
                     if (indicator != null) indicator() else Spacer(modifier = Modifier.height(0.dp))

@@ -40,18 +40,17 @@ class SearchItemMeasurementsComposeTest {
         var secondHeight = 0
 
         compose.setContent {
-            val density = LocalDensity.current
-            firstHeight = with(density) { 40.dp.roundToPx() }
-            secondHeight = with(density) { 64.dp.roundToPx() }
+            firstHeight = with(LocalDensity.current) { 40.dp.roundToPx() }
+            secondHeight = with(LocalDensity.current) { 64.dp.roundToPx() }
             BoxWithConstraints(Modifier.height(240.dp)) {
                 val current = entries.value
                 SideEffect { measurements.retain(current) }
                 LazyVerticalGrid(columns = GridCells.Fixed(1), modifier = Modifier.width(maxWidth)) {
-                    items(current, key = { it.key() }) { entry ->
+                    items(current, key = SearchGridItem::key) { entry ->
                         val spacing = with(measurements) { Modifier.measureSearchItem(entry, entry.key(), entry.geometry()) }
                         Text(
                             text = entry.draft.text,
-                            modifier = spacing.height(if (entry.id == 1) 40.dp else 64.dp),
+                            modifier = spacing.height(if (entry.draft.id == 1) 40.dp else 64.dp),
                         )
                     }
                 }

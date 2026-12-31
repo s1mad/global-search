@@ -53,9 +53,8 @@ internal object AppIcons {
         val generationAtStart = changes.value
         return cache.get(key)
             ?: try {
-                val manager = context.packageManager
-                val info = manager.getActivityInfo(component, 0)
-                val drawable = info.loadIcon(manager)
+                val info = context.packageManager.getActivityInfo(component, 0)
+                val drawable = info.loadIcon(context.packageManager)
                 render(drawable).also { icon ->
                     restore(component, icon, generationAtStart)
                 }

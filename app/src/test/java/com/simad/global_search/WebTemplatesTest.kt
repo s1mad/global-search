@@ -131,8 +131,7 @@ class WebTemplatesTest {
 
     @Test
     fun rejectsOverlongUrlsWithoutTruncatingOrOfferingAnOversizedCorrection() {
-        val limit = SearchService.MAX_TEMPLATE_LENGTH
-        val template = "https://example.com/?q={query}&a=".padEnd(limit, 'x')
+        val template = "https://example.com/?q={query}&a=".padEnd(SearchService.MAX_TEMPLATE_LENGTH, 'x')
         assertTrue(WebTemplates.isValid(template))
         val oversized = template + "x"
         val service = SearchService("id", "Website", SearchServiceDestination.Url(oversized)).normalizedForSearch()

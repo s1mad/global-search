@@ -12,8 +12,7 @@ import org.junit.Test
 class DefaultSearchSettingsTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    private val instrument get() = InstrumentationRegistry.getInstrumentation()
-    private val context get() = instrument.targetContext
+    private val instrument = InstrumentationRegistry.getInstrumentation()
     private var activity: SearchWindowActivity? = null
 
     @After
@@ -31,7 +30,7 @@ class DefaultSearchSettingsTest {
         }
         compose.openGlobalSearchSettings()
 
-        compose.onNodeWithText(context.getString(R.string.settings_search_sources)).assertIsDisplayed()
+        compose.onNodeWithText(instrument.targetContext.getString(R.string.settings_search_sources)).assertIsDisplayed()
         compose.onNodeWithText("Default global search").assertDoesNotExist()
         compose.onNodeWithText("Android app permissions").assertDoesNotExist()
     }
@@ -39,7 +38,7 @@ class DefaultSearchSettingsTest {
     private fun launch() {
         finishActivity()
         activity = instrument.startActivitySync(
-            Intent(context, SearchWindowActivity::class.java)
+            Intent(instrument.targetContext, SearchWindowActivity::class.java)
                 .setAction(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         ) as SearchWindowActivity

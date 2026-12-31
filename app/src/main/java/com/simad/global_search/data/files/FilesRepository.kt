@@ -170,7 +170,7 @@ class FilesRepository
                         val parent = directories.next() ?: break
                         val children = DocumentsContract.buildChildDocumentsUriUsingTree(
                             tree,
-                            parent,
+                            parent.id,
                         )
                         context.contentResolver
                             .readProvider(
@@ -205,7 +205,7 @@ class FilesRepository
                                             name = name,
                                             mime = mime,
                                             root = folder,
-                                            parentPath = directories.path,
+                                            parentPath = parent.path,
                                             modified = modified,
                                             content = content,
                                             contentTerms = if (content.isEmpty()) "" else SearchNormalizer.normalize(content).normalized,
@@ -215,7 +215,7 @@ class FilesRepository
                                         }
                                     }
                                 }
-                                directories.complete(parent)
+                                directories.complete()
                             } ?: run { unavailable = true }
                     }
                     if (directories.limited || results.size >= 5000) limited = true

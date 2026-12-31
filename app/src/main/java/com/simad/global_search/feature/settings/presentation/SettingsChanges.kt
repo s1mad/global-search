@@ -34,8 +34,7 @@ object SettingsChanges {
         }
 
         is SettingsEvent.SuggestedCurrency -> {
-            val current = value.suggestedCurrencies
-            value.copy(suggestedCurrencies = if (change.enabled) current + change.currency else current - change.currency)
+            value.copy(suggestedCurrencies = value.suggestedCurrencies.select(change.currency, change.enabled))
         }
 
         is SettingsEvent.CurrencySource -> {
@@ -47,14 +46,12 @@ object SettingsChanges {
         }
 
         is SettingsEvent.CalendarFlag -> {
-            val display = value.calendarDisplay
-            val enabled = change.enabled
             value.copy(
                 calendarDisplay = when (change.flag) {
-                    CalendarDisplayFlag.AllToday -> display.copy(allToday = enabled)
-                    CalendarDisplayFlag.Countdown -> display.copy(countdown = enabled)
-                    CalendarDisplayFlag.Ongoing -> display.copy(highlightOngoing = enabled)
-                    CalendarDisplayFlag.Name -> display.copy(showCalendarName = enabled)
+                    CalendarDisplayFlag.AllToday -> value.calendarDisplay.copy(allToday = change.enabled)
+                    CalendarDisplayFlag.Countdown -> value.calendarDisplay.copy(countdown = change.enabled)
+                    CalendarDisplayFlag.Ongoing -> value.calendarDisplay.copy(highlightOngoing = change.enabled)
+                    CalendarDisplayFlag.Name -> value.calendarDisplay.copy(showCalendarName = change.enabled)
                 },
             )
         }
@@ -202,18 +199,16 @@ object SettingsChanges {
         }
 
         is SettingsEvent.ManualAnimation -> {
-            val animation = value.animation
-            if (animation.enabled) {
-                value.copy(animation = animation.copy(manualTypes = animation.manualTypes.select(change.type, change.enabled)))
+            if (value.animation.enabled) {
+                value.copy(animation = value.animation.copy(manualTypes = value.animation.manualTypes.select(change.type, change.enabled)))
             } else {
                 value
             }
         }
 
         is SettingsEvent.AutomaticAnimation -> {
-            val animation = value.animation
-            if (animation.enabled && change.type in animation.manualTypes) {
-                value.copy(animation = animation.copy(automaticTypes = animation.automaticTypes.select(change.type, change.enabled)))
+            if (value.animation.enabled && change.type in value.animation.manualTypes) {
+                value.copy(animation = value.animation.copy(automaticTypes = value.animation.automaticTypes.select(change.type, change.enabled)))
             } else {
                 value
             }
@@ -279,12 +274,11 @@ object SettingsChanges {
         }
 
         is SettingsEvent.MoveService -> {
-            val services = value.searchServices
-            val index = services.indexOfFirst { it.id == change.id }
+            val index = value.searchServices.indexOfFirst { it.id == change.id }
             val direction = ServiceMoveDirection.entries.find { it.offset == change.direction }
-            if (direction?.isAvailable(index, services.size) == true) {
+            if (direction?.isAvailable(index, value.searchServices.size) == true) {
                 value.copy(
-                    searchServices = services.toMutableList().apply {
+                    searchServices = value.searchServices.toMutableList().apply {
                         add(index + direction.offset, removeAt(index))
                     },
                 )
@@ -371,8 +365,7 @@ object SettingsChanges {
         }
 
         is SettingsEvent.ContactMessengerEnabled -> {
-            val messengers = value.contactMessengers
-            value.copy(contactMessengers = if (change.enabled) messengers + change.messenger else messengers - change.messenger)
+            value.copy(contactMessengers = value.contactMessengers.select(change.messenger, change.enabled))
         }
 
         is SettingsEvent.ContactActions -> {

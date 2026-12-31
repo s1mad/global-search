@@ -43,10 +43,8 @@ internal data class SearchSectionMotion(
     val visibility: SearchVisibilityFrame,
     val upperEdgeKeys: State<Set<Any>>,
     val revealSpace: State<SearchRevealSpace>?,
-    private val positioned: State<Boolean>,
+    val positioned: State<Boolean>,
 ) {
-    fun canMove(): Boolean = positioned.value
-
     fun pulseTileReplacement(key: Any) {
         if (enabled && motion?.returnsOnCollapse(key) != true) visibility.state.pulseTileReplacement(key)
     }
@@ -67,10 +65,10 @@ internal fun Modifier.searchSectionMotion(
     val placementModifier = when {
         motion == null || !enabled -> Modifier
 
-        pinned -> Modifier.placeUpperEdgeItem(grid, key, motion, ::canMove)
+        pinned -> Modifier.placeUpperEdgeItem(grid, key, motion, positioned)
 
         else -> Modifier.graphicsLayer {
-            val offset = motion.place(key, grid.layoutInfo, positioned = canMove())
+            val offset = motion.place(key, grid.layoutInfo, positioned = positioned.value)
             translationX = offset.x.toFloat()
             translationY = offset.y.toFloat()
         }
@@ -84,7 +82,7 @@ internal fun Modifier.searchSectionMotion(
             motionLayer = layer,
             resumesExit = visibility.resumesExit(key),
             appEdge = appEdge,
-            fadeOut = (entry as? SearchGridItem.Result)?.value?.source != SearchSource.SMS,
+            fadeOut = entry !is SearchGridItem.Result || entry.item.result.source != SearchSource.SMS,
         ).then(placementModifier)
     if (enabled && (card || entry is SearchGridItem.Header)) {
         display.revealSearchItem(
@@ -115,7 +113,7 @@ private fun Modifier.placeUpperEdgeItem(
     grid: LazyGridState,
     key: Any,
     motion: SearchPlacementMotion,
-    canMove: () -> Boolean,
+    positioned: State<Boolean>,
 ): Modifier = layout { measurable, constraints ->
     val item = measurable.measure(constraints)
     layout(item.width, item.height) {
@@ -127,7 +125,7 @@ private fun Modifier.placeUpperEdgeItem(
                 IntSize(item.width, item.height),
             )
         }
-        val offset = motion.place(key, layout, positioned = canMove(), pinnedSlot = slot)
+        val offset = motion.place(key, layout, positioned = positioned.value, pinnedSlot = slot)
         item.placeWithLayer(offset.x, offset.y)
     }
 }

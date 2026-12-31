@@ -102,6 +102,31 @@ class AccessibilityUiTest {
     }
 
     @Test
+    fun openMenuUsesUpdatedContentAndCallbacks() {
+        val updated = mutableStateOf(false)
+        val events = mutableListOf<String>()
+        compose.setContent {
+            val title = if (updated.value) "New" else "Old"
+            MaterialTheme {
+                ContextMenuDialog(
+                    expanded = true,
+                    title = title,
+                    onDismiss = { events += "dismiss $title" },
+                    onBack = { events += "back $title" },
+                    options = listOf(ContextMenuOption(title = "Choose $title") { events += "choose $title" }),
+                    dismissOnSelection = updated.value,
+                )
+            }
+        }
+        compose.onNodeWithText("Old").assert(heading)
+        compose.runOnIdle { updated.value = true }
+        compose.onNodeWithText("New").assert(heading)
+        compose.onNodeWithText("Choose New").performClick()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.runOnIdle { assertEquals(listOf("dismiss New", "choose New", "back New"), events) }
+    }
+
+    @Test
     fun menuReceivesHardwareKeysAndHandlesBack() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val open = mutableStateOf(true)

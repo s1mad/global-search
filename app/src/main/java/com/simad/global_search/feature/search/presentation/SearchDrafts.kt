@@ -1,7 +1,8 @@
 package com.simad.global_search.feature.search.presentation
 
 import com.simad.global_search.core.math.calculator.CalculationProblem
-import com.simad.global_search.feature.search.model.SearchMathAnalyzer
+import com.simad.global_search.core.math.calculator.Calculator
+import com.simad.global_search.core.math.conversion.UnitConverter
 import com.simad.global_search.feature.search.model.SearchResult
 import com.simad.global_search.feature.search.model.toSearchResult
 
@@ -82,8 +83,8 @@ internal data class DraftAssessment(
 )
 
 internal fun SearchDraft.assess(): DraftAssessment {
-    val calculation = SearchMathAnalyzer.arithmetic(expression = text, includePlainNumbers = true).assessment
-    val conversions = SearchMathAnalyzer.units(text)
+    val calculation = Calculator.assess(input = text, includePlainNumbers = true)
+    val conversions = UnitConverter.convertAll(text)
     return DraftAssessment(
         expression = text,
         results = calculation.results.mapIndexed { index, answer ->

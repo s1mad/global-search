@@ -213,45 +213,40 @@ internal class SearchViewportState(
                     }
 
                     is ScrollWork.Collapse -> {
-                        val collapse = work.collapse
-                        snapshotFlow { collapse.source !in displayedExpansion }.first { it }
-                        val motion = collapse.motion
+                        snapshotFlow { work.collapse.source !in displayedExpansion }.first { it }
                         if (dragged) return@collectLatest
-                        collapse.target(latestEntries)?.let { target ->
+                        work.collapse.target(latestEntries)?.let { target ->
                             val index = latestEntries.indexOfFirst { it.key() == target.key }
                             if (index >= 0) grid.scrollToItem(index, target.offset)
                         }
-                        if (animated) motion?.run(grid)
-                        if (pendingCollapse === collapse) pendingCollapse = null
+                        if (animated) work.collapse.motion?.run(grid)
+                        if (pendingCollapse === work.collapse) pendingCollapse = null
                     }
 
                     is ScrollWork.Move -> {
-                        val request = work.request
-                        when (request) {
+                        when (work.request) {
                             is SearchScrollRequest.Reset -> {
                                 if (grid.firstVisibleItemIndex != 0 || grid.firstVisibleItemScrollOffset != 0) grid.requestScrollToItem(0)
                             }
 
                             is SearchScrollRequest.Reveal -> {
-                                snapshotFlow { latestEntries.indexOfFirst { it.key() == request.key } }.first { it >= 0 }
+                                snapshotFlow { latestEntries.indexOfFirst { it.key() == work.request.key } }.first { it >= 0 }
                                 withFrameNanos {}
-                                val index = latestEntries.indexOfFirst { it.key() == request.key }
-                                if (index >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.key == request.key }) grid.scrollToItem(index)
+                                val index = latestEntries.indexOfFirst { it.key() == work.request.key }
+                                if (index >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.key == work.request.key }) grid.scrollToItem(index)
                             }
 
                             is SearchScrollRequest.Selection -> {
-                                val index = latestEntries.indexOfFirst { it.result?.id == request.id }
-                                if (index >= 0 && (!request.onlyIfHidden || grid.layoutInfo.visibleItemsInfo.none { it.index == index })) {
+                                val index = latestEntries.indexOfFirst { it.result?.id == work.request.id }
+                                if (index >= 0 && (!work.request.onlyIfHidden || grid.layoutInfo.visibleItemsInfo.none { it.index == index })) {
                                     if (animated) grid.animateScrollToItem(index) else grid.scrollToItem(index)
                                 }
                             }
                         }
-                        if (scrollRequest === request) scrollRequest = null
+                        if (scrollRequest === work.request) scrollRequest = null
                     }
 
-                    null -> {
-                        Unit
-                    }
+                    null -> {}
                 }
             }
         }

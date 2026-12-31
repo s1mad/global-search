@@ -39,8 +39,6 @@ internal fun ConversionStatusSearchElement(
     selected: Boolean? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val loading = status.loading
-    val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(AppDimensions.ActionOuterCorner)
     Surface(
         modifier = modifier
@@ -49,30 +47,29 @@ internal fun ConversionStatusSearchElement(
             .clip(shape)
             .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)),
         shape = shape,
-        color = if (loading) colors.surfaceContainerLow else colors.errorContainer,
-        contentColor = if (loading) colors.onSurfaceVariant else colors.onErrorContainer,
+        color = if (status.loading) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.errorContainer,
+        contentColor = if (status.loading) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer,
     ) {
         Row(
             modifier = Modifier.heightIn(min = AppDimensions.ActionMinHeight).padding(horizontal = AppDimensions.CardInset),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimensions.CardInset),
         ) {
-            if (loading && animationsEnabled(AnimationType.TEXT)) {
+            if (status.loading && animationsEnabled(AnimationType.TEXT)) {
                 ContainedLoadingIndicator(modifier = Modifier.size(24.dp))
             } else {
                 AppSymbol(painter = painterResource(R.drawable.symbol_info), contentDescription = null)
             }
-            val typography = MaterialTheme.typography
             ResultTextSpacing(
                 title = status.title,
-                titleStyle = typography.bodyMedium,
+                titleStyle = MaterialTheme.typography.bodyMedium,
                 availableHeight = AppDimensions.ActionMinHeight,
                 details = listOfNotNull(status.detail),
-                detailStyle = typography.bodySmall,
+                detailStyle = MaterialTheme.typography.bodySmall,
             ) { tight ->
                 Column {
-                    AnimatedText(text = status.title, style = typography.bodyMedium.withCompactLineSpacing(tight))
-                    status.detail?.let { AnimatedText(text = it, style = typography.bodySmall.withCompactLineSpacing(tight)) }
+                    AnimatedText(text = status.title, style = MaterialTheme.typography.bodyMedium.withCompactLineSpacing(tight))
+                    status.detail?.let { AnimatedText(text = it, style = MaterialTheme.typography.bodySmall.withCompactLineSpacing(tight)) }
                 }
             }
         }

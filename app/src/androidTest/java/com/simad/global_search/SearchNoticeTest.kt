@@ -40,7 +40,6 @@ class SearchNoticeTest {
     fun largeErrorKeepsTheCloseIconCenteredBesideWrappedText() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val label = context.getString(R.string.close_help)
-        val message = SearchMessage.SHORTCUT_UNAVAILABLE
         val color = Color(0xFFFFAAAA)
         var scale by mutableFloatStateOf(1f)
         var dismissed = false
@@ -51,7 +50,7 @@ class SearchNoticeTest {
             ) {
                 MaterialTheme(colorScheme = lightColorScheme(errorContainer = color)) {
                     Box(Modifier.width(320.dp)) {
-                        SearchResultStatus(message, 1L, { dismissed = true }, Modifier)
+                        SearchResultStatus(SearchMessage.SHORTCUT_UNAVAILABLE, 1L, { dismissed = true }, Modifier)
                     }
                 }
             }
@@ -66,7 +65,7 @@ class SearchNoticeTest {
         val bounds = notice.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val close = icon.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val text = compose
-            .onNodeWithText(context.getString(message.text))
+            .onNodeWithText(context.getString(SearchMessage.SHORTCUT_UNAVAILABLE.text))
             .assertIsDisplayed()
             .fetchSemanticsNode()
             .boundsInRoot

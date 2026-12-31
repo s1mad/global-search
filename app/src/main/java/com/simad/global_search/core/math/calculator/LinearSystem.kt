@@ -8,7 +8,7 @@ internal fun solveLinearSystem(
     val width = variables.size
     val rows = equations
         .map { equation ->
-            (variables.map { equation.coefficient(it) } + -equation.constant)
+            (variables.map(equation::coefficient) + -equation.constant)
                 .toMutableList()
         }.toMutableList()
     val pivots = mutableMapOf<Int, Int>()

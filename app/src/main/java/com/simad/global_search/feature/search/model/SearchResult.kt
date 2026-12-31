@@ -25,21 +25,19 @@ data class SearchResult(
         get() = details as? SearchResultDetails.Sms
     val file: SearchResultDetails.File?
         get() = details as? SearchResultDetails.File
-    val fileExcerpt: String?
-        get() = file?.excerpt?.text
     val currencyConversion: SearchResultDetails.Currency?
         get() = details as? SearchResultDetails.Currency
     val conversion: ConversionDetails?
-        get() = when (val value = details) {
+        get() = when (details) {
             is SearchResultDetails.Currency -> ConversionDetails(
-                from = ConversionValue(amount = value.request.amount, unit = value.request.from),
-                to = ConversionValue(amount = (value.resolution as? CurrencyResolution.Ready)?.amount, unit = value.request.to),
+                from = ConversionValue(amount = details.request.amount, unit = details.request.from),
+                to = ConversionValue(amount = (details.resolution as? CurrencyResolution.Ready)?.amount, unit = details.request.to),
             )
 
             is SearchResultDetails.Unit -> ConversionDetails(
-                from = ConversionValue(amount = value.conversion.amount, unit = value.conversion.from),
-                to = ConversionValue(amount = value.conversion.preciseValue, unit = value.conversion.unit),
-                dimension = value.conversion.dimension,
+                from = ConversionValue(amount = details.conversion.amount, unit = details.conversion.from),
+                to = ConversionValue(amount = details.conversion.preciseValue, unit = details.conversion.unit),
+                dimension = details.conversion.dimension,
             )
 
             else -> null

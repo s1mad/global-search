@@ -73,14 +73,13 @@ object Calculator {
         var issue: CalculationProblem? = null
         val results = variants
             .mapNotNull { variant ->
-                val text = variant.expression
-                if (!includePlainNumbers && text.none { it in "+-*/x%^()!√=" } &&
-                    !MathInput.hasNamedOperation(text)
+                if (!includePlainNumbers && variant.expression.none { it in "+-*/x%^()!√=" } &&
+                    !MathInput.hasNamedOperation(variant.expression)
                 ) {
                     return@mapNotNull null
                 }
                 try {
-                    calculate(text, renderScalar).copy(interpretation = variant.interpretation)
+                    calculate(variant.expression, renderScalar).copy(interpretation = variant.interpretation)
                 } catch (failure: CalculationFailure) {
                     issue = issue ?: failure.problem
                     null
@@ -314,7 +313,7 @@ object Calculator {
             if (consume('√')) {
                 val value = primary().scalar
                 require(value.sign >= 0)
-                return value.exactRoot(degree = 2)?.let { PolynomialExpression(it) }
+                return value.exactRoot(degree = 2)?.let(::PolynomialExpression)
                     ?: real(sqrt(value.decimal().toDouble()))
             }
             whitespace()
@@ -354,12 +353,12 @@ object Calculator {
 
                     "sqrt" -> {
                         require(number >= 0)
-                        value.exactRoot(degree = 2)?.let { PolynomialExpression(it) }
+                        value.exactRoot(degree = 2)?.let(::PolynomialExpression)
                             ?: real(sqrt(number))
                     }
 
                     "cbrt" -> {
-                        value.exactRoot(degree = 3)?.let { PolynomialExpression(it) }
+                        value.exactRoot(degree = 3)?.let(::PolynomialExpression)
                             ?: real(Math.cbrt(number))
                     }
 

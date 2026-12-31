@@ -25,8 +25,7 @@ class ColumnPreviewMotionTest {
     @Test
     fun previewResizesKeepsOneDescriptionAndHandlesReversal() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val source = SearchSource.FILES
-        val title = context.getString(source.title)
+        val title = context.getString(SearchSource.FILES.title)
         val one = compose.onNodeWithContentDescription(context.getString(R.string.column_preview_one, title))
         val two = compose.onNodeWithContentDescription(context.getString(R.string.column_preview_two, title))
         val count = mutableStateOf(2)
@@ -35,7 +34,7 @@ class ColumnPreviewMotionTest {
             val types = if (enabled.value) AnimationType.entries.toSet() else AnimationType.entries.toSet() - AnimationType.PANELS
             CompositionLocalProvider(LocalAnimationPolicy provides AnimationPreferences(manualTypes = types).resolve(null, false, false)) {
                 MaterialTheme {
-                    ColumnPreviewSetting(SettingsCatalog.item(SettingId.FILE_COLUMNS.id), source, count.value, onChange = {})
+                    ColumnPreviewSetting(SettingsCatalog.item(SettingId.FILE_COLUMNS.id), SearchSource.FILES, count.value, onChange = {})
                 }
             }
         }

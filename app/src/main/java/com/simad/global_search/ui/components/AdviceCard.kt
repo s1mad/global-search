@@ -14,8 +14,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -43,27 +45,27 @@ internal fun AdviceCard(
     secondary: AdviceAction? = null,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val actionHeight = remember { mutableIntStateOf(0) }
+    var actionHeight by remember { mutableIntStateOf(0) }
     val color = MaterialTheme.colorScheme.surfaceContainer
-    val inset = AppDimensions.SettingsControlInset
     Column(
         modifier = modifier
             .fillMaxWidth()
             .drawBehind {
-                val top = AppDimensions.GroupOuterCorner
-                val bottom = if (primary == null) top else inset + (actionHeight.intValue / 2f).toDp()
-                val shape = RoundedCornerShape(top, top, bottom, bottom)
+                val bottom = if (primary == null) AppDimensions.GroupOuterCorner else AppDimensions.SettingsControlInset + (actionHeight / 2f).toDp()
+                val shape = RoundedCornerShape(AppDimensions.GroupOuterCorner, AppDimensions.GroupOuterCorner, bottom, bottom)
                 drawOutline(shape.createOutline(size, layoutDirection, this), color)
-            }.padding(inset),
+            }.padding(AppDimensions.SettingsControlInset),
     ) {
         AnimatedText(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
             color = textColor,
-            modifier = Modifier.padding(if (primary == null) AppDimensions.ScreenInset - inset else AppDimensions.CardInset).semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier
+                .padding(if (primary == null) AppDimensions.ScreenInset - AppDimensions.SettingsControlInset else AppDimensions.CardInset)
+                .semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (primary != null) {
-            AdviceActions(primary, secondary, Modifier.onSizeChanged { actionHeight.intValue = it.height })
+            AdviceActions(primary, secondary, Modifier.onSizeChanged { actionHeight = it.height })
         }
     }
 }
@@ -89,12 +91,13 @@ private fun AdviceActions(
     }
 
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelLarge
     BoxWithConstraints {
         val available = with(LocalDensity.current) {
             (constraints.maxWidth - AppDimensions.ItemGap.roundToPx()) / 2 - AppDimensions.CardInset.roundToPx() * 2
         }
-        if (measurer.measure(primary.label, style).size.width <= available && measurer.measure(secondary.label, style).size.width <= available) {
+        if (measurer.measure(primary.label, MaterialTheme.typography.labelLarge).size.width <= available &&
+            measurer.measure(secondary.label, MaterialTheme.typography.labelLarge).size.width <= available
+        ) {
             SettingsActions(
                 secondary = secondary.label,
                 primary = primary.label,

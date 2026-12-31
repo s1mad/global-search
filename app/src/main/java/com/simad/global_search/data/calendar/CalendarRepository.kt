@@ -186,8 +186,7 @@ class CalendarRepository
         }
 
         private fun updateScope(): CalendarIndexSnapshot = synchronized(_index) {
-            val current = _index.value
-            val next = current.withScope(preferences.state.value.calendarIndex, granted = hasPermission())
+            val next = _index.value.withScope(preferences.state.value.calendarIndex, granted = hasPermission())
             _index.value = next
             next
         }

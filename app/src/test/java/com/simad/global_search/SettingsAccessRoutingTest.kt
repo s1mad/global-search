@@ -35,10 +35,10 @@ class SettingsAccessRoutingTest {
     @Test
     fun calendarToggleShowsSavedChoiceAndRequestsAccessWhenEnabled() {
         val granted = SettingsUiState(device = DeviceData(permissions = DevicePermissions(calendar = true)))
-        assertTrue(granted.calendarWidgetChecked)
+        assertTrue(granted.preferences.calendarWidgetEnabled)
         assertNull(granted.accessRequestFor(SettingsEvent.CalendarWidget(true)))
         val disabled = granted.copy(preferences = granted.preferences.copy(enabled = granted.preferences.enabled - SearchSource.CALENDAR))
-        assertTrue(disabled.calendarWidgetChecked)
+        assertTrue(disabled.preferences.calendarWidgetEnabled)
         assertEquals(
             SearchAccessRequest(SearchSource.CALENDAR, AccessPurpose.CalendarWidget),
             disabled.accessRequestFor(SettingsEvent.CalendarWidget(true)),
@@ -57,10 +57,10 @@ class SettingsAccessRoutingTest {
             device = DeviceData(permissions = DevicePermissions(sharedStorage = true)),
         )
         assertTrue(granted.usesSharedStorage)
-        assertTrue(granted.fileContentsChecked)
+        assertTrue(granted.preferences.fileContents)
         assertNull(granted.accessRequestFor(SettingsEvent.FileContents(true)))
         val disabled = granted.copy(preferences = granted.preferences.copy(enabled = granted.preferences.enabled - SearchSource.FILES))
-        assertTrue(disabled.fileContentsChecked)
+        assertTrue(disabled.preferences.fileContents)
         assertEquals(
             SearchAccessRequest(SearchSource.FILES, AccessPurpose.FileContents),
             disabled.accessRequestFor(SettingsEvent.FileContents(true)),
@@ -71,9 +71,9 @@ class SettingsAccessRoutingTest {
         )
         assertNull(disabled.accessRequestFor(SettingsEvent.FileContents(false)))
         val withoutAccess = SettingsUiState()
-        assertTrue(withoutAccess.fileContentsChecked)
+        assertTrue(withoutAccess.preferences.fileContents)
         assertNull(withoutAccess.accessRequestFor(SettingsEvent.FileContents(false)))
         val changed = SettingsChanges.apply(withoutAccess.preferences, SettingsEvent.FileContents(false))
-        assertFalse(withoutAccess.copy(preferences = changed).fileContentsChecked)
+        assertFalse(changed.fileContents)
     }
 }

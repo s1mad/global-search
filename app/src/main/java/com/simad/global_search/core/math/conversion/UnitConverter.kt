@@ -471,7 +471,7 @@ object UnitConverter {
                     b = it,
                 ) <= 1
         }
-        return closest.flatMap { units.getValue(it) }.distinct().take(4)
+        return closest.flatMap(units::getValue).distinct().take(4)
     }
 
     private val unitChoices by lazy {

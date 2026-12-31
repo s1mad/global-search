@@ -8,7 +8,6 @@ import com.simad.global_search.data.apps.AppEntry
 import com.simad.global_search.data.calendar.CalendarResultDetails
 import com.simad.global_search.feature.search.model.ResultAction
 import com.simad.global_search.feature.search.model.SearchResult
-import com.simad.global_search.feature.search.model.selection
 import com.simad.global_search.presentation.ServiceArtwork
 import com.simad.global_search.presentation.ServiceIcon
 import com.simad.global_search.presentation.presentService
@@ -16,9 +15,7 @@ import com.simad.global_search.presentation.presentService
 internal data class SearchResultItem(
     val result: SearchResult,
     val card: SearchResultCard,
-) {
-    val action get() = result.selection()
-}
+)
 
 internal sealed interface SearchResultCard {
     data class App(
@@ -64,11 +61,10 @@ internal fun SearchUiState.presentResult(
         SearchSource.WEB -> webCard(result)
 
         SearchSource.CALENDAR -> result.calendar?.let { event ->
-            val calendar = preferences.calendarDisplay
             SearchResultCard.Calendar(
                 details = event,
-                calendarName = event.calendarName.takeIf { calendar.showCalendarName && it.isNotBlank() },
-                calendarColor = event.color.takeIf { calendar.colorSource == CalendarColorSource.ANDROID_CALENDAR && it != 0 },
+                calendarName = event.calendarName.takeIf { preferences.calendarDisplay.showCalendarName && it.isNotBlank() },
+                calendarColor = event.color.takeIf { preferences.calendarDisplay.colorSource == CalendarColorSource.ANDROID_CALENDAR && it != 0 },
                 indicator = calendarIndicator,
             )
         } ?: result.commandCard()

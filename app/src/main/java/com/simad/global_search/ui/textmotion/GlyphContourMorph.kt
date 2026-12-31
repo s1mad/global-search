@@ -34,8 +34,6 @@ private const val MIN_INK_ALPHA = 8
 private const val MAX_RASTER_SIDE = 240
 private const val MAX_LAYOUT_COMPARISON_PIXELS = 250_000L
 private const val MAX_MASK_SIDE = 160
-private const val SIMILARITY_MASK_SIDE = STRUCTURAL_MASK_SIDE
-private const val MASK_BORDER = STRUCTURAL_MASK_BORDER
 private const val SHAPE_INTERVALS = 20
 private const val DIAGONAL_DISTANCE = 1.4142135f
 private const val DISTANCE_LIMIT = 4f
@@ -87,8 +85,8 @@ internal class GlyphTween(
         val ink = inkBounds(origin, motion)
         val scaleX = ink.width / maskWidth
         val scaleY = ink.height / maskHeight
-        val x = ink.left - MASK_BORDER * scaleX
-        val y = ink.top - MASK_BORDER * scaleY
+        val x = ink.left - STRUCTURAL_MASK_BORDER * scaleX
+        val y = ink.top - STRUCTURAL_MASK_BORDER * scaleY
         withTransform({
             translate(x, y)
             scale(scaleX, scaleY, pivot = Offset.Zero)
@@ -251,13 +249,13 @@ internal class GlyphMorpher(
             val fold = glyphFold(sourceBounds, destinationBounds, old, new, sourceIsReference) ?: return null
             val oldInk = old.isolated ?: return null
             val newInk = new.isolated ?: return null
-            val side = SIMILARITY_MASK_SIDE + 2 * MASK_BORDER
+            val side = STRUCTURAL_MASK_SIDE + 2 * STRUCTURAL_MASK_BORDER
             val frames = listOf(alphaTexture(side, side, oldInk.silhouette), alphaTexture(side, side, newInk.silhouette))
-            return GlyphTween(oldInk.inkRect, newInk.inkRect, SIMILARITY_MASK_SIDE, SIMILARITY_MASK_SIDE, frames, false, fold, sourceIsReference)
+            return GlyphTween(oldInk.inkRect, newInk.inkRect, STRUCTURAL_MASK_SIDE, STRUCTURAL_MASK_SIDE, frames, false, fold, sourceIsReference)
         }
         if (kind == OpticalPairKind.Diagonals) {
             val strokes = glyphDiagonals(sourceBounds, destinationBounds, old, new, sourceIsReference) ?: return null
-            val side = SIMILARITY_MASK_SIDE + 2 * MASK_BORDER
+            val side = STRUCTURAL_MASK_SIDE + 2 * STRUCTURAL_MASK_BORDER
             val coverage = FloatArray(side * side)
             val frames = buildList {
                 add(alphaTexture(side, side, old.silhouette))
@@ -267,7 +265,7 @@ internal class GlyphMorpher(
                 }
                 add(alphaTexture(side, side, new.silhouette))
             }
-            return GlyphTween(old.inkRect, new.inkRect, SIMILARITY_MASK_SIDE, SIMILARITY_MASK_SIDE, frames, false)
+            return GlyphTween(old.inkRect, new.inkRect, STRUCTURAL_MASK_SIDE, STRUCTURAL_MASK_SIDE, frames, false)
         }
         if (kind == OpticalPairKind.Rotate) {
             val rotation = prepareGlyphRotation(
@@ -275,14 +273,14 @@ internal class GlyphMorpher(
                 new.inkRect,
                 sourceBounds.size,
                 destinationBounds.size,
-                SIMILARITY_MASK_SIDE,
-                SIMILARITY_MASK_SIDE,
-                MASK_BORDER,
+                STRUCTURAL_MASK_SIDE,
+                STRUCTURAL_MASK_SIDE,
+                STRUCTURAL_MASK_BORDER,
                 old.silhouette,
                 new.silhouette,
                 sourceIsReference,
             )
-            return GlyphTween(old.inkRect, new.inkRect, SIMILARITY_MASK_SIDE, SIMILARITY_MASK_SIDE, emptyList(), false, rotation = rotation)
+            return GlyphTween(old.inkRect, new.inkRect, STRUCTURAL_MASK_SIDE, STRUCTURAL_MASK_SIDE, emptyList(), false, rotation = rotation)
         }
         return prepareGlyphTween(
             old,
@@ -314,10 +312,10 @@ internal class GlyphMorpher(
     ): GlyphFold? = folds
         .getOrPut(sourceBounds to destinationBounds) {
             lazy {
-                val side = SIMILARITY_MASK_SIDE + 2 * MASK_BORDER
+                val side = STRUCTURAL_MASK_SIDE + 2 * STRUCTURAL_MASK_BORDER
                 val wide = (if (sourceIsWide) old else new).isolated
                 val narrow = (if (sourceIsWide) new else old).isolated
-                if (wide == null || narrow == null) null else prepareGlyphFold(wide.silhouette, narrow.silhouette, side, side, MASK_BORDER)
+                if (wide == null || narrow == null) null else prepareGlyphFold(wide.silhouette, narrow.silhouette, side, side, STRUCTURAL_MASK_BORDER)
             }
         }.value
 
@@ -332,14 +330,16 @@ private fun sharesRing(
     tailBaseline: Float,
     ringBaseline: Float,
 ): Boolean {
-    val old = withTail.inkRect
-    val new = withoutTail.inkRect
-    if (minOf(old.width, new.width) < maxOf(old.width, new.width) * MIN_DISCOVERED_WIDTH_MATCH) return false
-    val ringBottom = tailBaseline + (new.bottom - ringBaseline)
-    val oldRing = Rect(old.left, old.top, old.right, ringBottom)
-    if (abs(oldRing.height - new.height) > new.height * 0.14f) return false
-    val cropped = withTail.normalized(oldRing, SIMILARITY_MASK_SIDE, SIMILARITY_MASK_SIDE)
-    return sharesGlyphRing(cropped, withoutTail.silhouette, old.bottom - ringBottom >= new.height * 0.03f)
+    if (minOf(withTail.inkRect.width, withoutTail.inkRect.width) <
+        maxOf(withTail.inkRect.width, withoutTail.inkRect.width) * MIN_DISCOVERED_WIDTH_MATCH
+    ) {
+        return false
+    }
+    val ringBottom = tailBaseline + (withoutTail.inkRect.bottom - ringBaseline)
+    val oldRing = Rect(withTail.inkRect.left, withTail.inkRect.top, withTail.inkRect.right, ringBottom)
+    if (abs(oldRing.height - withoutTail.inkRect.height) > withoutTail.inkRect.height * 0.14f) return false
+    val cropped = withTail.normalized(oldRing, STRUCTURAL_MASK_SIDE, STRUCTURAL_MASK_SIDE)
+    return sharesGlyphRing(cropped, withoutTail.silhouette, withTail.inkRect.bottom - ringBottom >= withoutTail.inkRect.height * 0.03f)
 }
 
 private fun acceptsAligned(
@@ -349,13 +349,11 @@ private fun acceptsAligned(
     newBaseline: Float,
     kind: OpticalPairKind,
 ): Boolean {
-    val oldInk = old.inkRect
-    val newInk = new.inkRect
-    if (minOf(oldInk.width, newInk.width) < maxOf(oldInk.width, newInk.width) * MIN_DISCOVERED_WIDTH_MATCH) return false
+    if (minOf(old.inkRect.width, new.inkRect.width) < maxOf(old.inkRect.width, new.inkRect.width) * MIN_DISCOVERED_WIDTH_MATCH) return false
     val diacritic = kind == OpticalPairKind.Diacritic
-    val maxHeight = maxOf(oldInk.height, newInk.height)
-    if (!diacritic && minOf(oldInk.height, newInk.height) < maxHeight * MIN_DISCOVERED_HEIGHT_MATCH) return false
-    if (!diacritic && abs((oldInk.bottom - oldBaseline) - (newInk.bottom - newBaseline)) > maxHeight * 0.1f) return false
+    val maxHeight = maxOf(old.inkRect.height, new.inkRect.height)
+    if (!diacritic && minOf(old.inkRect.height, new.inkRect.height) < maxHeight * MIN_DISCOVERED_HEIGHT_MATCH) return false
+    if (!diacritic && abs((old.inkRect.bottom - oldBaseline) - (new.inkRect.bottom - newBaseline)) > maxHeight * 0.1f) return false
     val alignment = bestAlignedSampling(old, new, oldBaseline, newBaseline)
     val maxDifference = if (diacritic) MAX_DIACRITIC_DIFFERENCE else MAX_DISCOVERED_DIFFERENCE
     return alignment.difference <= maxDifference
@@ -373,25 +371,23 @@ private fun bestAlignedSampling(
     oldBaseline: Float,
     newBaseline: Float,
 ): GlyphAlignment {
-    val oldInk = old.inkRect
-    val newInk = new.inkRect
-    val relativeTop = minOf(oldInk.top - oldBaseline, newInk.top - newBaseline)
-    val relativeBottom = maxOf(oldInk.bottom - oldBaseline, newInk.bottom - newBaseline)
-    val oldSampling = Rect(oldInk.left, oldBaseline + relativeTop, oldInk.right, oldBaseline + relativeBottom)
-    val newSampling = Rect(newInk.left, newBaseline + relativeTop, newInk.right, newBaseline + relativeBottom)
-    val width = maxOf(oldInk.width, newInk.width)
+    val relativeTop = minOf(old.inkRect.top - oldBaseline, new.inkRect.top - newBaseline)
+    val relativeBottom = maxOf(old.inkRect.bottom - oldBaseline, new.inkRect.bottom - newBaseline)
+    val oldSampling = Rect(old.inkRect.left, oldBaseline + relativeTop, old.inkRect.right, oldBaseline + relativeBottom)
+    val newSampling = Rect(new.inkRect.left, newBaseline + relativeTop, new.inkRect.right, newBaseline + relativeBottom)
+    val width = maxOf(old.inkRect.width, new.inkRect.width)
 
     fun measure(
         first: Rect,
         second: Rect,
     ): GlyphAlignment {
-        val oldAligned = old.normalized(first, SIMILARITY_MASK_SIDE, SIMILARITY_MASK_SIDE)
-        val newAligned = new.normalized(second, SIMILARITY_MASK_SIDE, SIMILARITY_MASK_SIDE)
+        val oldAligned = old.normalized(first, STRUCTURAL_MASK_SIDE, STRUCTURAL_MASK_SIDE)
+        val newAligned = new.normalized(second, STRUCTURAL_MASK_SIDE, STRUCTURAL_MASK_SIDE)
         return GlyphAlignment(first, second, maskDifference(oldAligned, newAligned))
     }
 
     val scaled = measure(oldSampling, newSampling)
-    if (oldInk.width == newInk.width) return scaled
+    if (old.inkRect.width == new.inkRect.width) return scaled
     val leftAligned = measure(
         Rect(oldSampling.left, oldSampling.top, oldSampling.left + width, oldSampling.bottom),
         Rect(newSampling.left, newSampling.top, newSampling.left + width, newSampling.bottom),
@@ -419,9 +415,8 @@ private fun prepareGlyphTween(
         raster: GlyphRaster,
         baseline: Float,
     ): Rect {
-        val ink = raster.inkRect
-        if (kind == OpticalPairKind.Silhouette) return ink
-        return Rect(ink.left, baseline + relativeTop, ink.right, baseline + relativeBottom)
+        if (kind == OpticalPairKind.Silhouette) return raster.inkRect
+        return Rect(raster.inkRect.left, baseline + relativeTop, raster.inkRect.right, baseline + relativeBottom)
     }
 
     val alignment = if (kind == OpticalPairKind.Discovered || kind == OpticalPairKind.Diacritic) {
@@ -433,8 +428,8 @@ private fun prepareGlyphTween(
     val newInk = alignment?.newInk ?: samplingRect(new, newBaseline)
     val inkWidth = ceil(maxOf(oldInk.width * old.scaleX, newInk.width * new.scaleX)).toInt()
     val inkHeight = ceil(maxOf(oldInk.height * old.scaleY, newInk.height * new.scaleY)).toInt()
-    val probeWidth = inkWidth.coerceIn(1, SIMILARITY_MASK_SIDE)
-    val probeHeight = inkHeight.coerceIn(1, SIMILARITY_MASK_SIDE)
+    val probeWidth = inkWidth.coerceIn(1, STRUCTURAL_MASK_SIDE)
+    val probeHeight = inkHeight.coerceIn(1, STRUCTURAL_MASK_SIDE)
     val oldProbe = old.normalized(oldInk, probeWidth, probeHeight)
     val newProbe = new.normalized(newInk, probeWidth, probeHeight)
     val equivalent = abs(oldInk.left - newInk.left) <= EQUIVALENT_INK_TOLERANCE &&
@@ -444,8 +439,8 @@ private fun prepareGlyphTween(
         maskDifference(oldProbe, newProbe) <= MAX_EQUIVALENT_DIFFERENCE
     val maskWidth = inkWidth.coerceIn(1, MAX_MASK_SIDE)
     val maskHeight = inkHeight.coerceIn(1, MAX_MASK_SIDE)
-    val width = maskWidth + 2 * MASK_BORDER
-    val height = maskHeight + 2 * MASK_BORDER
+    val width = maskWidth + 2 * STRUCTURAL_MASK_BORDER
+    val height = maskHeight + 2 * STRUCTURAL_MASK_BORDER
     val sameDimensions = maskWidth == probeWidth && maskHeight == probeHeight
     val oldCoverage = if (sameDimensions) oldProbe else old.normalized(oldInk, maskWidth, maskHeight)
     val newCoverage = if (sameDimensions) newProbe else new.normalized(newInk, maskWidth, maskHeight)
@@ -462,7 +457,7 @@ private fun prepareGlyphTween(
         )
     }
 
-    val distanceLimit = DISTANCE_LIMIT * maxOf(maskWidth, maskHeight, SIMILARITY_MASK_SIDE) / SIMILARITY_MASK_SIDE
+    val distanceLimit = DISTANCE_LIMIT * maxOf(maskWidth, maskHeight, STRUCTURAL_MASK_SIDE) / STRUCTURAL_MASK_SIDE
     val oldDistance = signedDistance(oldCoverage, width, height, distanceLimit)
     val newDistance = signedDistance(newCoverage, width, height, distanceLimit)
     val coverage = FloatArray(width * height)
@@ -472,8 +467,8 @@ private fun prepareGlyphTween(
             val progress = step.toFloat() / SHAPE_INTERVALS
             for (index in coverage.indices) {
                 val shapeProgress = if (kind == OpticalPairKind.Arch) {
-                    val x = (index % width - MASK_BORDER).toFloat() / maskWidth
-                    val y = (index / width - MASK_BORDER).toFloat() / maskHeight
+                    val x = (index % width - STRUCTURAL_MASK_BORDER).toFloat() / maskWidth
+                    val y = (index / width - STRUCTURAL_MASK_BORDER).toFloat() / maskHeight
                     archMorphProgress(progress, x, y, sourceIsReference)
                 } else {
                     progress
@@ -612,7 +607,7 @@ internal class GlyphRaster(
     val scaleY: Float,
     val inkRect: Rect,
 ) {
-    val silhouette by lazy { normalized(inkRect, SIMILARITY_MASK_SIDE, SIMILARITY_MASK_SIDE) }
+    val silhouette by lazy { normalized(inkRect, STRUCTURAL_MASK_SIDE, STRUCTURAL_MASK_SIDE) }
     val silhouetteGeometry by lazy { GlyphSilhouette(inkRect, silhouette) }
     val isolated: GlyphRaster? by lazy {
         val isolatedPixels = largestConnectedInk(pixels, width)
@@ -626,15 +621,15 @@ internal class GlyphRaster(
         contentWidth: Int,
         contentHeight: Int,
     ): FloatArray {
-        val paddedWidth = contentWidth + 2 * MASK_BORDER
-        val paddedHeight = contentHeight + 2 * MASK_BORDER
+        val paddedWidth = contentWidth + 2 * STRUCTURAL_MASK_BORDER
+        val paddedHeight = contentHeight + 2 * STRUCTURAL_MASK_BORDER
         val stepX = samplingRect.width * scaleX / contentWidth
         val stepY = samplingRect.height * scaleY / contentHeight
         val left = samplingRect.left * scaleX
         val top = samplingRect.top * scaleY
         return FloatArray(paddedWidth * paddedHeight) { index ->
-            val x = left + (index % paddedWidth - MASK_BORDER + 0.5f) * stepX - 0.5f
-            val y = top + (index / paddedWidth - MASK_BORDER + 0.5f) * stepY - 0.5f
+            val x = left + (index % paddedWidth - STRUCTURAL_MASK_BORDER + 0.5f) * stepX - 0.5f
+            val y = top + (index / paddedWidth - STRUCTURAL_MASK_BORDER + 0.5f) * stepY - 0.5f
             val x0 = floor(x).toInt()
             val y0 = floor(y).toInt()
             val upper = lerp(coverageAt(x0, y0), coverageAt(x0 + 1, y0), x - x0)

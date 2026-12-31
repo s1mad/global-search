@@ -26,8 +26,7 @@ internal data class SearchCalculation(
     private val enabled: Boolean = false,
     private val source: SearchSource? = null,
 ) {
-    val focusedDraftId: Int? get() = drafts.focusedId
-    val showControls: Boolean get() = available && (startsWithDigit || calculatorMode || focusedDraftId != null)
+    val showControls: Boolean get() = available && (startsWithDigit || calculatorMode || drafts.focusedId != null)
 
     val keyboardAction: SearchKeyboardAction
         get() = if (calculatorMode) SearchKeyboardAction.InsertLineBreak else SearchKeyboardAction.SubmitResult
@@ -59,25 +58,24 @@ internal data class SearchCalculation(
         val recognizedMath = arithmetic?.recognized == true
         val hasCalculations = calculator?.current == true && !calculator.visible.isNullOrEmpty()
         val hasConversions = converter?.current == true && !converter.visible.isNullOrEmpty()
-        val source = state.sourceFilter
         val recognizedCurrency = conversion?.explicitCurrency == true
         val recognizedUnit = conversion?.unit == true
         val enabled = SearchSource.CALCULATOR in state.preferences.enabled
-        val available = enabled && (source == null || source == SearchSource.CALCULATOR)
+        val available = enabled && (state.results.sourceFilter == null || state.results.sourceFilter == SearchSource.CALCULATOR)
         val query = state.input.parsed.query
             .trimStart()
         val startsWithDigit = query.firstOrNull()?.isDigit() == true
         val looksLikeMath = available && MathInput.looksLikeCalculation(query)
         val mode = available && !recognizedCurrency && (
-            source == SearchSource.CALCULATOR || ((recognizedMath || looksLikeMath) && !recognizedUnit) || hasCalculations
+            state.results.sourceFilter == SearchSource.CALCULATOR || ((recognizedMath || looksLikeMath) && !recognizedUnit) || hasCalculations
         )
-        val visible = available && ((mode && (!recognizedUnit || hasCalculations)) || focusedDraftId != null)
-        val awaitingAnswer = mode && this.source == source && (looksLikeMath || source == SearchSource.CALCULATOR) && (
+        val visible = available && ((mode && (!recognizedUnit || hasCalculations)) || drafts.focusedId != null)
+        val awaitingAnswer = mode && this.source == state.results.sourceFilter && (looksLikeMath || state.results.sourceFilter == SearchSource.CALCULATOR) && (
             calculator?.phase == SearchProviderPhase.Pending ||
                 (arithmetic?.problem != null && converter?.phase == SearchProviderPhase.Pending)
         )
         val problem = when {
-            !mode || focusedDraftId != null || hasCalculations || hasConversions -> null
+            !mode || drafts.focusedId != null || hasCalculations || hasConversions -> null
             awaitingAnswer -> this.problem
             converter?.phase != SearchProviderPhase.Pending -> arithmetic?.problem
             else -> null
@@ -91,7 +89,7 @@ internal data class SearchCalculation(
             awaitingAnswer = awaitingAnswer,
             startsWithDigit = startsWithDigit,
             enabled = enabled,
-            source = source,
+            source = state.results.sourceFilter,
         )
     }
 }

@@ -87,20 +87,18 @@ internal fun InfoDialog(
     var closing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val latestDismiss by rememberUpdatedState(dismiss)
-    val closeLabel = stringResource(R.string.close_help)
-    val cancelLabel = stringResource(R.string.cancel)
-    val latestActions by rememberUpdatedState(
-        actions ?: if (confirm == null) {
-            listOf(InfoDialogAction(closeLabel) {})
-        } else {
-            listOf(InfoDialogAction(confirmLabel.orEmpty(), primary = true, onClick = confirm), InfoDialogAction(dismissLabel ?: cancelLabel) {})
-        },
-    )
+    val buttons = actions ?: if (confirm == null) {
+        listOf(InfoDialogAction(stringResource(R.string.close_help)) {})
+    } else {
+        listOf(
+            InfoDialogAction(confirmLabel.orEmpty(), primary = true, onClick = confirm),
+            InfoDialogAction(dismissLabel ?: stringResource(R.string.cancel)) {},
+        )
+    }
 
-    fun close(actionIndex: Int? = null) {
+    fun close(action: InfoDialogAction? = null) {
         if (closing) return
         closing = true
-        val action = actionIndex?.let(latestActions::getOrNull)
         (action?.onAccepted ?: onDismissAccepted)?.invoke()
         scope.launch {
             if (dialogAnimation) {
@@ -164,7 +162,7 @@ internal fun InfoDialog(
                 shape = RoundedCornerShape(AppDimensions.DialogCorner),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                val verticalActions = latestActions.size > 2
+                val verticalActions = buttons.size > 2
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -203,19 +201,19 @@ internal fun InfoDialog(
                             }
                         }
                     }
-                    when (latestActions.size) {
-                        1 -> InfoActionButton(latestActions.single(), onClick = { close(0) })
+                    when (buttons.size) {
+                        1 -> InfoActionButton(buttons.single(), ::close)
 
                         2 -> SettingsActions(
-                            secondary = latestActions[1].label,
-                            primary = latestActions[0].label,
-                            onSecondary = { close(1) },
-                            onPrimary = { close(0) },
+                            secondary = buttons[1].label,
+                            primary = buttons[0].label,
+                            onSecondary = { close(buttons[1]) },
+                            onPrimary = { close(buttons[0]) },
                         )
 
                         else -> Column(verticalArrangement = Arrangement.spacedBy(AppDimensions.ItemGap)) {
-                            latestActions.forEachIndexed { index, action ->
-                                InfoActionButton(action, onClick = { close(index) })
+                            buttons.forEach { action ->
+                                InfoActionButton(action, ::close)
                             }
                         }
                     }
@@ -265,14 +263,14 @@ internal fun InfoDialog(
 @Composable
 private fun InfoActionButton(
     action: InfoDialogAction,
-    onClick: () -> Unit,
+    onClick: (InfoDialogAction) -> Unit,
 ) {
     val modifier = Modifier.fillMaxWidth().heightIn(min = AppDimensions.ActionMinHeight)
     val shape = actionShape(index = 0, count = 1)
     if (action.primary) {
-        Button(onClick = onClick, modifier = modifier, shape = shape) { AnimatedText(action.label) }
+        Button(onClick = { onClick(action) }, modifier = modifier, shape = shape) { AnimatedText(action.label) }
     } else {
-        FilledTonalButton(onClick = onClick, modifier = modifier, shape = shape) { AnimatedText(action.label) }
+        FilledTonalButton(onClick = { onClick(action) }, modifier = modifier, shape = shape) { AnimatedText(action.label) }
     }
 }
 

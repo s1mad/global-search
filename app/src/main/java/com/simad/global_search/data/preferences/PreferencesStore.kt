@@ -59,19 +59,18 @@ internal class PreferencesStore
                 var persistedSettings = initialSettings.preferences
                 var persistedActivity = initialActivity.takeIf { storedActivity == null && storedSettings == null }
                 combine(settingsWrite, _activity, ::Pair).collect { (write, recorded) ->
-                    val settings = write.settings
                     val folderConfirmation = write.folderConfirmation?.takeUnless { it.isCompleted }
                     val previousSettings = persistedSettings
                     val storedFormat = format
-                    val patched = if (storedFormat is SettingsFormat.Patch && settings != previousSettings) {
-                        PreferencesCodec.patchSettings(storedFormat.document, previousSettings, settings)
+                    val patched = if (storedFormat is SettingsFormat.Patch && write.settings != previousSettings) {
+                        PreferencesCodec.patchSettings(storedFormat.document, previousSettings, write.settings)
                     } else {
                         null
                     }
                     val settingsJson = when {
-                        settings == previousSettings -> null
+                        write.settings == previousSettings -> null
                         patched != null -> PreferencesCodec.encodeDocument(patched)
-                        else -> PreferencesCodec.encodeSettings(settings)
+                        else -> PreferencesCodec.encodeSettings(write.settings)
                     }
                     val activityJson = if (recorded != persistedActivity) PreferencesCodec.encodeActivity(recorded) else null
                     if (settingsJson != null || activityJson != null || folderConfirmation != null) {
@@ -100,7 +99,7 @@ internal class PreferencesStore
                     if (settingsJson != null) {
                         format = patched?.let(SettingsFormat::Patch) ?: SettingsFormat.Canonical
                     }
-                    persistedSettings = settings
+                    persistedSettings = write.settings
                     persistedActivity = recorded
                     folderConfirmation?.complete(Unit)
                 }

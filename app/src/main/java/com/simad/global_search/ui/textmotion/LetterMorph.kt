@@ -3,6 +3,7 @@ package com.simad.global_search.ui.textmotion
 import android.icu.text.BreakIterator
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -55,27 +56,27 @@ internal fun Modifier.letterMorph(
     onFrame: ((LetterMorphFrame?) -> Unit)? = null,
 ): Modifier {
     val fontResolver = LocalFontFamilyResolver.current
-    val currentFrom = rememberUpdatedState(from)
-    val currentTo = rememberUpdatedState(to)
-    val currentProgress = rememberUpdatedState(progress)
-    val currentInterruption = rememberUpdatedState(interruption)
-    val currentOnFrame = rememberUpdatedState(onFrame)
+    val currentFrom by rememberUpdatedState(from)
+    val currentTo by rememberUpdatedState(to)
+    val currentProgress by rememberUpdatedState(progress)
+    val currentInterruption by rememberUpdatedState(interruption)
+    val currentOnFrame by rememberUpdatedState(onFrame)
     return this.then(
         remember(fontResolver, crossfade) {
             Modifier.drawWithCache {
-                val oldLayout = currentFrom.value()
-                val newLayout = currentTo.value()
+                val oldLayout = currentFrom()
+                val newLayout = currentTo()
                 if (oldLayout == null || newLayout == null || size.width <= 0f || size.height <= 0f) {
                     return@drawWithCache onDrawWithContent {
                         drawContent()
-                        currentOnFrame.value?.invoke(null)
+                        currentOnFrame?.invoke(null)
                     }
                 }
-                val previous = currentInterruption.value?.snapshot
+                val previous = currentInterruption?.snapshot
                 if (previous == null && oldLayout.hasSameVisibleLayout(newLayout)) {
                     return@drawWithCache onDrawWithContent {
                         drawContent()
-                        currentOnFrame.value?.invoke(null)
+                        currentOnFrame?.invoke(null)
                     }
                 }
                 val drawTransition = when {
@@ -84,13 +85,13 @@ internal fun Modifier.letterMorph(
                     else -> prepareLetterTransition(oldLayout, newLayout, fontResolver)
                 }
                 onDrawWithContent {
-                    val fraction = currentProgress.value().coerceIn(0f, 1f)
+                    val fraction = currentProgress().coerceIn(0f, 1f)
                     if (fraction == 1f) {
                         drawContent()
-                        currentOnFrame.value?.invoke(null)
+                        currentOnFrame?.invoke(null)
                     } else {
                         drawTransition(fraction)
-                        currentOnFrame.value?.invoke(
+                        currentOnFrame?.invoke(
                             LetterMorphFrame(size, Density(density, fontScale), layoutDirection, fraction) {
                                 drawTransition(fraction)
                             },
@@ -148,10 +149,10 @@ private fun prepareNativeTransition(
 }
 
 private fun fadingLayout(layout: TextLayoutResult): DrawScope.(Float) -> Unit {
-    val input = layout.layoutInput
-    val style = input.style
-    val layerPaint = if (input.text.spanStyles.isNotEmpty() || style.brush != null || style.shadow != null ||
-        style.background != Color.Unspecified
+    val layerPaint = if (layout.layoutInput.text.spanStyles
+            .isNotEmpty() || layout.layoutInput.style.brush != null ||
+        layout.layoutInput.style.shadow != null ||
+        layout.layoutInput.style.background != Color.Unspecified
     ) {
         Paint()
     } else {
@@ -189,9 +190,7 @@ private fun CacheDrawScope.prepareLetterTransition(
 ): DrawScope.(Float) -> Unit {
     val from = oldLayout.layoutInput.text.text
     val to = newLayout.layoutInput.text.text
-    val style = newLayout.layoutInput.style
-    val sameStyle = oldLayout.layoutInput.style == style
-    if (!sameStyle ||
+    if (oldLayout.layoutInput.style != newLayout.layoutInput.style ||
         !oldLayout.canSplitIntoLetters() || !newLayout.canSplitIntoLetters()
     ) {
         return prepareNativeTransition(oldLayout, newLayout)
@@ -199,8 +198,9 @@ private fun CacheDrawScope.prepareLetterTransition(
     val old = oldLayout.letterFragments(from) ?: return prepareNativeTransition(oldLayout, newLayout)
     val new = newLayout.letterFragments(to) ?: return prepareNativeTransition(oldLayout, newLayout)
     val numbers = numberPositions(from, to, old, new)
-    val em = if (style.fontSize.isSp) {
-        style.fontSize.toPx()
+    val em = if (newLayout.layoutInput.style.fontSize.isSp) {
+        newLayout.layoutInput.style.fontSize
+            .toPx()
     } else {
         new.firstOrNull()?.bounds?.height ?: old.firstOrNull()?.bounds?.height ?: 0f
     }
@@ -212,18 +212,18 @@ private fun CacheDrawScope.prepareLetterTransition(
     val opticalMatches = if (glyphMorpher != null) {
         val glyphTypeface = fontResolver
             .resolveAsTypeface(
-                style.fontFamily,
-                style.fontWeight ?: FontWeight.Normal,
-                style.fontStyle ?: FontStyle.Normal,
-                style.fontSynthesis ?: FontSynthesis.All,
+                newLayout.layoutInput.style.fontFamily,
+                newLayout.layoutInput.style.fontWeight ?: FontWeight.Normal,
+                newLayout.layoutInput.style.fontStyle ?: FontStyle.Normal,
+                newLayout.layoutInput.style.fontSynthesis ?: FontSynthesis.All,
             ).value
         val oldPositions = old.map { it.glyphPosition }
         val newPositions = new.map { it.glyphPosition }
         val paint = GlyphPaint().apply { typeface = glyphTypeface }
         val supported = mutableMapOf<String, Boolean>()
 
-        fun hasGlyph(position: GlyphPosition): Boolean = supported.getOrPut(position.glyphProbe) {
-            position.glyphProbe.codePoints().allMatch { paint.hasGlyph(String(Character.toChars(it))) }
+        fun hasGlyph(position: GlyphPosition): Boolean = supported.getOrPut(position.canonicalText) {
+            position.canonicalText.codePoints().allMatch { paint.hasGlyph(String(Character.toChars(it))) }
         }
 
         matchOpticalGlyphs(oldPositions, newPositions, em) { before, after, kind, competesWithExact ->
@@ -244,9 +244,9 @@ private fun CacheDrawScope.prepareLetterTransition(
     } else {
         null
     }
-    val glyphTweens = opticalMatches?.similar.orEmpty().mapNotNull { (pair, kind) ->
-        val source = old[pair.old]
-        val destination = new[pair.new]
+    val glyphTweens = opticalMatches?.similar.orEmpty().mapNotNull { match ->
+        val source = old[match.pair.old]
+        val destination = new[match.pair.new]
         val sourcePosition = source.glyphPosition
         val destinationPosition = destination.glyphPosition
         val tween = glyphMorpher?.prepare(
@@ -254,11 +254,11 @@ private fun CacheDrawScope.prepareLetterTransition(
             destination.bounds,
             source.baseline,
             destination.baseline,
-            kind,
-            sourcePosition.isShapeReference(destinationPosition, kind),
+            match.kind,
+            sourcePosition.isShapeReference(destinationPosition, match.kind),
             isolateRing = sourcePosition.usesIsolatedRingWith(destinationPosition),
         )
-        tween?.let { SimilarLetter(pair, source.bounds.topLeft, destination.bounds.topLeft, it, kind) }
+        tween?.let { SimilarLetter(match.pair, source.bounds.topLeft, destination.bounds.topLeft, it, match.kind) }
     }
     val (equivalent, similarLetters) = glyphTweens.partition { it.tween.hasEquivalentSilhouette }
     val exact = opticalMatches?.let { it.exact + equivalent.map { letter -> letter.match } } ?: requireNotNull(numbers).matches
@@ -275,7 +275,8 @@ private fun CacheDrawScope.prepareLetterTransition(
         return { fraction -> clipRect { drawText(if (fraction < 0.5f) oldLayout else newLayout) } }
     }
     val transition = LetterTransition(old, new, exact, similarLetters, numbers, em)
-    val color = style.color.takeOrElse { Color.Black }
+    val color = newLayout.layoutInput.style.color
+        .takeOrElse { Color.Black }
     return { fraction ->
         clipRect {
             when (fraction) {
@@ -288,15 +289,14 @@ private fun CacheDrawScope.prepareLetterTransition(
 }
 
 private fun TextLayoutResult.canSplitIntoLetters(): Boolean {
-    val input = layoutInput
-    val style = input.style
-    if (style.brush != null || style.textDecoration != null || style.shadow != null || style.background != Color.Unspecified ||
-        style.fontFeatureSettings != null ||
-        input.text.spanStyles.isNotEmpty() || input.placeholders.isNotEmpty()
+    if (layoutInput.style.brush != null || layoutInput.style.textDecoration != null ||
+        layoutInput.style.shadow != null || layoutInput.style.background != Color.Unspecified ||
+        layoutInput.style.fontFeatureSettings != null ||
+        layoutInput.text.spanStyles.isNotEmpty() || layoutInput.placeholders.isNotEmpty()
     ) {
         return false
     }
-    return input.text.text.codePoints().allMatch { codePoint ->
+    return layoutInput.text.text.codePoints().allMatch { codePoint ->
         when (UnicodeScript.of(codePoint)) {
             UnicodeScript.LATIN, UnicodeScript.CYRILLIC, UnicodeScript.GREEK, UnicodeScript.COMMON, UnicodeScript.INHERITED -> {
                 Character.isBmpCodePoint(codePoint) && Character.getType(codePoint) != Character.FORMAT.toInt()
@@ -595,11 +595,10 @@ private fun DrawScope.drawRollingDigit(
 ) {
     if (opacity <= 0f) return
     val delta = lerp(Offset.Zero, letter.delta, position)
-    val bounds = letter.fragment.bounds
     translate(delta.x, delta.y) {
-        clipRect(bounds.left, bounds.top, bounds.right, bounds.bottom) {
+        clipRect(letter.fragment.bounds.left, letter.fragment.bounds.top, letter.fragment.bounds.right, letter.fragment.bounds.bottom) {
             translate(top = letter.rollDistance * roll) {
-                clipRect(bounds.left, bounds.top, bounds.right, bounds.bottom) {
+                clipRect(letter.fragment.bounds.left, letter.fragment.bounds.top, letter.fragment.bounds.right, letter.fragment.bounds.bottom) {
                     drawText(layout, alpha = opacity)
                 }
             }
@@ -615,10 +614,9 @@ private fun DrawScope.drawLetter(
     opacity: Float,
 ) {
     if (opacity <= 0f) return
-    val bounds = letter.bounds
     translate(delta.x, delta.y) {
-        scale(scale, scale, pivot = bounds.center) {
-            clipRect(bounds.left, bounds.top, bounds.right, bounds.bottom) {
+        scale(scale, scale, pivot = letter.bounds.center) {
+            clipRect(letter.bounds.left, letter.bounds.top, letter.bounds.right, letter.bounds.bottom) {
                 drawText(layout, alpha = opacity)
             }
         }

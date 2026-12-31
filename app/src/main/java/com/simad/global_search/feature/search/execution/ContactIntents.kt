@@ -38,7 +38,7 @@ internal sealed interface ContactMenuChoices {
 internal fun Context.canAccessContact(requiresAccess: Boolean): Boolean = !requiresAccess || ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
 internal fun Context.contactChannels(menu: ResultAction.ContactMenu): Map<ContactChannel, List<ContactChoice>> = ContactChannel.entries
-    .filter { menu.allows(it) }
+    .filter(menu::allows)
     .mapNotNull { channel ->
         val choices = menu.numbers.mapNotNull { number ->
             contactLaunch(channel = channel, number = number)?.let { ContactChoice(number = number, copiesNumber = it.copiedNumber != null) }

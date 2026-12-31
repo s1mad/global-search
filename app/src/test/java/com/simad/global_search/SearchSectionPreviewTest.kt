@@ -100,8 +100,8 @@ class SearchSectionPreviewTest {
                 assertEquals(files, file.keyboardResults)
                 assertEquals(if (columns == 1) 3 else 2, smsRows.map { it.row }.distinct().size)
                 assertEquals(
-                    file.visualItems.filterIsInstance<SearchGridItem.Result>().map { it.geometry() },
-                    smsRows.map { it.geometry() },
+                    file.visualItems.filterIsInstance<SearchGridItem.Result>().map(SearchGridItem::geometry),
+                    smsRows.map(SearchGridItem::geometry),
                 )
                 assertEquals(file.header.geometry().bottom, sms.header.geometry().bottom)
             }
@@ -123,7 +123,7 @@ class SearchSectionPreviewTest {
         val cards = section.visualItems.filterIsInstance<SearchGridItem.CalendarEvent>()
 
         assertEquals(listOf(first, sameDay, nextDay), section.keyboardResults)
-        assertEquals(section.keyboardResults, cards.map { it.value })
+        assertEquals(section.keyboardResults, cards.map { it.item.result })
         assertEquals(listOf(SearchElementShape.BottomEdge, SearchElementShape.TopEdge, SearchElementShape.Single), cards.map { it.shape })
         assertEquals(listOf(false, false, true), cards.map { it.separateDay })
     }
@@ -246,13 +246,13 @@ class SearchSectionPreviewTest {
         assertEquals(
             listOf(2, 2),
             preview
-                .filter { it.value.source == SearchSource.CONTACTS }
+                .filter { it.item.result.source == SearchSource.CONTACTS }
                 .groupingBy { it.row }
                 .eachCount()
                 .values
                 .toList(),
         )
-        assertEquals(services.take(4), preview.filter { it.value.source == SearchSource.WEB }.map { it.value })
+        assertEquals(services.take(4), preview.filter { it.item.result.source == SearchSource.WEB }.map { it.item.result })
 
         val batch = ResultExpansion.batch(rows = ResultExpansion.DEFAULT, columns = columns.forSource(SearchSource.WEB))
         val expanded = items(sections = sections, columns = columns, expandedResults = mapOf(SearchSource.WEB to batch))

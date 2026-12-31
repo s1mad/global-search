@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.simad.global_search.feature.search.model.ResultChoice
-import com.simad.global_search.feature.search.model.selection
+import com.simad.global_search.feature.search.model.SearchResultSelection
 import com.simad.global_search.feature.search.presentation.EventAccent
 import com.simad.global_search.feature.search.presentation.SearchConversionCard
 import com.simad.global_search.feature.search.presentation.SearchConversionStatus
@@ -43,7 +43,7 @@ internal fun SearchGridContent(
             shape = animatedGroupedRowShape(shape = (result?.shape ?: SearchElementShape.Single).toComposeShape()),
             selected = selected,
             modifier = modifier,
-            onClick = result?.takeIf { calculationResultEnabled }?.let { { actions.execute(it.item.action) } },
+            onClick = result?.takeIf { calculationResultEnabled }?.let { { actions.execute(SearchResultSelection(it.item.result)) } },
         )
         return
     }
@@ -53,31 +53,36 @@ internal fun SearchGridContent(
         }
 
         is SearchGridItem.CalendarEvent -> {
-            val item = entry.item
-            when (val card = item.card) {
+            when (entry.item.card) {
                 is SearchResultCard.Calendar -> CalendarSearchElement(
-                    title = entry.value.title,
+                    title = entry.item.result.title,
                     resultQuery = resultQuery,
-                    date = card.details.startDate(),
-                    timeLabel = calendarTimeLabel(card.details, card.calendarName),
+                    date = entry.item.card.details
+                        .startDate(),
+                    timeLabel = calendarTimeLabel(entry.item.card.details, entry.item.card.calendarName),
                     shape = entry.shape,
-                    statusLabel = card.indicator?.status?.label(),
-                    calendarColor = card.calendarColor?.let { Color(it or 0xff000000.toInt()) },
-                    eventAccent = card.indicator?.accent ?: EventAccent.DEFAULT,
-                    progress = card.indicator?.progress,
+                    statusLabel = entry.item.card.indicator
+                        ?.status
+                        ?.label(),
+                    calendarColor = entry.item.card.calendarColor
+                        ?.let { Color(it or 0xff000000.toInt()) },
+                    eventAccent = entry.item.card.indicator
+                        ?.accent ?: EventAccent.DEFAULT,
+                    progress = entry.item.card.indicator
+                        ?.progress,
                     selected = selected,
-                    onClick = { actions.execute(item.action) },
+                    onClick = { actions.execute(SearchResultSelection(entry.item.result)) },
                     modifier = modifier,
                 )
 
                 is SearchRowCard -> SearchRowResult(
-                    resultId = entry.value.id,
-                    card = card,
+                    resultId = entry.item.result.id,
+                    card = entry.item.card,
                     resultQuery = resultQuery,
                     variant = SearchElementVariant.Row,
                     shape = entry.shape,
                     selected = selected,
-                    onAction = { actions.execute(entry.value.selection(it)) },
+                    onAction = { actions.execute(SearchResultSelection(entry.item.result, it)) },
                     modifier = modifier,
                 )
 
@@ -86,24 +91,23 @@ internal fun SearchGridContent(
         }
 
         is SearchGridItem.Result -> {
-            val item = entry.item
-            val onAction: (ResultChoice) -> Unit = { actions.execute(entry.value.selection(it)) }
-            when (val card = item.card) {
-                is SearchResultCard.App -> SearchAppTile(entry.value, card, selected, actions, resultQuery)
+            val onAction: (ResultChoice) -> Unit = { actions.execute(SearchResultSelection(entry.item.result, it)) }
+            when (entry.item.card) {
+                is SearchResultCard.App -> SearchAppTile(entry.item.result, entry.item.card, selected, actions, resultQuery)
 
-                is SearchResultCard.Web -> SearchWebTile(entry.value, card, selected, actions, resultQuery)
+                is SearchResultCard.Web -> SearchWebTile(entry.item.result, entry.item.card, selected, actions, resultQuery)
 
                 SearchResultCard.GenericTile -> TileSearchElement(
-                    title = entry.value.title,
+                    title = entry.item.result.title,
                     titleCrossfadeKey = resultQuery,
                     selected = selected,
                     icon = { size -> SearchServiceIcon(artwork = ServiceArtwork(), size = size) },
-                    onClick = { actions.execute(item.action) },
+                    onClick = { actions.execute(SearchResultSelection(entry.item.result)) },
                 )
 
                 is SearchRowCard -> SearchRowResult(
-                    resultId = entry.value.id,
-                    card = card,
+                    resultId = entry.item.result.id,
+                    card = entry.item.card,
                     resultQuery = resultQuery,
                     variant = if (entry.columns == 1) SearchElementVariant.Row else SearchElementVariant.Grid,
                     neighbor = entry.neighbor,
@@ -114,16 +118,16 @@ internal fun SearchGridContent(
                 )
 
                 is SearchConversionCard -> SearchConversionResult(
-                    card = card,
+                    card = entry.item.card,
                     selected = selected,
                     onAction = onAction,
-                    onConversion = { actions.convert(entry.value, it)?.let(onQueryReplacement) },
+                    onConversion = { actions.convert(entry.item.result, it)?.let(onQueryReplacement) },
                 )
 
                 is SearchConversionStatus -> ConversionStatusSearchElement(
-                    status = card,
+                    status = entry.item.card,
                     selected = selected,
-                    onClick = if (card.canOpenRateSource) ({ actions.execute(item.action) }) else null,
+                    onClick = if (entry.item.card.canOpenRateSource) ({ actions.execute(SearchResultSelection(entry.item.result)) }) else null,
                     modifier = modifier,
                 )
 
@@ -131,8 +135,6 @@ internal fun SearchGridContent(
             }
         }
 
-        else -> {
-            Unit
-        }
+        else -> {}
     }
 }

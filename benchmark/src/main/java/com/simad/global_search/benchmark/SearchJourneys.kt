@@ -17,7 +17,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.util.regex.Pattern
 
-internal const val SEARCH_PACKAGE = BuildConfig.SEARCH_PACKAGE
 internal const val SEARCH_ACTIVITY = "com.simad.global_search.SearchActivity"
 private const val TIMEOUT = 5_000L
 
@@ -25,7 +24,7 @@ internal fun MacrobenchmarkScope.openSearch(query: String = "") {
     startActivityAndWait(
         Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
             .setClassName(
-                SEARCH_PACKAGE,
+                BuildConfig.SEARCH_PACKAGE,
                 SEARCH_ACTIVITY,
             ).putExtra(
                 SearchManager.QUERY,
@@ -45,7 +44,7 @@ internal fun UiDevice.searchInput(): UiObject2 = await(By.clazz("android.widget.
 
 internal fun UiDevice.await(selector: BySelector): UiObject2 = requireNotNull(
     wait(
-        Until.findObject(selector.pkg(SEARCH_PACKAGE)),
+        Until.findObject(selector.pkg(BuildConfig.SEARCH_PACKAGE)),
         TIMEOUT,
     ),
 ) {
@@ -70,7 +69,7 @@ internal fun UiDevice.enterQuery(
                     .clazz("android.widget.EditText")
                     .focused(true)
                     .text(query)
-                    .pkg(SEARCH_PACKAGE),
+                    .pkg(BuildConfig.SEARCH_PACKAGE),
             ),
             TIMEOUT,
         ),
@@ -130,7 +129,7 @@ internal fun UiDevice.searchAndNavigate() {
 
 internal fun UiDevice.clickAndWait(selector: BySelector) {
     waitForIdle()
-    selector.pkg(SEARCH_PACKAGE)
+    selector.pkg(BuildConfig.SEARCH_PACKAGE)
     val bounds = requireNotNull(
         wait(
             object : SearchCondition<Rect>() {
@@ -175,7 +174,7 @@ internal fun UiDevice.enterAppQuery(
         query,
         title,
     )
-    val selector = By.pkg(SEARCH_PACKAGE).clickable(true).hasDescendant(By.text(title))
+    val selector = By.pkg(BuildConfig.SEARCH_PACKAGE).clickable(true).hasDescendant(By.text(title))
     return requireNotNull(
         wait(
             object : SearchCondition<UiObject2>() {

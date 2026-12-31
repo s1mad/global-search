@@ -54,9 +54,8 @@ internal fun SettingsNavigation(
             onEvent(SettingsEvent.DismissSettingsImport)
         }
     }
-    val importAccess = state.editor.importAccess
-    LaunchedEffect(importAccess != null) {
-        if (importAccess != null) {
+    LaunchedEffect(state.editor.importAccess != null) {
+        if (state.editor.importAccess != null) {
             if (backStack.last() != SettingsDestination.ImportAccess) backStack.add(SettingsDestination.ImportAccess)
             snapshotFlow { backStack.lastOrNull() }.first { it != SettingsDestination.ImportAccess }
             onEvent(SettingsEvent.FinishImportedAccess)
@@ -81,7 +80,7 @@ internal fun SettingsNavigation(
                 val initialReview = remember { review }
                 val visibleReview = review ?: initialReview
                 LaunchedEffect(review == null) {
-                    if (review == null && importAccess == null && route == backStack.lastOrNull()) animatedBack()
+                    if (review == null && state.editor.importAccess == null && route == backStack.lastOrNull()) animatedBack()
                 }
                 if (visibleReview != null) {
                     SettingsImportPage(
@@ -100,8 +99,8 @@ internal fun SettingsNavigation(
                         backStack.removeAt(backStack.lastIndex - 1)
                     }
                 }
-                val initialAccess = remember { importAccess }
-                val visibleAccess = importAccess ?: initialAccess
+                val initialAccess = remember { state.editor.importAccess }
+                val visibleAccess = state.editor.importAccess ?: initialAccess
                 LaunchedEffect(visibleAccess) {
                     if (visibleAccess == null && route == backStack.lastOrNull()) animatedBack()
                 }

@@ -32,7 +32,7 @@ import kotlinx.coroutines.flow.stateIn
 
 internal fun StateFlow<SearchPreferences>.appearanceState(
     scope: CoroutineScope,
-): StateFlow<AppAppearance> = map { it.toAppAppearance() }
+): StateFlow<AppAppearance> = map(SearchPreferences::toAppAppearance)
     .distinctUntilChanged()
     .stateIn(
         scope = scope,
@@ -95,8 +95,7 @@ fun SearchTheme(
         Appearance.LIGHT -> false
     }
     val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val target = remember(palette, dark, context, configuration) {
+    val target = remember(palette, dark, context, LocalConfiguration.current) {
         searchPalette(
             context = context,
             palette = palette,

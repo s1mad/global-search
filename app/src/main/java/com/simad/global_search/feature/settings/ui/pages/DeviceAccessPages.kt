@@ -41,7 +41,7 @@ internal fun accessPage(): SettingsPage = listPage(SettingsSection.ACCESS) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingId.CONTACT_ACTIONS.id),
             action = {
-                SettingsElementAction.Switch(preferences.contactActions) { enabled ->
+                SettingsElementAction.Switch(state.preferences.contactActions) { enabled ->
                     onEvent(SettingsEvent.ContactActions(enabled))
                 }
             },
@@ -93,7 +93,7 @@ internal fun filesPage(): SettingsPage = listPage(SettingsSection.FILES) {
             item = SettingsCatalog.item(SettingId.FILE_CONTENTS.id),
             help = R.string.search_file_contents_help,
             action = {
-                SettingsElementAction.Switch(state.fileContentsChecked) { enabled ->
+                SettingsElementAction.Switch(state.preferences.fileContents) { enabled ->
                     onEvent(SettingsEvent.FileContents(enabled))
                 }
             },
@@ -167,7 +167,7 @@ internal fun messengersPage(): SettingsPage = listPage(SettingsSection.MESSENGER
             this += SettingsRow(
                 item = SettingsCatalog.item("messenger:${messenger.name}"),
                 action = {
-                    SettingsElementAction.Switch(messenger in preferences.contactMessengers) {
+                    SettingsElementAction.Switch(messenger in state.preferences.contactMessengers) {
                         onEvent(SettingsEvent.ContactMessengerEnabled(messenger, it))
                     }
                 },

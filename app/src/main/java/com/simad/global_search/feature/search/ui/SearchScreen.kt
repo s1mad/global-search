@@ -123,30 +123,30 @@ internal fun SearchScreen(
             motionReady = true
         }
     }
-    val viewport = screenState.viewport
     val editor = rememberSearchEditor(screenState.queryField)
     val focusManager = LocalFocusManager.current
     var fieldFocused by remember { mutableStateOf(false) }
     val queryResets = remember { Channel<String>(Channel.CONFLATED) }
-    val latestViewport by rememberUpdatedState(viewport)
+    val latestViewport by rememberUpdatedState(screenState.viewport)
     LaunchedEffect(queryResets) {
         for (nextQuery in queryResets) latestViewport.resetPosition(nextQuery)
     }
     val keyboardDismissal = rememberSearchImeDismissal(active || LocalScreenReceivingInput.current)
-    val calculation = uiState.calculation
-    val focusedDraft = calculation.drafts.drafts
-        .firstOrNull { it.id == calculation.focusedDraftId }
-        .takeIf { calculation.workspaceVisible }
+    val focusedDraft = uiState.calculation.drafts.drafts
+        .firstOrNull { it.id == uiState.calculation.drafts.focusedId }
+        .takeIf { uiState.calculation.workspaceVisible }
 
     var pendingDraftId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     fun removeDraft(id: Int) {
         if (focusedDraft?.id == id) editor.focus.requestFocus()
-        viewport.cancelReveal(SearchGridItem.Draft(id).key())
+        screenState.viewport.cancelReveal(SearchGridItem.Draft(id).key())
         editor.drafts.remove(id)
         inputActions.removeDraft(id)
     }
-    if (active && calculation.workspaceVisible && calculation.drafts.drafts.any { it.id == pendingDraftId }) {
+    if (active && uiState.calculation.workspaceVisible && uiState.calculation.drafts.drafts
+            .any { it.id == pendingDraftId }
+    ) {
         val id = requireNotNull(pendingDraftId)
         InfoDialog(
             title = stringResource(R.string.confirm_remove_calculation),
@@ -158,19 +158,20 @@ internal fun SearchScreen(
         )
     }
 
-    val layout = uiState.sections
     val rankAtStart = rankStartsAtLayoutStart(uiState.preferences.leftHanded, LocalLayoutDirection.current)
     var gridWidth by remember { mutableIntStateOf(0) }
     val width = gridWidth - with(LocalDensity.current) { AppDimensions.SearchSideInset.roundToPx() } * 2
     val suggestion = if (columnActions != null && width > 0) {
-        layout.sections.firstOrNull { it.canSuggestSingleColumn && needsSingleColumn(it.items, width) }?.source
+        uiState.sections.sections
+            .firstOrNull { it.canSuggestSingleColumn && needsSingleColumn(it.items, width) }
+            ?.source
     } else {
         null
     }
-    val sections = rememberSearchSectionLayouts(layout, rankAtStart, suggestion)
+    val sections = rememberSearchSectionLayouts(uiState.sections, rankAtStart, suggestion)
     val entries = remember(sections) { sections.gridItems() }
     val results = remember(sections) { sections.flatMap { it.keyboardResults } }
-    val primary = viewport.rememberSelectedResult(results).takeIf { focusedDraft == null }
+    val primary = screenState.viewport.rememberSelectedResult(results).takeIf { focusedDraft == null }
     val density = LocalDensity.current
     val placement = remember(sections, entries, density) {
         searchPlacementLayout(sections, entries, density, SearchGridItem::key)
@@ -205,10 +206,13 @@ internal fun SearchScreen(
     fun performKeyboardAction() {
         val currentQuery = currentQuery()
         if (editor.queryField.text.toString() != currentQuery) return
-        when (inputActions.keyboardAction?.invoke() ?: calculation.keyboardAction) {
+        when (inputActions.keyboardAction?.invoke() ?: uiState.calculation.keyboardAction) {
             SearchKeyboardAction.SubmitResult -> {
                 if (currentQuery == uiState.input.text && uiState.resultsCurrent && focusedDraft == null) {
-                    viewport.selectedResult(results)?.takeIf { uiState.hasCurrentResults(it.source) }?.let(onSubmitResult)
+                    screenState.viewport
+                        .selectedResult(results)
+                        ?.takeIf { uiState.hasCurrentResults(it.source) }
+                        ?.let(onSubmitResult)
                 }
             }
 
@@ -246,7 +250,7 @@ internal fun SearchScreen(
                                 Key.DirectionRight -> uiState.preferences.leftHanded
                                 else -> event.key == Key.DirectionUp
                             }
-                            if (!viewport.moveSelection(results, up = forward) && event.key == Key.Tab) {
+                            if (!screenState.viewport.moveSelection(results, up = forward) && event.key == Key.Tab) {
                                 focusManager.moveFocus(if (forward) FocusDirection.Next else FocusDirection.Previous)
                             }
                             true
@@ -273,8 +277,8 @@ internal fun SearchScreen(
             },
     ) {
         val motion = rememberSearchSectionMotion(
-            grid = viewport.grid,
-            collapse = viewport.collapseMotion,
+            grid = screenState.viewport.grid,
+            collapse = screenState.viewport.collapseMotion,
             placement = placement,
             appResultQuery = uiState.results.providers[SearchSource.APPS]
                 ?.origin
@@ -285,18 +289,18 @@ internal fun SearchScreen(
         )
         Column(modifier = Modifier.fillMaxSize()) {
             SearchResultsGrid(
-                viewport = viewport,
+                viewport = screenState.viewport,
                 sections = sections,
                 entries = entries,
                 motion = motion,
                 active = active,
                 keyboardDismissal = keyboardDismissal,
-                onResultHover = if (active && focusedDraft == null) viewport::hoverResult else null,
-                fieldOverlap = if (calculation.showControls) 0 else editor.height,
-                emptyMessage = layout.emptyMessage,
+                onResultHover = if (active && focusedDraft == null) screenState.viewport::hoverResult else null,
+                fieldOverlap = if (uiState.calculation.showControls) 0 else editor.height,
+                emptyMessage = uiState.sections.emptyMessage,
                 onOpenSettings = onOpenSettings,
                 onConfigureAccess = onConfigureAccess,
-                onAddDraft = { inputActions.addDraft()?.let { viewport.scrollToKey(SearchGridItem.Draft(it).key()) } },
+                onAddDraft = { inputActions.addDraft()?.let { screenState.viewport.scrollToKey(SearchGridItem.Draft(it).key()) } },
                 onExpandSection = onExpandSection,
                 onCollapseSection = onCollapseSection,
                 columnActions = columnActions,
@@ -312,17 +316,16 @@ internal fun SearchScreen(
                         editQueryField(TextFieldValue(text = text, selection = TextRange(text.length)), inputActions.replaceQuery)
                     },
                     draftContent = { item, draftModifier ->
-                        val draft = item.draft
                         CalculationDraftSearchElement(
-                            input = editor.drafts.value(draft),
+                            input = editor.drafts.value(item.draft),
                             number = item.number,
-                            response = draft.response(uiState.copiedResult, inputActions.copyDraft),
-                            requestFocus = active && focusedDraft?.id == draft.id,
-                            numericKeyboard = calculation.numericKeyboard,
-                            onFocus = { inputActions.focusDraft(draft.id) },
-                            onInput = { editor.editDraft(draft.id, it, inputActions) },
+                            response = item.draft.response(uiState.copiedResult, inputActions.copyDraft),
+                            requestFocus = active && focusedDraft?.id == item.draft.id,
+                            numericKeyboard = uiState.calculation.numericKeyboard,
+                            onFocus = { inputActions.focusDraft(item.draft.id) },
+                            onInput = { editor.editDraft(item.draft.id, it, inputActions) },
                             onRemove = {
-                                if (draft.text.isNotBlank()) pendingDraftId = draft.id else removeDraft(draft.id)
+                                if (item.draft.text.isNotBlank()) pendingDraftId = item.draft.id else removeDraft(item.draft.id)
                             },
                             modifier = draftModifier,
                         )
@@ -335,7 +338,7 @@ internal fun SearchScreen(
                 displayedQuery = uiState.input.text,
                 editorInput = editorInput,
                 modifier = editorModifier.onFocusChanged { fieldFocused = it.isFocused },
-                calculation = calculation,
+                calculation = uiState.calculation,
                 focusedDraft = focusedDraft,
                 active = active,
                 keyboardDismissal = keyboardDismissal,
@@ -362,9 +365,11 @@ internal fun SearchScreen(
                 .padding(top = AppDimensions.CardInset),
         )
     }
-    viewport.FollowLayout(
+    screenState.viewport.FollowLayout(
         entries = entries,
-        expanded = layout.sections.filter { it.expanded }.mapTo(mutableSetOf()) { it.source },
+        expanded = uiState.sections.sections
+            .filter { it.expanded }
+            .mapTo(mutableSetOf()) { it.source },
     )
 }
 
@@ -388,8 +393,11 @@ internal fun SearchResultStatus(
         }
     }
     SnackbarHost(hostState = host, modifier = modifier) { data ->
-        val style = MaterialTheme.typography.bodyMedium
-        val scale = with(LocalDensity.current) { style.fontSize.toDp().value / style.fontSize.value }
+        val scale = with(LocalDensity.current) {
+            MaterialTheme.typography.bodyMedium.fontSize
+                .toDp()
+                .value / MaterialTheme.typography.bodyMedium.fontSize.value
+        }
         val iconSize = AppDimensions.MenuActionIconSize * scale
         val actionSize = (iconSize + AppDimensions.CardInset * 2).coerceAtLeast(AppDimensions.ActionMinHeight)
         Surface(
@@ -400,7 +408,7 @@ internal fun SearchResultStatus(
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     data.visuals.message,
-                    style = style,
+                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = actionSize / 3, end = AppDimensions.IconTileGap)

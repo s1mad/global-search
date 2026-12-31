@@ -54,13 +54,12 @@ class AnimationPreferencesTest {
     @Test
     fun manualSettingsWinAndCanBeRestoredAfterTurningTheMasterSwitchBackOn() {
         val initial = SearchPreferences(animation = AnimationPreferences(lowBattery = true))
-        val type = AnimationType.TEXT
-        val manualOff = SettingsChanges.apply(initial, SettingsEvent.ManualAnimation(type, false))
-        val ignoredAutoEdit = SettingsChanges.apply(manualOff, SettingsEvent.AutomaticAnimation(type, false))
+        val manualOff = SettingsChanges.apply(initial, SettingsEvent.ManualAnimation(AnimationType.TEXT, false))
+        val ignoredAutoEdit = SettingsChanges.apply(manualOff, SettingsEvent.AutomaticAnimation(AnimationType.TEXT, false))
         assertEquals(manualOff, ignoredAutoEdit)
-        assertTrue(type in manualOff.animation.automaticTypes)
-        assertFalse(manualOff.animation.resolve(19, false, false).isEnabled(type))
-        assertFalse(manualOff.animation.resolve(19, false, false).isAutomaticallyDisabled(type))
+        assertTrue(AnimationType.TEXT in manualOff.animation.automaticTypes)
+        assertFalse(manualOff.animation.resolve(19, false, false).isEnabled(AnimationType.TEXT))
+        assertFalse(manualOff.animation.resolve(19, false, false).isAutomaticallyDisabled(AnimationType.TEXT))
 
         val masterOff = SettingsChanges.apply(manualOff, SettingsEvent.AnimationsEnabled(false))
         assertTrue(AnimationType.entries.none(masterOff.animation.resolve(25, false, false)::isEnabled))
@@ -68,8 +67,8 @@ class AnimationPreferencesTest {
         assertEquals(manualOff, masterOn)
         assertTrue(masterOn.animation.resolve(25, false, false).isEnabled(AnimationType.SEARCH_RESULTS))
 
-        val manualOn = SettingsChanges.apply(masterOn, SettingsEvent.ManualAnimation(type, true))
-        assertTrue(manualOn.animation.resolve(19, false, false).isAutomaticallyDisabled(type))
-        assertTrue(manualOn.animation.resolve(25, false, false).isEnabled(type))
+        val manualOn = SettingsChanges.apply(masterOn, SettingsEvent.ManualAnimation(AnimationType.TEXT, true))
+        assertTrue(manualOn.animation.resolve(19, false, false).isAutomaticallyDisabled(AnimationType.TEXT))
+        assertTrue(manualOn.animation.resolve(25, false, false).isEnabled(AnimationType.TEXT))
     }
 }

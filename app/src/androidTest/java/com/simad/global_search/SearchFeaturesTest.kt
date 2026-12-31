@@ -40,7 +40,7 @@ import java.util.UUID
 class SearchFeaturesTest {
     @Test
     fun recreationKeepsTheSettingsPageAndUnsavedUrlDraft() {
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSourceSettings("Web")
         compose.openSettingsRow("Add service")
         compose.onNodeWithText("Add a website").performClick()
@@ -169,7 +169,7 @@ class SearchFeaturesTest {
         compose.onNodeWithContentDescription("Copy result").assertHasClickAction().performClick()
         compose.onNodeWithContentDescription("Copied").assertIsDisplayed()
         compose.onNodeWithText("Copied").assertDoesNotExist()
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.onNodeWithText("Search sources").assertIsDisplayed().performClick()
         compose.openSettingsRow("Result section order")
         compose.onAllNodesWithTag("reorder_handle", useUnmergedTree = true).onFirst().assertExists()
@@ -246,7 +246,7 @@ class SearchFeaturesTest {
 
     @Test
     fun dateCalculationHelpIsIndependentOfTheSetting() {
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSourceSettings("Calculator & converter")
         val toggle = hasText("Date calculations") and isToggleable()
         val checked = compose.onNode(toggle).fetchSemanticsNode().config[SemanticsProperties.ToggleableState]
@@ -680,6 +680,7 @@ class SearchFeaturesTest {
         }
         draft.assertTextContains("a+b=5\na-b=1")
         compose.onNodeWithContentDescription("Remove calculation 1").performClick()
+        compose.onNodeWithText(activity.getString(R.string.discard_draft)).performClick()
         compose.waitUntil(5000) {
             compose.onAllNodes(hasSetTextAction() and hasContentDescription("Expression")).fetchSemanticsNodes().isEmpty()
         }
@@ -734,6 +735,8 @@ class SearchFeaturesTest {
 
         reveal(draft(4))
         compose.onNodeWithContentDescription("Remove calculation 4").performClick()
+        compose.onNodeWithText(activity.getString(R.string.discard_draft)).performClick()
+        compose.waitUntil(5000) { compose.onAllNodes(draft(4)).fetchSemanticsNodes().isEmpty() }
         reveal(adding).assertIsEnabled()
 
         activity = InstrumentationRegistry.getInstrumentation().recreateSearchActivity(activity)
@@ -767,7 +770,7 @@ class SearchFeaturesTest {
     fun settingsScreenScrollsToOptionalAccess() {
         compose.onNode(hasSetTextAction()).performTextReplacement("app settings")
         compose.waitUntil(5000) { compose.onNode(globalSearchSettingsCard).isDisplayed() }
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.waitUntil(5000) { !imeVisible() }
         compose.waitForIdle()
         val grid = compose.onNode(hasScrollAction())
@@ -938,7 +941,7 @@ class SearchFeaturesTest {
 
     @Test
     fun aliasBackReturnsToPickerAfterKeyboardIsDismissed() = withAliases("com.android.chrome", emptyList()) {
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSourceSettings("Apps")
         compose.openSettingsRow("User aliases")
         compose.onNodeWithText("Chrome").performClick()
@@ -1150,7 +1153,7 @@ class SearchFeaturesTest {
 
     @Test
     fun newAliasFollowsTheFocusedFieldWhenTheEditorFillsTheScreen() = withAliases(cameraComponent().packageName, emptyList()) {
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSourceSettings("Apps")
         compose.openSettingsRow("User aliases")
         compose.onNodeWithText("Camera").performClick()
@@ -1192,7 +1195,7 @@ class SearchFeaturesTest {
 
     @Test
     fun aliasAppPickerKeepsSearchAtTheBottomAndRestoresTheFilter() {
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSourceSettings("Apps")
         compose.openSettingsRow("User aliases")
         val field = compose.onNode(hasSetTextAction())
@@ -1284,7 +1287,7 @@ class SearchFeaturesTest {
                 "Local search",
                 substring = true,
             ).assertDoesNotExist()
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.onNode(isDialog()).assertDoesNotExist()
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
         compose.openSourceSettings("Apps")
@@ -1304,7 +1307,7 @@ class SearchFeaturesTest {
 
     @Test
     fun commandColumnsDefaultToTwoAndRememberOne() {
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSettingsRow("Search sources")
         compose.openSettingsRow("Commands")
         val commands = hasText("Two columns for commands")
@@ -1329,7 +1332,7 @@ class SearchFeaturesTest {
         }
 
         if (savedLeftHanded()) {
-            openAppSettings()
+            compose.openGlobalSearchSettings()
             compose.openSettingsRow("Appearance & controls")
             compose.openSettingsRow("Left-handed mode")
             compose.waitUntil(5000) { !savedLeftHanded() }
@@ -1362,7 +1365,7 @@ class SearchFeaturesTest {
             input.bottom - clear.bottom,
             2f,
         )
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSettingsRow("Appearance & controls")
         compose.openSettingsRow("Left-handed mode")
         compose.waitUntil(5000) { savedLeftHanded() }
@@ -1389,7 +1392,7 @@ class SearchFeaturesTest {
             left.bottom,
             2f,
         )
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSettingsRow("Appearance & controls")
         compose.openSettingsRow("Left-handed mode")
         compose.waitUntil(5000) { !savedLeftHanded() }
@@ -1398,7 +1401,7 @@ class SearchFeaturesTest {
 
     @Test
     fun addsAndRemovesMultipleSearchWebsites() {
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSourceSettings("Web")
         val websites = listOf(
             uniqueServiceTitle("Test dictionary") to "https://dictionary.example/?q={query}",
@@ -1450,7 +1453,7 @@ class SearchFeaturesTest {
     fun customAppServiceCopiesTheQueryBeforeOpeningTheSelectedApp() {
         val name = "Settings"
         val query = "sample text & 42"
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSourceSettings("Web")
         compose.openSettingsRow("Add service")
         compose.onNodeWithText("Add an app").performClick()
@@ -1514,7 +1517,7 @@ class SearchFeaturesTest {
             }
         }
 
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSourceSettings("Web")
         deleteActiveSearchService(name)
         compose.openSettingsRow("Previously added")
@@ -1552,7 +1555,7 @@ class SearchFeaturesTest {
         val picker = compose.onNode(hasSetTextAction())
         val cameraTile = compose.onNode(hasText("Camera") and hasClickAction())
         val back = compose.onNodeWithContentDescription("Back")
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSourceSettings("Web")
         compose.openSettingsRow("Add service")
 
@@ -1645,7 +1648,7 @@ class SearchFeaturesTest {
         instrumentation.addMonitor(monitor)
         try {
             compose.onNode(hasSetTextAction()).performTextReplacement(query)
-            openAppSettings()
+            compose.openGlobalSearchSettings()
             compose.openSourceSettings("Web")
             compose.openSettingsRow("Add service")
             val settingsList = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
@@ -1735,7 +1738,7 @@ class SearchFeaturesTest {
             org.junit.Assert.assertEquals(Intent.ACTION_VIEW, ruStore.action)
             org.junit.Assert.assertEquals("ru.vk.store", ruStore.`package`)
             org.junit.Assert.assertEquals("rustore://apps.rustore.ru/app/ru.yandex.yandexmaps", ruStore.dataString)
-            openAppSettings()
+            compose.openGlobalSearchSettings()
             compose.openSourceSettings("Web")
             addedIds.forEach { id -> deleteActiveSearchService(titles.getValue(id)) }
             compose.waitUntil(5000) { savedServiceIds() == initialIds }
@@ -1764,7 +1767,7 @@ class SearchFeaturesTest {
     @Test
     fun predictiveBackPreviewsAndCancellationPreserveTheCurrentScreen() {
         compose.onNode(hasSetTextAction()).performTextReplacement("settings")
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.onNodeWithText("Search sources").performClick()
         compose.waitUntil(5000) { !imeVisible() }
         compose.waitForIdle()
@@ -1832,7 +1835,7 @@ class SearchFeaturesTest {
                 androidx.compose.ui.text
                     .TextRange(2),
             )
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.onNodeWithText("Search sources").performClick()
 
         fun preview() {
@@ -1902,7 +1905,7 @@ class SearchFeaturesTest {
     @Test
     fun repeatedBackRequestsReturnThroughBothScreensWithoutLosingQuery() {
         compose.onNode(hasSetTextAction()).performTextReplacement("calendar")
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.onNodeWithText("Search sources").performClick()
         compose.runOnUiThread {
             activity.onBackPressedDispatcher.onBackPressed()
@@ -1918,7 +1921,7 @@ class SearchFeaturesTest {
 
     @Test
     fun newSearchLaunchReplacesAnInProgressSettingsGesture() {
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.onNodeWithText("Search sources").performClick()
         compose.runOnUiThread {
             activity.onBackPressedDispatcher.dispatchOnBackStarted(
@@ -1998,7 +2001,7 @@ class SearchFeaturesTest {
         } else {
             "Bank of Russia"
         }
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.onNodeWithText("Appearance & controls").performClick()
         try {
             val light = compose.onNodeWithText("Light").fetchSemanticsNode().boundsInRoot
@@ -2068,7 +2071,7 @@ class SearchFeaturesTest {
             "ROSE" to "Rose",
             "ORANGE" to "Orange",
         )
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.waitUntil(5000) { !imeVisible() }
         compose.waitForIdle()
         compose.waitUntil(5000) {
@@ -2121,7 +2124,7 @@ class SearchFeaturesTest {
                     ) ?: "{}",
             )
             return json.optJSONArray("order")?.let { array ->
-                (0 until array.length()).map { array.getString(it) }
+                (0 until array.length()).map(array::getString)
             }
                 ?: listOf(
                     "APPS",
@@ -2149,7 +2152,7 @@ class SearchFeaturesTest {
             "FILES" to "Files",
             "WEB" to "Web",
         ).getValue(original.first())
-        openAppSettings()
+        compose.openGlobalSearchSettings()
         compose.openSettingsRow("Search & results")
         compose.openSettingsRow("Result section order")
         compose.waitUntil(5000) {
@@ -2259,10 +2262,9 @@ class SearchFeaturesTest {
     }
 
     private fun cameraComponent(): ComponentName {
-        val manager = activity.packageManager
-        val camera = manager
+        val camera = activity.packageManager
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .first { it.loadLabel(manager).toString() == "Camera" }
+            .first { it.loadLabel(activity.packageManager).toString() == "Camera" }
             .activityInfo
         return ComponentName(camera.packageName, camera.name)
     }
@@ -2327,6 +2329,4 @@ class SearchFeaturesTest {
         }
         return visible
     }
-
-    private fun openAppSettings() = compose.openGlobalSearchSettings()
 }

@@ -22,8 +22,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import com.simad.global_search.R
-import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
 import com.simad.global_search.ui.AnimatedText
 import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.gridShape
@@ -162,7 +162,7 @@ private fun MathOperatorKey(
 private fun MathKeyLabel(text: String) {
     AnimatedText(
         text = text,
-        style = MaterialTheme.typography.labelLarge.copy(fontFamily = CalculatorFontFamily),
+        style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace),
         maxLines = 1,
     )
 }

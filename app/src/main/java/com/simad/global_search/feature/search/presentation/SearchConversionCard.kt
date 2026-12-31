@@ -54,11 +54,10 @@ internal fun SearchResult.conversionCard(
         )
     }
     val conversion = conversion ?: return null
-    val dimension = conversion.dimension
-    val units = if (dimension == null) {
+    val units = if (conversion.dimension == null) {
         QuickCurrency.entries.filter { it in suggestedCurrencies }.map { SearchUnitChoice(it.name, it.symbol) }
     } else {
-        UnitConverter.choices(dimension).map { SearchUnitChoice(it, it) }
+        UnitConverter.choices(conversion.dimension).map { SearchUnitChoice(it, it) }
     }
     val status = when (currencyConversion?.resolution) {
         CurrencyResolution.Loading -> SearchConversionStatus(title, true)
@@ -68,7 +67,7 @@ internal fun SearchResult.conversionCard(
     return SearchConversionCard(
         from = conversion.displayedValue(ConversionSide.FROM).cell(ConversionSide.FROM, copied),
         to = conversion.displayedValue(ConversionSide.TO).cell(ConversionSide.TO, copied),
-        currency = dimension == null,
+        currency = conversion.dimension == null,
         units = units,
         status = status,
         canSwap = conversion.from.unit != conversion.to.unit,

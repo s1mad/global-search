@@ -357,7 +357,7 @@ class SearchResultsGridMotionTest {
                 state = state,
                 modifier = Modifier.height(80.dp),
             ) {
-                items(entries, key = { it.key() }) { Box(Modifier.height(120.dp)) }
+                items(entries, key = SearchGridItem::key) { Box(Modifier.height(120.dp)) }
             }
             SideEffect {
                 target = {
@@ -785,7 +785,7 @@ class SearchResultsGridMotionTest {
                     direction.value = layoutDirection
                     leftHanded.value = left
                 }
-                val lastRow = services.subList(12, 16).map { bounds(it) }
+                val lastRow = services.subList(12, 16).map(::bounds)
                 lastRow.zipWithNext().forEach { (first, second) ->
                     assertEquals(first.center.y, second.center.y, 1f)
                     assertTrue(if (left) first.right <= second.left else second.right <= first.left)
@@ -1002,7 +1002,7 @@ class SearchResultsGridMotionTest {
         showSearch(
             results,
             backgroundColor = Color.Green,
-            onExecute = { opened.add(it) },
+            onExecute = opened::add,
             installedApps = listOf(firstApp.asInstalledApp(), secondApp.asInstalledApp()),
         )
         val slot = bounds(appServiceTile(firstApp.title))
@@ -1063,7 +1063,7 @@ class SearchResultsGridMotionTest {
         showSearch(
             results,
             backgroundColor = Color.Green,
-            onExecute = { opened.add(it) },
+            onExecute = opened::add,
             installedApps = listOf(firstApp.asInstalledApp(), secondApp.asInstalledApp()),
         )
 
@@ -1118,10 +1118,10 @@ class SearchResultsGridMotionTest {
         compose.setContent {
             val state = rememberSearchViewportState(query = "", source = null)
             SideEffect { viewport = state }
-            val entries = List(40) { SearchGridItem.Draft(it) }.let { if (addTarget.value) it + target else it }
+            val entries = List(40, SearchGridItem::Draft).let { if (addTarget.value) it + target else it }
             LazyVerticalGrid(columns = GridCells.Fixed(1), state = state.grid, modifier = Modifier.height(320.dp)) {
-                items(entries, key = { it.key() }) { draft ->
-                    Text("Draft ${draft.id}", modifier = Modifier.height(64.dp))
+                items(entries, key = SearchGridItem::key) { entry ->
+                    Text("Draft ${entry.draft.id}", modifier = Modifier.height(64.dp))
                 }
             }
             state.FollowLayout(entries)
@@ -1359,7 +1359,7 @@ class SearchResultsGridMotionTest {
         val selected = app(2)
         val results = mutableStateOf(listOf(first, selected))
         val opened = mutableListOf<SearchResult>()
-        showSearch(results, active = true, onExecute = { opened.add(it) })
+        showSearch(results, active = true, onExecute = opened::add)
         val field = compose.onNode(hasSetTextAction())
         field.performKeyInput { pressKey(Key.DirectionUp) }
 
@@ -1445,7 +1445,7 @@ class SearchResultsGridMotionTest {
         val calendar = event(1)
         val results = mutableStateOf(apps)
         val opened = mutableListOf<SearchResult>()
-        showSearch(results, withCalendar = true, onExecute = { opened.add(it) })
+        showSearch(results, withCalendar = true, onExecute = opened::add)
         val start = bounds(moving).top
         val calendarCard = compose.onNode(hasText(calendar.title) and hasClickAction())
 
@@ -1499,7 +1499,7 @@ class SearchResultsGridMotionTest {
         showSearch(
             results,
             currentSource = { SearchSource.APPS },
-            onExecute = { opened.add(it) },
+            onExecute = opened::add,
             leftHanded = { leftHanded },
             layoutDirection = { direction },
         )
@@ -2633,7 +2633,7 @@ class SearchResultsGridMotionTest {
             sourceOrder = { listOf(SearchSource.APPS, SearchSource.CALENDAR) },
             upcomingCount = 2,
             active = true,
-            onImeSettled = { imeSettled.set(it) },
+            onImeSettled = imeSettled::set,
             onEvent = { event -> if (event is SearchEvent.QueryChanged) input.value = event.query },
         )
         compose.waitUntil(5_000) { imeSettled.get() }
@@ -2867,7 +2867,7 @@ class SearchResultsGridMotionTest {
             resultColumns = { ResultColumns(files = 1) },
             resultContainer = Color(0.45f, 0.45f, 0.45f),
             sourceOrder = { listOf(SearchSource.APPS, SearchSource.FILES) },
-            onExecute = { opened.add(it) },
+            onExecute = opened::add,
         )
         val start = bounds(moving)
         compose.mainClock.autoAdvance = false
@@ -2940,7 +2940,7 @@ class SearchResultsGridMotionTest {
             displayedQuery = { displayed.value },
             resultColumns = { ResultColumns(files = 1) },
             sourceOrder = { listOf(SearchSource.FILES) },
-            onChoice = { choices.add(it) },
+            onChoice = choices::add,
         )
         val slot = bounds(previous)
         compose.onRoot().performTouchInput { longClick(slot.center) }
@@ -3029,7 +3029,7 @@ class SearchResultsGridMotionTest {
         val later = events.getOrNull(index + 1)
         val results = mutableStateOf(listOf(app(1)) + events.filterNot { it.id == added.id })
         val opened = mutableListOf<SearchResult>()
-        showSearch(results, query = "", withCalendar = true, onExecute = { opened.add(it) })
+        showSearch(results, query = "", withCalendar = true, onExecute = opened::add)
         val earlierStart = bounds(earlier).center.y
         val laterStart = later?.let { bounds(it).center.y }
 
@@ -3601,11 +3601,10 @@ class SearchResultsGridMotionTest {
         grid.performScrollToNode(settingsMatch)
         val visibleHeight = with(compose.density) { settingsVisibleHeight.roundToPx() }
         compose.runOnIdle {
-            val state = viewport.grid
-            val layout = state.layoutInfo
+            val layout = viewport.grid.layoutInfo
             val row = layout.visibleItemsInfo.first { it.key == settings.id }
             val distanceToTop = layout.viewportEndOffset - row.offset.y - visibleHeight + 1
-            state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset - distanceToTop)
+            viewport.grid.requestScrollToItem(viewport.grid.firstVisibleItemIndex, viewport.grid.firstVisibleItemScrollOffset - distanceToTop)
         }
         compose.waitForIdle()
         retainedCards.forEachIndexed { index, card ->
@@ -3628,12 +3627,14 @@ class SearchResultsGridMotionTest {
                 val visibleCards = retainedCards.map { it.isDisplayed() }
                 if (calendarHeading.isDisplayed()) {
                     val calendarTitle = calendarHeading.fetchSemanticsNode().boundsInRoot
-                    val top = calendarTitle.top
                     if (settingsHeading.isDisplayed()) {
-                        assertTrue("Frame $frame: Settings and Calendar headings crossed", settingsHeading.fetchSemanticsNode().boundsInRoot.bottom <= top)
+                        assertTrue(
+                            "Frame $frame: Settings and Calendar headings crossed",
+                            settingsHeading.fetchSemanticsNode().boundsInRoot.bottom <= calendarTitle.top,
+                        )
                     }
                     if (settingsRow.isDisplayed()) {
-                        assertTrue("Frame $frame: Calendar crossed the Settings row", bounds(settings).bottom <= top)
+                        assertTrue("Frame $frame: Calendar crossed the Settings row", bounds(settings).bottom <= calendarTitle.top)
                     }
                     if (visibleCards.all { it }) {
                         val firstPreviewTop = retained.minOf { bounds(it).top }
@@ -4070,7 +4071,7 @@ class SearchResultsGridMotionTest {
             withCalendar = true,
             resultContainer = Color(0.45f, 0.45f, 0.45f),
             sourceOrder = { listOf(SearchSource.APPS, SearchSource.CALENDAR) },
-            onExecute = { opened.add(it) },
+            onExecute = opened::add,
         )
         val slots = initial.map(::bounds)
 
@@ -4511,9 +4512,8 @@ class SearchResultsGridMotionTest {
                 for (event in queryEvents) handleEvent(event)
             }
             if (onImeSettled != null) {
-                val density = LocalDensity.current
-                val ime = WindowInsets.ime.getBottom(density)
-                val target = WindowInsets.imeAnimationTarget.getBottom(density)
+                val ime = WindowInsets.ime.getBottom(LocalDensity.current)
+                val target = WindowInsets.imeAnimationTarget.getBottom(LocalDensity.current)
                 SideEffect { onImeSettled(ime > 0 && ime == target) }
             }
             val preferences = SearchPreferences(
@@ -4570,7 +4570,7 @@ class SearchResultsGridMotionTest {
                 initialSelection = androidx.compose.ui.text
                     .TextRange(query.length),
                 query = currentQuery(),
-                source = state.sourceFilter,
+                source = state.results.sourceFilter,
             )
             SideEffect { onViewport?.invoke(screenState.viewport) }
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection()) {
@@ -4580,7 +4580,7 @@ class SearchResultsGridMotionTest {
                         fun applyQueryEdit(edit: SearchTextEdit): SearchTextEdit {
                             val previous = editorInput?.value ?: state.input
                             if (edit.text != previous.text) {
-                                if (editorInput != null) editorInput.value = previous.changeQuery(edit.text)
+                                if (editorInput != null) editorInput.value = SearchInput.start(edit.text)
                                 queryEvents.trySend(SearchEvent.QueryChanged(edit.text))
                             }
                             return edit

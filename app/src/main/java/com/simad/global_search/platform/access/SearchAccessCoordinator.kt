@@ -39,30 +39,24 @@ internal class SearchAccessCoordinator(
     registry: ActivityResultRegistry = activity.activityResultRegistry,
 ) {
     private val packageUri = Uri.fromParts("package", activity.packageName, null)
-    private val mutableOperation = MutableStateFlow(
+    private val operation = MutableStateFlow(
         SearchAccessOperation.restore(activity.savedStateRegistry.consumeRestoredStateForKey(SAVED_STATE)),
     )
-    val operations = mutableOperation.asStateFlow()
-    private var operation: SearchAccessOperation?
-        get() = mutableOperation.value
-        set(value) {
-            mutableOperation.value = value
-        }
+    val operations = operation.asStateFlow()
     private var launching: SearchAccessOperation? = null
 
     private val permissions = activity.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions(), registry) { result ->
         val flow = takeResult(AccessAction.Permission) ?: return@registerForActivityResult
-        val request = flow.request
-        val permission = requireNotNull(request.source.runtimePermission)
-        if (qualifies(request)) {
-            complete(request)
+        val permission = requireNotNull(flow.request.source.runtimePermission)
+        if (qualifies(flow.request)) {
+            complete(flow.request)
         } else {
             val fallback = permissionFallback(
                 denied = result[permission] == false,
                 rationaleBeforeRequest = (flow.stage as AccessStage.Dispatched).rationaleBeforeRequest,
-                rationaleAfterRequest = showsRationale(permission),
+                rationaleAfterRequest = ActivityCompat.shouldShowRequestPermissionRationale(activity, permission),
             )
-            if (fallback != null) operation = SearchAccessOperation(request, fallback)
+            if (fallback != null) operation.value = SearchAccessOperation(flow.request, fallback)
             refresh()
         }
     }
@@ -82,15 +76,15 @@ internal class SearchAccessCoordinator(
     private val folderPicker = activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree(), registry) { uri ->
         val flow = takeResult(AccessAction.Folder) ?: return@registerForActivityResult
         if (uri != null) {
-            operation = flow.copy(stage = AccessStage.SavingFolder)
+            operation.value = flow.copy(stage = AccessStage.SavingFolder)
             if (!folders.selectFolder(FolderSelection(flow.id, uri.toString(), flow.request.purpose.folderEffect))) {
-                operation = null
+                operation.value = null
             }
         }
     }
 
     init {
-        activity.savedStateRegistry.registerSavedStateProvider(SAVED_STATE) { operation?.save() ?: Bundle() }
+        activity.savedStateRegistry.registerSavedStateProvider(SAVED_STATE) { operation.value?.save() ?: Bundle() }
         activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
                 refresh()
@@ -105,7 +99,7 @@ internal class SearchAccessCoordinator(
     }
 
     fun request(request: SearchAccessRequest) {
-        if (operation != null || folders.selection.value != null) return
+        if (operation.value != null || folders.selection.value != null) return
         val stage = if (request.purpose == AccessPurpose.AddFolder && request.initialFolder != null) {
             AccessStage.Accepted(AccessAction.Folder, waitingForAnimation = false)
         } else {
@@ -115,7 +109,7 @@ internal class SearchAccessCoordinator(
             complete(request)
             return
         }
-        operation = SearchAccessOperation(request, stage)
+        operation.value = SearchAccessOperation(request, stage)
         dispatchAccepted()
     }
 
@@ -124,43 +118,41 @@ internal class SearchAccessCoordinator(
     }
 
     fun dialogData(flow: SearchAccessOperation): AccessDialogData? {
-        val prompt = when (val stage = flow.stage) {
-            is AccessStage.Prompt -> stage
-            is AccessStage.Accepted -> if (stage.waitingForAnimation) stage.prompt else return null
+        val prompt = when (flow.stage) {
+            is AccessStage.Prompt -> flow.stage
+            is AccessStage.Accepted -> if (flow.stage.waitingForAnimation) flow.stage.prompt else return null
             else -> return null
         }
-        val request = flow.request
-        val settingsRequired = prompt.settingsRequired
         val hasNoMessage = prompt.message == null
-        val needsFileAccess = request.source == SearchSource.FILES
+        val needsFileAccess = flow.request.source == SearchSource.FILES
         val offersFolderPicker = prompt.message == R.string.search_access_folder_unavailable ||
-            (hasNoMessage && needsFileAccess && request.purpose != AccessPurpose.SharedStorage)
+            (hasNoMessage && needsFileAccess && flow.request.purpose != AccessPurpose.SharedStorage)
         return accessDialogData(
-            request = request,
+            request = flow.request,
             message = prompt.message,
-            settingsRequired = settingsRequired,
-            folderAvailable = offersFolderPicker && folderPickerIntent().canLaunch(),
+            settingsRequired = prompt.settingsRequired,
+            folderAvailable = offersFolderPicker && Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).canLaunch(),
             sharedAvailable = hasNoMessage && needsFileAccess &&
-                request.purpose !in setOf(AccessPurpose.AddFolder, AccessPurpose.SelectedFolders) && SharedStorageAccess.canRequest(activity),
-            appSettingsAvailable = hasNoMessage && !needsFileAccess && settingsRequired && appSettingsIntent().canLaunch(),
-            permissionGroup = if (settingsRequired && hasNoMessage) systemPermissionGroupLabel(request.source) else null,
+                flow.request.purpose !in setOf(AccessPurpose.AddFolder, AccessPurpose.SelectedFolders) && SharedStorageAccess.canRequest(activity),
+            appSettingsAvailable = hasNoMessage && !needsFileAccess && prompt.settingsRequired && appSettingsIntent().canLaunch(),
+            permissionGroup = if (prompt.settingsRequired && hasNoMessage) systemPermissionGroupLabel(flow.request.source) else null,
         )
     }
 
     fun dismiss(flow: SearchAccessOperation) {
-        val current = operation
+        val current = operation.value
         val accepted = current?.stage as? AccessStage.Accepted
-        if (current?.id == flow.id && accepted?.action == AccessAction.Close) operation = null
+        if (current?.id == flow.id && accepted?.action == AccessAction.Close) operation.value = null
     }
 
     fun actionFinished(
         flow: SearchAccessOperation,
         action: AccessAction,
     ) {
-        val current = operation
+        val current = operation.value
         val accepted = current?.stage as? AccessStage.Accepted
         if (current?.id == flow.id && accepted?.action == action && accepted.waitingForAnimation) {
-            operation = current.copy(stage = accepted.copy(waitingForAnimation = false))
+            operation.value = current.copy(stage = accepted.copy(waitingForAnimation = false))
             dispatchAccepted()
         }
     }
@@ -183,38 +175,43 @@ internal class SearchAccessCoordinator(
         action: AccessAction,
     ) {
         val prompt = flow.stage as? AccessStage.Prompt ?: return
-        if (operation == flow) {
-            operation = flow.copy(stage = AccessStage.Accepted(action, waitingForAnimation = true, prompt = prompt))
+        if (operation.value == flow) {
+            operation.value = flow.copy(stage = AccessStage.Accepted(action, waitingForAnimation = true, prompt = prompt))
         }
     }
 
     private fun dispatchAccepted() {
         if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || launching != null) return
-        val flow = operation ?: return
+        val flow = operation.value ?: return
         val accepted = flow.stage as? AccessStage.Accepted ?: return
         if (accepted.waitingForAnimation) return
-        val request = flow.request
         val launched = when (accepted.action) {
             AccessAction.Permission -> {
-                if (qualifies(request)) {
-                    operation = null
-                    complete(request)
+                if (qualifies(flow.request)) {
+                    operation.value = null
+                    complete(flow.request)
                     return
                 }
-                val permission = requireNotNull(request.source.runtimePermission)
-                launch(flow, accepted.action, rationaleBeforeRequest = showsRationale(permission)) { permissions.launch(arrayOf(permission)) }
+                val permission = requireNotNull(flow.request.source.runtimePermission)
+                launch(
+                    flow,
+                    accepted.action,
+                    rationaleBeforeRequest = ActivityCompat.shouldShowRequestPermissionRationale(activity, permission),
+                ) { permissions.launch(arrayOf(permission)) }
             }
 
             AccessAction.Folder -> {
                 launch(flow, accepted.action) {
-                    folderPicker.launch(request.initialFolder?.let(Uri::parse) ?: DocumentsContract.buildDocumentUri(DOCUMENTS_PROVIDER, "primary:Documents"))
+                    folderPicker.launch(
+                        flow.request.initialFolder?.let(Uri::parse) ?: DocumentsContract.buildDocumentUri(DOCUMENTS_PROVIDER, "primary:Documents"),
+                    )
                 }
             }
 
             AccessAction.SharedSettings -> {
-                if (qualifies(request, shared = true)) {
-                    operation = null
-                    complete(request, shared = true)
+                if (qualifies(flow.request, shared = true)) {
+                    operation.value = null
+                    complete(flow.request, shared = true)
                     return
                 }
                 SharedStorageAccess.settingsIntents(activity).any { intent ->
@@ -227,17 +224,17 @@ internal class SearchAccessCoordinator(
             }
 
             AccessAction.Hide -> {
-                preferences.update { hideAccess(request, it) }
-                operation = null
+                preferences.update { hideAccess(flow.request, it) }
+                operation.value = null
                 return
             }
 
             AccessAction.Close -> {
-                operation = null
+                operation.value = null
                 return
             }
         }
-        if (!launched) operation = SearchAccessOperation(request, AccessStage.Prompt(R.string.search_access_system_unavailable))
+        if (!launched) operation.value = SearchAccessOperation(flow.request, AccessStage.Prompt(R.string.search_access_system_unavailable))
     }
 
     private fun launch(
@@ -250,7 +247,7 @@ internal class SearchAccessCoordinator(
         launching = dispatched
         try {
             send()
-            if (operation == flow) operation = dispatched
+            if (operation.value == flow) operation.value = dispatched
             return true
         } catch (_: ActivityNotFoundException) {
             return false
@@ -262,24 +259,24 @@ internal class SearchAccessCoordinator(
     }
 
     private fun takeResult(vararg actions: AccessAction): SearchAccessOperation? {
-        val flow = (launching ?: operation) ?: return null
+        val flow = (launching ?: operation.value) ?: return null
         val dispatched = flow.stage as? AccessStage.Dispatched ?: return null
-        if (flow.id != operation?.id || dispatched.action !in actions) return null
-        operation = null
+        if (flow.id != operation.value?.id || dispatched.action !in actions) return null
+        operation.value = null
         launching = null
         return flow
     }
 
     private fun onFolderSelectionChanged(selection: FolderSelectionState?) {
-        val flow = operation
+        val flow = operation.value
         if (selection == null) {
-            if (flow?.stage == AccessStage.SavingFolder) operation = null
+            if (flow?.stage == AccessStage.SavingFolder) operation.value = null
             return
         }
         if (flow != null && flow.id != selection.id) return
         when (selection) {
             is FolderSelectionState.Saving -> {
-                if (flow != null) operation = flow.copy(stage = AccessStage.SavingFolder)
+                if (flow != null) operation.value = flow.copy(stage = AccessStage.SavingFolder)
             }
 
             is FolderSelectionState.Finished -> {
@@ -289,7 +286,7 @@ internal class SearchAccessCoordinator(
                     FolderAccessError.ACCESS_FAILED -> R.string.search_access_folder_unavailable
                 }
                 val request = flow?.request ?: SearchAccessRequest(SearchSource.FILES, AccessPurpose.AddFolder)
-                operation = message?.let { SearchAccessOperation(request, AccessStage.Prompt(it)) }
+                operation.value = message?.let { SearchAccessOperation(request, AccessStage.Prompt(it)) }
                 folders.acknowledgeSelection(selection.id)
                 refresh()
             }
@@ -306,22 +303,23 @@ internal class SearchAccessCoordinator(
 
     private fun appSettingsIntent() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
 
-    private fun folderPickerIntent() = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-
     private fun Intent.canLaunch(): Boolean = resolveActivity(activity.packageManager) != null
 
     private fun systemPermissionGroupLabel(source: SearchSource): String? {
         val permission = source.runtimePermission ?: return null
-        val packages = activity.packageManager
         return try {
-            val group = packages.getPermissionInfo(permission, 0).group ?: return null
-            permissionGroupLabel(group, packages.getPermissionGroupInfo(group, 0).loadLabel(packages).toString())
+            val group = activity.packageManager.getPermissionInfo(permission, 0).group ?: return null
+            permissionGroupLabel(
+                group,
+                activity.packageManager
+                    .getPermissionGroupInfo(group, 0)
+                    .loadLabel(activity.packageManager)
+                    .toString(),
+            )
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }
     }
-
-    private fun showsRationale(permission: String): Boolean = ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
 
     private val SearchSource.runtimePermission: String?
         get() = when (this) {

@@ -24,7 +24,7 @@ internal fun mathPage(): SettingsPage = listPage(SettingsSection.MATH, help = R.
             item = SettingsCatalog.item(SettingId.DATE_CALCULATIONS.id),
             help = R.string.date_calculations_help,
             action = {
-                SettingsElementAction.Switch(preferences.dateCalculations) { enabled ->
+                SettingsElementAction.Switch(state.preferences.dateCalculations) { enabled ->
                     onEvent(SettingsEvent.DateCalculations(enabled))
                 }
             },
@@ -36,7 +36,7 @@ internal fun mathPage(): SettingsPage = listPage(SettingsSection.MATH, help = R.
         this += SettingsRow(
             item = SettingsCatalog.item(SettingsSlot.QuickCurrency.name),
             action = {
-                SettingsElementAction.Switch(preferences.quickCurrencyEnabled) { enabled ->
+                SettingsElementAction.Switch(state.preferences.quickCurrencyEnabled) { enabled ->
                     onEvent(SettingsEvent.QuickCurrencyEnabled(enabled))
                 }
             },
@@ -45,22 +45,22 @@ internal fun mathPage(): SettingsPage = listPage(SettingsSection.MATH, help = R.
     settingsGroup(separated = true) {
         this += SettingsRow(
             item = SettingsCatalog.item(SettingsSlot.QuickCurrencyFrom.name),
-            subtitle = { preferences.quickCurrencyPair.from.name },
+            subtitle = { state.preferences.quickCurrencyPair.from.name },
             action = {
                 val open = rememberCurrencyMenu(
-                    current = preferences.quickCurrencyPair.from.name,
-                    onChange = { onEvent(SettingsEvent.QuickCurrencyPair(preferences.quickCurrencyPair.withFrom(it))) },
+                    current = state.preferences.quickCurrencyPair.from.name,
+                    onChange = { onEvent(SettingsEvent.QuickCurrencyPair(state.preferences.quickCurrencyPair.withFrom(it))) },
                 )
                 SettingsElementAction.Chevron(onClick = open)
             },
         )
         this += SettingsRow(
             item = SettingsCatalog.item(SettingsSlot.QuickCurrencyTo.name),
-            subtitle = { preferences.quickCurrencyPair.to.name },
+            subtitle = { state.preferences.quickCurrencyPair.to.name },
             action = {
                 val open = rememberCurrencyMenu(
-                    current = preferences.quickCurrencyPair.to.name,
-                    onChange = { onEvent(SettingsEvent.QuickCurrencyPair(preferences.quickCurrencyPair.withTo(it))) },
+                    current = state.preferences.quickCurrencyPair.to.name,
+                    onChange = { onEvent(SettingsEvent.QuickCurrencyPair(state.preferences.quickCurrencyPair.withTo(it))) },
                 )
                 SettingsElementAction.Chevron(onClick = open)
             },
@@ -71,7 +71,7 @@ internal fun mathPage(): SettingsPage = listPage(SettingsSection.MATH, help = R.
         RateSource.fiatSources.forEach { rate ->
             this += SettingsRow(
                 item = SettingsCatalog.item(SettingsSlot.FiatRate.option(rate)),
-                action = { SettingsElementAction.Radio(selected = preferences.rateSource == rate, onClick = { onEvent(SettingsEvent.CurrencySource(rate)) }) },
+                action = { SettingsElementAction.Radio(selected = state.preferences.rateSource == rate, onClick = { onEvent(SettingsEvent.CurrencySource(rate)) }) },
             )
         }
     }
@@ -86,7 +86,7 @@ internal fun suggestedCurrenciesPage(): SettingsPage = listPage(SettingsSection.
                     item = SettingsCatalog.item(SettingsSlot.SuggestedCurrency.option(currency)),
                     subtitle = { if (currency.name == currency.symbol) currency.name else stringResource(R.string.suggested_currency_code_and_symbol, currency.name, currency.symbol) },
                     action = {
-                        SettingsElementAction.Switch(currency in preferences.suggestedCurrencies) { enabled ->
+                        SettingsElementAction.Switch(currency in state.preferences.suggestedCurrencies) { enabled ->
                             onEvent(SettingsEvent.SuggestedCurrency(currency = currency, enabled = enabled))
                         }
                     },

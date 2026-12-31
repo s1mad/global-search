@@ -72,11 +72,10 @@ class IndexedFolders
             scope.launch(dispatcher) {
                 val error = changes.withLock {
                     if (!restored) selectionStore.recordFolderSelection(request)
-                    val folder = request.uri
                     val current = preferences.state.value.folders
                     val failure = when {
-                        folder !in current && current.size >= MAX_INDEXED_FOLDERS -> FolderAccessError.LIMIT_REACHED
-                        folder in permissions.readableFolders() || permissions.retain(folder) -> null
+                        request.uri !in current && current.size >= MAX_INDEXED_FOLDERS -> FolderAccessError.LIMIT_REACHED
+                        request.uri in permissions.readableFolders() || permissions.retain(request.uri) -> null
                         else -> FolderAccessError.ACCESS_FAILED
                     }
                     selectionStore.finishFolderSelection { settings ->

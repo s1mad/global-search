@@ -225,7 +225,7 @@ internal fun SearchEditor(
             }
         },
     )
-    if (active && calculation.focusedDraftId == null && initialKeyboard != null) {
+    if (active && calculation.drafts.focusedId == null && initialKeyboard != null) {
         SideEffect { initialKeyboard.requestFocusBeforeDraw { state.focus.requestFocus() } }
     }
     val receivingInput = LocalScreenReceivingInput.current
@@ -233,7 +233,7 @@ internal fun SearchEditor(
     LaunchedEffect(initialKeyboard, density, canRequestFocus) {
         if (canRequestFocus) initialKeyboard?.releaseReservation(view, ime, density)
     }
-    val focusQuery = canRequestFocus && calculation.focusedDraftId == null
+    val focusQuery = canRequestFocus && calculation.drafts.focusedId == null
     LaunchedEffect(focusQuery, initialKeyboard, keyboardDismissal) {
         if (focusQuery) {
             if (initialKeyboard?.consumeHiddenRestore() == true) return@LaunchedEffect

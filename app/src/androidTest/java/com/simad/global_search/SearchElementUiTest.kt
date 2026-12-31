@@ -233,8 +233,7 @@ class SearchElementUiTest {
         val otherFile = "Quarterly report for operations and international distribution.txt"
         val subtitle = "Snippet of the quarterly report"
         compose.setContent {
-            val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalDensity provides Density(density, fontScale.value)) {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale.value)) {
                 MaterialTheme {
                     Column(modifier = Modifier.width(220.dp)) {
                         SearchElement(

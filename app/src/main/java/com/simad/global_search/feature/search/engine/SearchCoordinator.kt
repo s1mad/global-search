@@ -26,15 +26,12 @@ class SearchCoordinator
         internal fun search(sessions: Flow<SearchSession>): Flow<SearchUpdate> = sessions
             .distinctUntilChanged()
             .flatMapLatest { session ->
-                val (input, configuration) = session
-                val source = session.source
-                val query = input.parsed.query
                 val request = SearchRequest(
-                    query = query,
-                    term = SearchNormalizer.normalize(query),
-                    options = configuration.matching,
-                    sourceFilter = source,
-                    showSettingsOnHome = configuration.showSettingsOnHome,
+                    query = session.input.parsed.query,
+                    term = SearchNormalizer.normalize(session.input.parsed.query),
+                    options = session.configuration.matching,
+                    sourceFilter = session.input.parsed.source,
+                    showSettingsOnHome = session.configuration.showSettingsOnHome,
                 )
                 val active = providers.filter { provider ->
                     session.includes(candidate = provider.source)
@@ -46,12 +43,12 @@ class SearchCoordinator
                         dispatcher = dispatcher,
                     ).filterNot { state ->
                         val pending = state.pendingSources
-                        (query.isBlank() && SearchSource.APPS in pending) ||
+                        (request.query.isBlank() && SearchSource.APPS in pending) ||
                             (pending.isNotEmpty() && pending.size == active.size)
                     }.map { state ->
                         SearchUpdate(
                             session = session,
-                            state = state.copy(sourceFilter = source),
+                            state = state.copy(sourceFilter = request.sourceFilter),
                         )
                     }
             }.conflate()

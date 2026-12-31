@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
@@ -33,7 +34,6 @@ import com.simad.global_search.feature.search.presentation.CalculationAnswerDisp
 import com.simad.global_search.feature.search.ui.animations.expressionConnection
 import com.simad.global_search.feature.search.ui.animations.rememberExpressionReveal
 import com.simad.global_search.feature.search.ui.input.searchKeyboardOptions
-import com.simad.global_search.feature.search.ui.layout.CalculatorFontFamily
 import com.simad.global_search.ui.components.SearchStyledTextField
 import com.simad.global_search.ui.theme.AppDimensions
 import kotlin.math.floor
@@ -75,10 +75,9 @@ internal fun CalculationDraftSearchElement(
         modifier = modifier,
     ) {
         val textStyle = rememberExpressionStyle(expression = input.text, fieldWidth = maxWidth)
-        val outer = AppDimensions.GroupOuterCorner
         val reveal = rememberExpressionReveal(hasAnswer = response != null)
         val connection = expressionConnection(reveal = reveal)
-        Column(modifier = Modifier.clip(RoundedCornerShape(outer))) {
+        Column(modifier = Modifier.clip(RoundedCornerShape(AppDimensions.GroupOuterCorner))) {
             SearchStyledTextField(
                 value = input,
                 onValueChange = onInput,
@@ -90,7 +89,7 @@ internal fun CalculationDraftSearchElement(
                 keyboardOptions = searchKeyboardOptions(numeric = numericKeyboard),
                 modifier = Modifier.semantics { contentDescription = expressionLabel },
                 animatedHeightAlignment = Alignment.TopCenter,
-                shape = expressionCorners(top = outer, bottom = connection.fieldBottomCorner),
+                shape = expressionCorners(top = AppDimensions.GroupOuterCorner, bottom = connection.fieldBottomCorner),
                 maxLines = Int.MAX_VALUE,
                 textStyle = textStyle,
             )
@@ -136,7 +135,7 @@ internal fun rememberExpressionStyle(
     expression: String,
     fieldWidth: Dp,
 ): TextStyle {
-    val defaultStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = CalculatorFontFamily)
+    val defaultStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace)
     val measurer = rememberTextMeasurer()
     val width = with(LocalDensity.current) {
         (fieldWidth - ExpressionHorizontalInset).roundToPx().coerceAtLeast(1)

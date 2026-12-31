@@ -30,9 +30,7 @@ internal sealed interface SearchGridItem {
         val shape: SearchElementShape,
         val slotKey: String? = null,
         val neighbor: SearchRowCard? = null,
-    ) : SearchGridItem {
-        val value get() = item.result
-    }
+    ) : SearchGridItem
 
     data class CalendarEvent(
         val item: SearchResultItem,
@@ -41,9 +39,7 @@ internal sealed interface SearchGridItem {
         val firstInSection: Boolean,
         val separateDay: Boolean,
         val slotKey: String? = null,
-    ) : SearchGridItem {
-        val value get() = item.result
-    }
+    ) : SearchGridItem
 
     data class Header(
         val source: SearchSource,
@@ -64,16 +60,14 @@ internal sealed interface SearchGridItem {
         val number: Int = 1,
     ) : SearchGridItem {
         constructor(id: Int) : this(SearchDraft(id))
-
-        val id get() = draft.id
     }
 
     data class Problem(val value: CalculationProblem) : SearchGridItem
 
     val result: SearchResult?
         get() = when (this) {
-            is Result -> value
-            is CalendarEvent -> value
+            is Result -> item.result
+            is CalendarEvent -> item.result
             else -> null
         }
 }
@@ -82,10 +76,10 @@ internal fun SearchGridItem.key(): String = when (this) {
     SearchGridItem.Bottom -> "results_bottom"
     SearchGridItem.ColumnSuggestion -> "column_suggestion"
     is SearchGridItem.EmptyCells -> "empty_cells_${source}_$row"
-    is SearchGridItem.Result -> slotKey ?: value.id
-    is SearchGridItem.CalendarEvent -> slotKey ?: "agenda_${value.id}"
+    is SearchGridItem.Result -> slotKey ?: item.result.id
+    is SearchGridItem.CalendarEvent -> slotKey ?: "agenda_${item.result.id}"
     is SearchGridItem.Header -> "header_$source"
     is SearchGridItem.EndCollapse -> "footer_$source"
-    is SearchGridItem.Draft -> "calculation_draft_$id"
+    is SearchGridItem.Draft -> "calculation_draft_${draft.id}"
     is SearchGridItem.Problem -> PRIMARY_CALCULATION_RESULT_ID
 }

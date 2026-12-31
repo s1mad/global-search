@@ -2,12 +2,12 @@ package com.simad.global_search.feature.search.providers.calculator
 
 import android.content.Context
 import com.simad.global_search.core.date.DateCalculator
+import com.simad.global_search.core.math.calculator.Calculator
 import com.simad.global_search.core.math.calculator.MathInput
 import com.simad.global_search.core.search.SearchSource
 import com.simad.global_search.data.preferences.PreferencesRepository
 import com.simad.global_search.feature.search.model.PRIMARY_CALCULATION_RESULT_ID
 import com.simad.global_search.feature.search.model.SearchAnalysis
-import com.simad.global_search.feature.search.model.SearchMathAnalyzer
 import com.simad.global_search.feature.search.model.SearchProvider
 import com.simad.global_search.feature.search.model.SearchProviderUpdate
 import com.simad.global_search.feature.search.model.SearchRequest
@@ -47,22 +47,22 @@ class CalculatorSearchProvider
                 }
 
                 else -> {
-                    val calculation = SearchMathAnalyzer.arithmetic(
-                        expression = request.query,
+                    val recognized = MathInput.looksLikeCalculation(request.query)
+                    val assessment = Calculator.assess(
+                        input = request.query,
                         includePlainNumbers = request.sourceFilter == source &&
                             (request.query.any { it in ".," } || MathInput.hasDigitGrouping(request.query)),
                     )
-                    val evaluations = calculation.assessment.results
                     SearchProviderUpdate(
-                        results = evaluations.mapIndexed { index, result ->
+                        results = assessment.results.mapIndexed { index, result ->
                             result.toSearchResult(
                                 id = if (index == 0) PRIMARY_CALCULATION_RESULT_ID else "calculator:$index",
-                                showInterpretation = evaluations.size > 1,
+                                showInterpretation = assessment.results.size > 1,
                             )
                         },
                         analysis = SearchAnalysis.Calculator(
-                            recognized = calculation.recognized,
-                            problem = calculation.assessment.problem.takeIf { calculation.recognized },
+                            recognized = recognized,
+                            problem = assessment.problem.takeIf { recognized },
                         ),
                     )
                 }

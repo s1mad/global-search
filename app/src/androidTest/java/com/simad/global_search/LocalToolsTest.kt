@@ -28,11 +28,7 @@ import java.time.ZoneOffset
 
 class LocalToolsTest {
     @get:Rule val compose = createEmptyComposeRule()
-    private val instrument
-        get() = InstrumentationRegistry.getInstrumentation()
-
-    private val context
-        get() = instrument.targetContext
+    private val instrument = InstrumentationRegistry.getInstrumentation()
 
     private val verticalGrid =
         SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex)
@@ -42,7 +38,7 @@ class LocalToolsTest {
         var activity: SearchWindowActivity? = null
         try {
             val launch = Intent(
-                context,
+                instrument.targetContext,
                 SearchWindowActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .setAction(android.app.SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
@@ -119,7 +115,7 @@ class LocalToolsTest {
             compose.runOnUiThread {
                 assertEquals(
                     "2000000 cm²",
-                    context
+                    instrument.targetContext
                         .getSystemService(android.content.ClipboardManager::class.java)
                         .primaryClip!!
                         .getItemAt(0)
@@ -135,7 +131,7 @@ class LocalToolsTest {
             compose.runOnUiThread {
                 assertEquals(
                     "1000000 cm³",
-                    context
+                    instrument.targetContext
                         .getSystemService(android.content.ClipboardManager::class.java)
                         .primaryClip!!
                         .getItemAt(0)
@@ -166,7 +162,7 @@ class LocalToolsTest {
 
     @Test
     fun currencyMenusUseLocalRatesAndAllowExplicitHiddenCurrencies() {
-        val storage = context.getSharedPreferences(
+        val storage = instrument.targetContext.getSharedPreferences(
             "currency_rates",
             android.content.Context.MODE_PRIVATE,
         )
@@ -201,7 +197,7 @@ class LocalToolsTest {
                 ).commit()
             activity = instrument.startActivitySync(
                 Intent(
-                    context,
+                    instrument.targetContext,
                     SearchWindowActivity::class.java,
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .setAction(android.app.SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
@@ -222,7 +218,7 @@ class LocalToolsTest {
             compose.runOnUiThread {
                 assertEquals(
                     "200 USD",
-                    context
+                    instrument.targetContext
                         .getSystemService(android.content.ClipboardManager::class.java)
                         .primaryClip
                         ?.getItemAt(0)
@@ -236,7 +232,7 @@ class LocalToolsTest {
             compose.runOnUiThread {
                 assertEquals(
                     "160 EUR",
-                    context
+                    instrument.targetContext
                         .getSystemService(android.content.ClipboardManager::class.java)
                         .primaryClip
                         ?.getItemAt(0)
@@ -250,7 +246,7 @@ class LocalToolsTest {
             instrument.captureReleaseScreen("currency-symbols-copied")
             val input = compose.onNode(hasSetTextAction())
             input.performTextReplacement("calc:10 ¥ > EUR")
-            val ambiguousStatus = hasText(context.getString(R.string.currency_rate_missing)) and hasClickAction()
+            val ambiguousStatus = hasText(instrument.targetContext.getString(R.string.currency_rate_missing)) and hasClickAction()
             compose.waitUntil(5000) { compose.onNode(ambiguousStatus).isDisplayed() }
             compose.onNodeWithContentDescription("Copy result").assertDoesNotExist()
             compose.onNodeWithText("Calculator").assertDoesNotExist()
@@ -273,7 +269,7 @@ class LocalToolsTest {
             InstrumentationRegistry.getInstrumentation().captureReleaseScreen("math-quick-currency")
             compose.onNodeWithContentDescription("To unit: EUR").performClick()
             compose.onNodeWithText("GBP · ", substring = true).performClick()
-            val missing = context.getString(R.string.currency_rate_missing)
+            val missing = instrument.targetContext.getString(R.string.currency_rate_missing)
             compose.waitUntil(5000) { compose.onAllNodesWithText(missing).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription("To unit: GBP").performClick()
             compose.onNodeWithText("EUR · ", substring = true).performClick()
@@ -290,10 +286,10 @@ class LocalToolsTest {
             input.performTextReplacement("1000, RUB")
             waitForOutput("10")
             input.performTextReplacement("100000000000000000000 USD in EUR")
-            val tooLarge = context.getString(R.string.conversion_amount_too_large)
+            val tooLarge = instrument.targetContext.getString(R.string.conversion_amount_too_large)
             compose.waitUntil(5000) { compose.onAllNodesWithText(tooLarge).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(tooLarge).assertIsDisplayed()
-            compose.onNodeWithText(context.getString(R.string.currency_rate_missing)).assertDoesNotExist()
+            compose.onNodeWithText(instrument.targetContext.getString(R.string.currency_rate_missing)).assertDoesNotExist()
 
             fun openSuggestedCurrencies() {
                 compose.openGlobalSearchSettings()
@@ -375,7 +371,7 @@ class LocalToolsTest {
             instrument.captureReleaseScreen(name)
         }
         automation.grantRuntimePermission(
-            context.packageName,
+            instrument.targetContext.packageName,
             Manifest.permission.READ_CALENDAR,
         )
         automation.adoptShellPermissionIdentity(
@@ -415,7 +411,7 @@ class LocalToolsTest {
                         CalendarContract.Calendars.ACCOUNT_TYPE,
                         CalendarContract.ACCOUNT_TYPE_LOCAL,
                     ).build()
-                val uri = context.contentResolver.insert(
+                val uri = instrument.targetContext.contentResolver.insert(
                     sync,
                     ContentValues().apply {
                         put(
@@ -491,7 +487,7 @@ class LocalToolsTest {
                 allDay: Boolean = false,
                 location: String = "",
                 description: String = "secretmeetingdescription",
-            ): Uri = context.contentResolver.insert(
+            ): Uri = instrument.targetContext.contentResolver.insert(
                 CalendarContract.Events.CONTENT_URI,
                 ContentValues().apply {
                     put(
@@ -608,7 +604,7 @@ class LocalToolsTest {
             )
             activity = instrument.startActivitySync(
                 Intent(
-                    context,
+                    instrument.targetContext,
                     SearchWindowActivity::class.java,
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ) as SearchWindowActivity
@@ -683,7 +679,7 @@ class LocalToolsTest {
             compose.onNode(collapse).performClick()
             val count = org.json
                 .JSONObject(
-                    context
+                    instrument.targetContext
                         .getSharedPreferences(
                             "search_preferences",
                             android.content.Context.MODE_PRIVATE,
@@ -697,7 +693,7 @@ class LocalToolsTest {
                 )
 
             fun openCalendarSettings() {
-                openAppSettings()
+                compose.openGlobalSearchSettings()
                 compose.openSourceSettings("Calendar")
                 compose.waitUntil(5000) { compose.onAllNodesWithText("Calendar access").fetchSemanticsNodes().isNotEmpty() }
             }
@@ -774,7 +770,7 @@ class LocalToolsTest {
             )
 
             fun choosePalette(name: String) {
-                openAppSettings()
+                compose.openGlobalSearchSettings()
                 compose.onNode(verticalGrid).performScrollToNode(hasText("Appearance & controls"))
                 compose.onNodeWithText("Appearance & controls").performClick()
                 compose.onNode(verticalGrid).performScrollToNode(hasText(name))
@@ -783,7 +779,7 @@ class LocalToolsTest {
             }
 
             val palette = org.json
-                .JSONObject(context.getSharedPreferences("search_preferences", 0).getString("data", "{}")!!)
+                .JSONObject(instrument.targetContext.getSharedPreferences("search_preferences", 0).getString("data", "{}")!!)
                 .optString("palette", SearchPreferences().palette.name)
             try {
                 compose.onNode(verticalGrid).performScrollToIndex(0)
@@ -804,7 +800,7 @@ class LocalToolsTest {
                     .onNode(hasClickAction() and hasAnyDescendant(hasText(review)), useUnmergedTree = true)
                     .fetchSemanticsNode()
                     .boundsInRoot
-                val inset = 12f * context.resources.displayMetrics.density
+                val inset = 12f * instrument.targetContext.resources.displayMetrics.density
                 assertEquals(reviewCard.left, ongoingCard.left, 1f)
                 assertEquals(reviewCard.right, ongoingCard.right, 1f)
                 assertEquals(ongoingCard.top + inset, title.top, 1f)
@@ -812,12 +808,12 @@ class LocalToolsTest {
                 assertEquals(ongoingCard.right - inset, ring.right, 1f)
                 assertEquals(title.right, ring.right, 1f)
                 val ongoingTime = DateUtils.formatDateRange(
-                    context,
+                    instrument.targetContext,
                     now - 1_800_000L,
                     now + 1_800_000L,
                     DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
                 )
-                val ongoingLabel = context.getString(R.string.calendar_result_time_and_name, ongoingTime, "Проекты")
+                val ongoingLabel = instrument.targetContext.getString(R.string.calendar_result_time_and_name, ongoingTime, "Проекты")
                 val time = compose
                     .onNode(hasText(ongoingLabel) and hasAnyAncestor(ongoingCardSelector), useUnmergedTree = true)
                     .fetchSemanticsNode()
@@ -830,8 +826,8 @@ class LocalToolsTest {
                 compose.onNodeWithText(ongoingTitle).assertIsDisplayed()
                 capture("calendar-live-dynamic")
             } finally {
-                context.contentResolver.delete(ongoing, null, null)
-                choosePalette(name = context.getString(ThemePalette.valueOf(palette).title))
+                instrument.targetContext.contentResolver.delete(ongoing, null, null)
+                choosePalette(name = instrument.targetContext.getString(ThemePalette.valueOf(palette).title))
             }
             openCalendarSettings()
             val names = "Show calendar name"
@@ -862,7 +858,7 @@ class LocalToolsTest {
                 compose.onNodeWithText("Выезд команды").assertIsDisplayed()
                 capture("calendar-dense-day")
             } finally {
-                context.contentResolver.delete(fullDay, null, null)
+                instrument.targetContext.contentResolver.delete(fullDay, null, null)
             }
             compose.onNode(hasSetTextAction()).performTextReplacement("calendar: from ${pastDay.minusDays(1)} to $pastDay")
             compose.waitUntil(5000) {
@@ -1001,7 +997,7 @@ class LocalToolsTest {
             compose.waitUntil(
                 5000,
             ) { compose.onAllNodesWithText(review).fetchSemanticsNodes().isNotEmpty() }
-            context.contentResolver.update(
+            instrument.targetContext.contentResolver.update(
                 first,
                 ContentValues().apply {
                     put(
@@ -1021,7 +1017,7 @@ class LocalToolsTest {
             }
             compose.onNodeWithText(review).assertDoesNotExist()
             compose.onNode(hasSetTextAction()).performTextReplacement("")
-            calendars.forEach { context.contentResolver.delete(it, null, null) }
+            calendars.forEach { instrument.targetContext.contentResolver.delete(it, null, null) }
             calendars.clear()
             compose.onNode(verticalGrid).performScrollToIndex(0)
             compose.waitUntil(5000) {
@@ -1033,7 +1029,7 @@ class LocalToolsTest {
             instrument.removeMonitor(monitor)
             activity?.let { current -> compose.runOnUiThread { current.finish() } }
             calendars.forEach {
-                context.contentResolver.delete(
+                instrument.targetContext.contentResolver.delete(
                     it,
                     null,
                     null,
@@ -1047,7 +1043,7 @@ class LocalToolsTest {
     fun converterAndConfigurableIconsPersist() {
         val activity = instrument.startActivitySync(
             Intent(
-                context,
+                instrument.targetContext,
                 SearchWindowActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         ) as SearchWindowActivity
@@ -1058,7 +1054,7 @@ class LocalToolsTest {
                 5000,
             ) { compose.onAllNodesWithText("10").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription("Swap units").assertIsDisplayed()
-            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            val clipboard = instrument.targetContext.getSystemService(ClipboardManager::class.java)
 
             fun assertCopy(action: () -> Unit) {
                 compose.runOnUiThread { clipboard.setPrimaryClip(ClipData.newPlainText("test", "")) }
@@ -1075,7 +1071,7 @@ class LocalToolsTest {
             }
             assertCopy { compose.onNodeWithText("10").performClick() }
             assertCopy { input.performKeyInput { pressKey(Key.Enter) } }
-            openAppSettings()
+            compose.openGlobalSearchSettings()
             compose.onNodeWithText("Pinned & hidden apps").assertDoesNotExist()
             compose.onNode(verticalGrid).performScrollToNode(hasText("Appearance & controls"))
             compose.onNodeWithText("Appearance & controls").performClick()
@@ -1092,7 +1088,7 @@ class LocalToolsTest {
                 ) { it(72f) }
             compose.waitForIdle()
             val data = org.json.JSONObject(
-                context
+                instrument.targetContext
                     .getSharedPreferences(
                         "search_preferences",
                         android.content.Context.MODE_PRIVATE,
@@ -1110,7 +1106,7 @@ class LocalToolsTest {
             compose.onNodeWithText("Reset").performClick()
             compose.waitForIdle()
             val reset = org.json.JSONObject(
-                context
+                instrument.targetContext
                     .getSharedPreferences(
                         "search_preferences",
                         android.content.Context.MODE_PRIVATE,
@@ -1146,6 +1142,4 @@ class LocalToolsTest {
             compose.runOnUiThread { activity.finish() }
         }
     }
-
-    private fun openAppSettings() = compose.openGlobalSearchSettings()
 }

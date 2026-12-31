@@ -29,7 +29,7 @@ class ContactsSearchProvider
             val target = if (actionsEnabled) MessageContactQuery.target(request.query) else null
             val literal = when {
                 target != null -> ContactNumber.from(display = target)
-                actionsEnabled -> ContactNumber.from(display = request.query)?.takeIf { it.isPhoneQuery() }
+                actionsEnabled -> ContactNumber.from(display = request.query)?.takeIf(ContactNumber::isPhoneQuery)
                 else -> null
             }
             val literalResult = literal?.let { number ->

@@ -8,7 +8,7 @@ internal fun Context.startExternalActivity(intent: Intent) {
 }
 
 internal fun externalActivityChooser(intents: List<Intent>): Intent {
-    val targets = intents.map { it.inExternalTask() }
+    val targets = intents.map(Intent::inExternalTask)
     return Intent.createChooser(targets.first(), null).putExtra(Intent.EXTRA_INITIAL_INTENTS, targets.drop(1).toTypedArray())
 }
 

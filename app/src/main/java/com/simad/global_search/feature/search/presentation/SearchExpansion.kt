@@ -10,7 +10,7 @@ internal data class SearchExpansion private constructor(
 ) {
     val counts: Map<SearchSource, Int> get() = sections.mapValues { it.value.count }
 
-    fun withCurrentResults(state: SearchUiState): SearchExpansion = if (source != state.sourceFilter) {
+    fun withCurrentResults(state: SearchUiState): SearchExpansion = if (source != state.results.sourceFilter) {
         empty(state)
     } else {
         copy(sections = sections.filter { (source, section) -> section.query == state.displayedQuery(source) })
@@ -38,7 +38,7 @@ internal data class SearchExpansion private constructor(
     )
 
     companion object {
-        fun empty(state: SearchUiState) = SearchExpansion(source = state.sourceFilter)
+        fun empty(state: SearchUiState) = SearchExpansion(source = state.results.sourceFilter)
 
         fun restore(saved: List<String>): SearchExpansion? {
             if (saved.size < 3) return null
@@ -71,9 +71,9 @@ internal fun SearchUiState.expandSection(source: SearchSource): SearchExpansion?
 internal fun SearchUiState.collapseSection(source: SearchSource): SearchExpansion? {
     if (!hasCurrentResults(source)) return null
     val section = sections.sections.firstOrNull { it.source == source } ?: return null
-    val allowed = when (val action = section.action) {
-        is SearchSectionAction.More -> action.enabled && action.canCollapse
-        is SearchSectionAction.Collapse -> action.enabled
+    val allowed = when (section.action) {
+        is SearchSectionAction.More -> section.action.enabled && section.action.canCollapse
+        is SearchSectionAction.Collapse -> section.action.enabled
         else -> false
     }
     if (!allowed && !section.collapseAtEnd) return null

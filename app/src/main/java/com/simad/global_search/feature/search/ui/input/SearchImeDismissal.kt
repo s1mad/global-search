@@ -77,13 +77,12 @@ internal fun rememberSearchImeDismissal(active: Boolean): SearchImeDismissal {
     val ime = WindowInsets.ime
     val target = WindowInsets.imeAnimationTarget
     val configuration = LocalConfiguration.current
-    val keyboardType = configuration.keyboard
     val hardwareKeyboard = configuration.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES &&
-        (keyboardType == Configuration.KEYBOARD_QWERTY || keyboardType == Configuration.KEYBOARD_12KEY)
+        (configuration.keyboard == Configuration.KEYBOARD_QWERTY || configuration.keyboard == Configuration.KEYBOARD_12KEY)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var showImeWithHardware by remember(view, hardwareKeyboard, keyboardType) { mutableStateOf(false) }
+    var showImeWithHardware by remember(view, hardwareKeyboard, configuration.keyboard) { mutableStateOf(false) }
     val expectsSoftKeyboard by rememberUpdatedState(!hardwareKeyboard || showImeWithHardware)
-    LaunchedEffect(active, view, lifecycle, hardwareKeyboard, keyboardType) {
+    LaunchedEffect(active, view, lifecycle, hardwareKeyboard, configuration.keyboard) {
         if (active && hardwareKeyboard) {
             val resolver = view.context.contentResolver
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

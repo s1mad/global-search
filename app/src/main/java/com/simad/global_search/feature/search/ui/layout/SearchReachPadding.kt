@@ -19,9 +19,8 @@ internal fun searchReachPadding(
 ): PaddingValues {
     val normalPadding = topInset + AppDimensions.SearchResultGap
     if (!enabled) return PaddingValues(top = normalPadding, bottom = overlap)
-    val windowHeight = LocalWindowInfo.current.containerDpSize.height
-    val reachFromBottom = minOf(PreferredHeaderReach, windowHeight * MAXIMUM_REACH_FRACTION)
-    val headerAndGap = ResultHeaderHeight + AppDimensions.SearchHeaderGap + ResultRowSpacing
-    val reachPadding = minOf(viewportHeight, windowHeight - reachFromBottom) - headerAndGap
+    val reachFromBottom = minOf(PreferredHeaderReach, LocalWindowInfo.current.containerDpSize.height * MAXIMUM_REACH_FRACTION)
+    val headerAndGap = AppDimensions.SectionHeaderHeight + AppDimensions.SearchHeaderGap + AppDimensions.ItemGap
+    val reachPadding = minOf(viewportHeight, LocalWindowInfo.current.containerDpSize.height - reachFromBottom) - headerAndGap
     return PaddingValues(top = reachPadding.coerceAtLeast(normalPadding), bottom = overlap)
 }

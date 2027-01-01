@@ -283,6 +283,34 @@ class SearchNormalizerTest {
     }
 
     @Test
+    fun cyrillicAppQueriesCanMatchCommonSpellingsAndVersionNumbers() {
+        val options = MatchOptions(fuzzy = FuzzyMode.OFF)
+        val examples = listOf(
+            "Zoom" to "зум",
+            "Google" to "гугл",
+            "Google Meet" to "гугл мит",
+            "Outlook" to "аутлук",
+            "Paint" to "пейнт",
+            "Drive" to "драйв",
+            "Translate" to "транслейт",
+            "Adobe Photoshop" to "фотошоп",
+            "WhatsApp" to "ватсап",
+            "Spotify" to "спотифай",
+            "MicroG2" to "микро",
+            "Drive2" to "драйв2",
+        )
+        val missing = examples.filter { (label, query) ->
+            val document = SearchDocument.create(
+                id = label,
+                labels = listOf(label),
+                includeEnglishPronunciation = true,
+            )
+            SearchRanker.score(document, SearchNormalizer.normalize(query), options) == 0
+        }
+        assertEquals(emptyList<Pair<String, String>>(), missing)
+    }
+
+    @Test
     fun pronunciationStillRequiresEveryQueryWord() {
         val document = SearchDocument.create(
             id = "camera",

@@ -7,6 +7,7 @@ internal object EnglishPronunciation {
         Regex("(?<![aeiouq])u(?=[bcdfghjklmnpstvwxz](?![aeiou]))") to "a",
         Regex("ck|c(?![ehiy])") to "k",
         Regex("i(?=[bcdfgklmnprstvz][lr]?[aou])") to "ay",
+        Regex("wh?a(?![aeiou])") to "vo",
         Regex("fy(?=[0-9]|$)") to "fay",
         Regex("(?<=[bcdfgkpt]l)e(?=[0-9]|$)") to "",
     )

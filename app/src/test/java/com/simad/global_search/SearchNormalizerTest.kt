@@ -295,6 +295,8 @@ class SearchNormalizerTest {
             "Translate" to "транслейт",
             "Adobe Photoshop" to "фотошоп",
             "WhatsApp" to "ватсап",
+            "WhatsApp" to "вотсап",
+            "Water" to "вотер",
             "Spotify" to "спотифай",
             "MicroG2" to "микро",
             "Drive2" to "драйв2",
@@ -321,6 +323,69 @@ class SearchNormalizerTest {
         listOf("санлайт флайт", "санлайт неизвестно", "сан").forEach { query ->
             assertEquals(query, 0, SearchRanker.score(document, SearchNormalizer.normalize(query), options))
         }
+    }
+
+    @Test
+    fun cyrillicTyposCanMatchEnglishPronunciations() {
+        val examples = listOf(
+            "WhatsApp" to "вотсп",
+            "WhatsApp" to "вотцап",
+            "WhatsApp" to "васап",
+            "SUNLIGHT" to "саанлайт",
+            "SUNLIGHT" to "санлйат",
+            "MicroG RE" to "микор",
+            "MicroG2" to "микра",
+            "Zoom" to "зумм",
+            "Google Meet" to "гулг мит",
+            "Night Flight" to "наит флаит",
+        )
+        val missing = examples.filter { (label, query) ->
+            val document = SearchDocument.create(
+                id = label,
+                labels = listOf(label),
+                includeEnglishPronunciation = true,
+            )
+            SearchRanker.score(document, SearchNormalizer.normalize(query)) == 0
+        }
+        assertEquals(emptyList<Pair<String, String>>(), missing)
+    }
+
+    @Test
+    fun pronunciationTyposRespectSearchOptionsAndExactMatchRanking() {
+        val whatsapp = SearchDocument.create(
+            id = "whatsapp",
+            labels = listOf("WhatsApp"),
+            includeEnglishPronunciation = true,
+        )
+        val direct = SearchDocument.create(id = "direct", labels = listOf("Вотсп"))
+        val query = SearchNormalizer.normalize("вотсп")
+        val score = SearchRanker.score(whatsapp, query)
+        assertTrue(score > 0)
+        assertTrue(SearchRanker.score(whatsapp, SearchNormalizer.normalize("ватсап")) > score)
+        assertTrue(SearchRanker.score(direct, query) > score)
+        assertEquals(0, SearchRanker.score(whatsapp, query, MatchOptions(fuzzy = FuzzyMode.OFF)))
+        assertEquals(0, SearchRanker.score(whatsapp, query, MatchOptions(transliteration = false)))
+        assertTrue(SearchRanker.score(whatsapp, query, MatchOptions(fuzzy = FuzzyMode.CONSERVATIVE)) > 0)
+    }
+
+    @Test
+    fun pronunciationTyposAreLimitedAcrossWordsAndShortPrefixes() {
+        val document = SearchDocument.create(
+            id = "sunlight",
+            labels = listOf("Sunlight Camera", "Night Flight"),
+            includeEnglishPronunciation = true,
+        )
+        listOf("санлойт камиро", "санлойт флаит", "слн", "салн").forEach { query ->
+            assertEquals(query, 0, SearchRanker.score(document, SearchNormalizer.normalize(query)))
+        }
+        assertEquals(
+            0,
+            SearchRanker.score(
+                document,
+                SearchNormalizer.normalize("наит флаит"),
+                MatchOptions(fuzzy = FuzzyMode.CONSERVATIVE),
+            ),
+        )
     }
 
     @Test

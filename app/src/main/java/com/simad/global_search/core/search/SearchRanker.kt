@@ -59,7 +59,13 @@ object SearchRanker {
         }
         val matches = query.transliterations.any { variant ->
             val words = variant.split(' ')
-            document.englishPronunciations.any { it.containsAll(words) }
+            document.englishPronunciations.any { label ->
+                words.all { word ->
+                    label.any { spellings ->
+                        word in spellings || (word.length >= 4 && spellings.any { it.startsWith(word) })
+                    }
+                }
+            }
         }
         return if (matches) 5500 else 0
     }

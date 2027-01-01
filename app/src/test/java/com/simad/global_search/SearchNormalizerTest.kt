@@ -255,6 +255,47 @@ class SearchNormalizerTest {
     }
 
     @Test
+    fun cyrillicAppQueriesCanMatchEnglishSoundPatterns() {
+        val options = MatchOptions(fuzzy = FuzzyMode.OFF)
+        val examples = listOf(
+            "MicroG RE" to "микро",
+            "Morphe MicroG" to "микро",
+            "Microsoft Outlook" to "майкро",
+            "SUNLIGHT" to "Санлайт",
+            "SUNLIGHT" to "санл",
+            "Night Flight" to "найт флайт",
+            "Smart Camera" to "камера",
+            "Cup Team" to "кап тим",
+            "Pickup" to "пикап",
+            "Sunlight Camera" to "санлайт камера",
+        )
+        examples.forEach { (label, query) ->
+            val document = SearchDocument.create(
+                id = label,
+                labels = listOf(label),
+                includeEnglishPronunciation = true,
+            )
+            assertTrue(
+                "$label should match $query",
+                SearchRanker.score(document, SearchNormalizer.normalize(query), options) > 0,
+            )
+        }
+    }
+
+    @Test
+    fun pronunciationStillRequiresEveryQueryWord() {
+        val document = SearchDocument.create(
+            id = "camera",
+            labels = listOf("Sunlight Camera", "Night Flight"),
+            includeEnglishPronunciation = true,
+        )
+        val options = MatchOptions(fuzzy = FuzzyMode.OFF)
+        listOf("санлайт флайт", "санлайт неизвестно", "сан").forEach { query ->
+            assertEquals(query, 0, SearchRanker.score(document, SearchNormalizer.normalize(query), options))
+        }
+    }
+
+    @Test
     fun pronunciationRespectsTransliterationAndRanksBelowDirectMatches() {
         val options = MatchOptions(fuzzy = FuzzyMode.OFF)
         val steam = SearchDocument.create(

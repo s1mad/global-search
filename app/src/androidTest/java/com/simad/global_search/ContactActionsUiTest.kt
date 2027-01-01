@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -117,7 +118,7 @@ class ContactActionsUiTest {
     }
 
     @Test
-    fun contactTapOffersActionsAndMessageQueryOmitsCall() {
+    fun bothContactGesturesOfferTheSameActionsAndMessageQueryOmitsCall() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val context = instrument.targetContext
         val automation = instrument.uiAutomation
@@ -155,50 +156,78 @@ class ContactActionsUiTest {
                     .putExtra(SearchManager.QUERY, "contacts: $name"),
             ) as SearchWindowActivity
 
-            fun awaitLabel(text: String) = compose.waitUntil(5000) {
-                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            val menuPane = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+
+            fun menuItem(text: String) = compose.onNode(menuPane and hasText(text))
+
+            fun awaitMenuItem(text: String) = compose.waitUntil(5000) {
+                compose.onAllNodes(menuPane and hasText(text)).fetchSemanticsNodes().isNotEmpty()
             }
+
+            fun assertCopied(number: String) {
+                val focusedActivity = checkNotNull(activity)
+                compose.waitUntil(5000) { compose.runOnUiThread { focusedActivity.hasWindowFocus() } }
+                val clipboard = focusedActivity.getSystemService(ClipboardManager::class.java)
+                compose.runOnUiThread {
+                    assertEquals(
+                        number,
+                        clipboard.primaryClip
+                            ?.getItemAt(0)
+                            ?.text
+                            ?.toString(),
+                    )
+                }
+            }
+
             val contact = hasText(name) and hasClickAction() and isEnabled()
             compose.waitUntil(5000) { compose.onAllNodes(contact).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(contact).performTouchInput { click() }
-            awaitLabel("Call")
-            compose.onNodeWithText("SMS").assertIsDisplayed().performClick()
-            for (number in numbers) compose.onNodeWithText(number).assertIsDisplayed()
-            compose.onNodeWithText("Back").performClick()
-            compose.onNodeWithText("Call").assertIsDisplayed()
+            awaitMenuItem("Call")
+            menuItem("Copy number").assertIsDisplayed()
+            menuItem("SMS").assertIsDisplayed().performClick()
+            for (number in numbers) menuItem(number).assertIsDisplayed()
+            menuItem("Back").performClick()
+            menuItem("Call").assertIsDisplayed()
+            menuItem("Close").performClick()
+
+            compose.onNode(contact).performTouchInput { longClick() }
+            awaitMenuItem("Call")
+            menuItem("SMS").assertIsDisplayed()
+            menuItem("Copy number").performClick()
+            for (number in numbers) menuItem(number).assertIsDisplayed()
+            menuItem("Back").performClick()
+            menuItem("Copy number").performClick()
+            menuItem(numbers.last()).performClick()
+            assertCopied(numbers.last())
 
             val field = compose.onNode(hasSetTextAction())
             field.performTextReplacement("contacts: написать Маше")
-            awaitLabel("Message")
+            compose.waitUntil(5000) {
+                compose.onAllNodesWithText("Message").fetchSemanticsNodes().isNotEmpty()
+            }
             field.performKeyInput { pressKey(Key.Enter) }
-            awaitLabel("SMS")
-            compose.onNodeWithText("Call").assertDoesNotExist()
+            awaitMenuItem("SMS")
+            menuItem("Call").assertDoesNotExist()
+            menuItem("Copy number").assertIsDisplayed()
+            menuItem("Close").performClick()
 
             val unsaved = "(415) 555-0119"
             field.performTextReplacement(unsaved)
             val literal = hasText("415 555-0119") and hasClickAction() and isEnabled() and !hasSetTextAction()
             compose.waitUntil(5000) { compose.onAllNodes(literal).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(literal).performTouchInput { click() }
-            awaitLabel("Call")
-            awaitLabel("SMS")
+            awaitMenuItem("Call")
+            awaitMenuItem("SMS")
+            menuItem("Copy number").assertIsDisplayed()
+            menuItem("Close").performClick()
             field.performTextReplacement("+7 (999) 123-45-67")
             val copyCard = hasText("+7 999 123-45-67") and hasClickAction() and !hasSetTextAction()
             compose.waitUntil(5000) { compose.onAllNodes(copyCard).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(copyCard).performTouchInput { longClick() }
-            awaitLabel("Copy number")
-            compose.onNodeWithText("Copy number").performClick()
-            val focusedActivity = checkNotNull(activity)
-            compose.waitUntil(5000) { compose.runOnUiThread { focusedActivity.hasWindowFocus() } }
-            val clipboard = focusedActivity.getSystemService(ClipboardManager::class.java)
-            compose.runOnUiThread {
-                assertEquals(
-                    "+79991234567",
-                    clipboard.primaryClip
-                        ?.getItemAt(0)
-                        ?.text
-                        ?.toString(),
-                )
-            }
+            awaitMenuItem("Call")
+            menuItem("SMS").assertIsDisplayed()
+            menuItem("Copy number").performClick()
+            assertCopied("+79991234567")
         } finally {
             activity?.let { screen -> compose.runOnUiThread { screen.finish() } }
             resolver.delete(rawContact, null, null)

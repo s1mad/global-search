@@ -404,7 +404,6 @@
     <string name="prioritize_calculations">Calculations first</string>
     <string name="prioritize_calculations_help">Put calculator and conversion results closest to the search field</string>
     <string name="copy_phone">Copy number</string>
-    <string name="copy_phone_choice">Copy %1$s</string>
     <string name="search_file_contents_help">Search text inside UTF-8 text files, JSON and XML up to 128 KiB. PDF and office documents are not supported. Indexing has a shared size limit.</string>
     <string name="search_fuzzy_help">Finds results despite typing mistakes. Stricter matching allows fewer mistakes. Search also supports transliteration between Cyrillic and Latin.</string>
     <string name="add_service">Add service</string>

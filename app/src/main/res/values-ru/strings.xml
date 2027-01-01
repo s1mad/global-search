@@ -411,7 +411,6 @@
     <string name="prioritize_calculations">Расчёты первыми</string>
     <string name="prioritize_calculations_help">Показывать результаты калькулятора и конвертера ближе к поиску</string>
     <string name="copy_phone">Копировать номер</string>
-    <string name="copy_phone_choice">Копировать %1$s</string>
     <string name="search_file_contents_help">Поиск внутри текстовых файлов UTF-8, JSON и XML размером до 128 КиБ. PDF и офисные документы не поддерживаются. Для индексации действует общий лимит объёма.</string>
     <string name="search_fuzzy_help">Находит результаты при опечатках. Строгий режим допускает меньше ошибок. Поиск также поддерживает транслитерацию между кириллицей и латиницей.</string>
     <string name="add_service">Добавить сервис</string>

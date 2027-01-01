@@ -100,7 +100,7 @@ internal fun actionForSelection(
         is ResultChoice.DialNumber -> {
             val dial = selection.result.action as? ResultAction.Dial ?: return null
             if (selection.choice.number !in dial.numbers) return null
-            dial.copy(numbers = listOf(selection.choice.number))
+            dial.copy(numbers = listOf(selection.choice.number), showMenu = false)
         }
     }
 }

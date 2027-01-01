@@ -12,71 +12,130 @@ import androidx.compose.ui.unit.dp
 import com.simad.global_search.R
 import com.simad.global_search.feature.search.execution.ContactMenuChoices
 import com.simad.global_search.feature.search.model.ContactChannel
+import com.simad.global_search.feature.search.model.ContactNumber
 import com.simad.global_search.feature.search.model.ResultChoice
 import com.simad.global_search.ui.components.AppSymbol
 import com.simad.global_search.ui.components.ContextMenuDialog
 import com.simad.global_search.ui.components.ContextMenuOption
 import com.simad.global_search.ui.components.ContextMenuTitleIcon
 
+private sealed interface ContactMenuPage {
+    data class Channel(val channel: ContactChannel) : ContactMenuPage
+
+    data object CopyNumber : ContactMenuPage
+}
+
 @Composable
 internal fun ContactResultMenu(
     choices: ContactMenuChoices,
+    numbersToCopy: List<ContactNumber>,
     title: String,
     expanded: Boolean,
     onDismiss: () -> Unit,
     onSelect: (ResultChoice) -> Unit,
 ) {
     val channels = (choices as? ContactMenuChoices.Channels)?.values.orEmpty()
-    var selectedChannel by remember(choices, expanded) { mutableStateOf<ContactChannel?>(null) }
+    val dialNumbers = (choices as? ContactMenuChoices.Numbers)?.values.orEmpty()
+    var page by remember(choices, numbersToCopy, expanded) { mutableStateOf<ContactMenuPage?>(null) }
     val back = {
-        if (selectedChannel != null) selectedChannel = null else onDismiss()
+        if (page != null) page = null else onDismiss()
     }
-    val channel = selectedChannel
-    val options = when {
-        channel != null && choices is ContactMenuChoices.Channels -> {
-            val backLabel = stringResource(R.string.back)
-            listOf(
+
+    val options = when (val currentPage = page) {
+        null -> {
+            buildList {
+                for ((channel, available) in channels) {
+                    val label = stringResource(channel.titleResource)
+                    val choice = available.singleOrNull()
+                    val copies = choice?.copiesNumber == true
+                    add(
+                        ContextMenuOption(
+                            title = if (copies) stringResource(R.string.open_messenger, label) else label,
+                            subtitle = if (copies) stringResource(R.string.messenger_copies_number) else null,
+                            leadingIcon = { ContactMenuIcon(channel) },
+                            onClick = {
+                                if (choice == null) {
+                                    page = ContactMenuPage.Channel(channel)
+                                } else {
+                                    onSelect(ResultChoice.Contact(choice.number, channel))
+                                }
+                            },
+                        ),
+                    )
+                }
+                if (dialNumbers.isNotEmpty()) {
+                    add(
+                        ContextMenuOption(
+                            title = stringResource(R.string.contact_call),
+                            icon = R.drawable.symbol_call,
+                            onClick = {
+                                val number = dialNumbers.singleOrNull()
+                                if (number == null) {
+                                    page = ContactMenuPage.Channel(ContactChannel.CALL)
+                                } else {
+                                    onSelect(ResultChoice.DialNumber(number))
+                                }
+                            },
+                        ),
+                    )
+                }
+                if (numbersToCopy.isNotEmpty()) {
+                    add(
+                        ContextMenuOption(
+                            title = stringResource(R.string.copy_phone),
+                            icon = R.drawable.symbol_content_copy,
+                            onClick = {
+                                val number = numbersToCopy.singleOrNull()
+                                if (number == null) {
+                                    page = ContactMenuPage.CopyNumber
+                                } else {
+                                    onSelect(ResultChoice.CopyContactNumber(number.copyText))
+                                }
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+
+        ContactMenuPage.CopyNumber -> {
+            numbersToCopy.map { number ->
                 ContextMenuOption(
-                    title = backLabel,
-                    leadingIcon = { AppSymbol(painter = painterResource(R.drawable.symbol_arrow_back), contentDescription = null, size = 20.dp) },
-                    onClick = back,
-                ),
-            ) + channels[channel].orEmpty().map { choice ->
-                ContextMenuOption(
-                    title = if (choice.copiesNumber) stringResource(R.string.copy_contact_number, choice.number.display) else choice.number.display,
-                    onClick = { onSelect(ResultChoice.Contact(choice.number, channel)) },
+                    title = number.display,
+                    onClick = { onSelect(ResultChoice.CopyContactNumber(number.copyText)) },
                 )
             }
         }
 
-        choices is ContactMenuChoices.Channels -> {
-            channels.map { (item, choices) ->
-                val label = stringResource(item.titleResource)
-                val choice = choices.singleOrNull()
-                val copies = choice?.copiesNumber == true
-                ContextMenuOption(
-                    title = if (copies) stringResource(R.string.open_messenger, label) else label,
-                    subtitle = if (copies) stringResource(R.string.messenger_copies_number) else null,
-                    leadingIcon = { ContactMenuIcon(channel = item) },
-                    onClick = {
-                        if (choice == null) {
-                            selectedChannel = item
-                        } else {
-                            onSelect(ResultChoice.Contact(choice.number, item))
-                        }
-                    },
-                )
+        is ContactMenuPage.Channel -> {
+            val channel = currentPage.channel
+            if (choices is ContactMenuChoices.Numbers) {
+                dialNumbers.map { number ->
+                    ContextMenuOption(
+                        title = number,
+                        onClick = { onSelect(ResultChoice.DialNumber(number)) },
+                    )
+                }
+            } else {
+                channels[channel].orEmpty().map { choice ->
+                    ContextMenuOption(
+                        title = if (choice.copiesNumber) stringResource(R.string.copy_contact_number, choice.number.display) else choice.number.display,
+                        onClick = { onSelect(ResultChoice.Contact(choice.number, channel)) },
+                    )
+                }
             }
         }
-
-        else -> {
-            (choices as ContactMenuChoices.Numbers).values.map { number ->
-                ContextMenuOption(
-                    title = number,
-                    onClick = { onSelect(ResultChoice.DialNumber(number)) },
-                )
-            }
-        }
+    }
+    val visibleOptions = if (page == null) {
+        options
+    } else {
+        listOf(
+            ContextMenuOption(
+                title = stringResource(R.string.back),
+                leadingIcon = { AppSymbol(painter = painterResource(R.drawable.symbol_arrow_back), contentDescription = null, size = 20.dp) },
+                onClick = back,
+            ),
+        ) + options
     }
     ContextMenuDialog(
         expanded = expanded,
@@ -86,7 +145,7 @@ internal fun ContactResultMenu(
         titleLeading = {
             ContextMenuTitleIcon { AppSymbol(painter = painterResource(R.drawable.symbol_call), contentDescription = null) }
         },
-        options = options,
+        options = visibleOptions,
         dismissOnSelection = false,
     )
 }

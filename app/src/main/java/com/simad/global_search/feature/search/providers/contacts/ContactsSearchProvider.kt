@@ -78,7 +78,7 @@ class ContactsSearchProvider
                         }
 
                         else -> {
-                            ResultAction.Dial(numbers = rawNumbers, requiresAccess = true)
+                            ResultAction.Dial(numbers = rawNumbers, requiresAccess = true, showMenu = true)
                         }
                     }
                     SearchResult(

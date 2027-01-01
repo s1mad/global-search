@@ -30,6 +30,7 @@ import com.simad.global_search.feature.search.model.SearchResultSelection
 import com.simad.global_search.feature.search.presentation.SearchEvent
 import com.simad.global_search.feature.search.presentation.SearchMessage
 import com.simad.global_search.feature.search.presentation.SearchViewModel
+import com.simad.global_search.feature.search.presentation.contactNumbers
 import com.simad.global_search.feature.search.ui.elements.SearchResultActions
 import com.simad.global_search.feature.search.ui.input.LocalInitialSearchKeyboard
 import com.simad.global_search.feature.search.ui.input.SearchInputActions
@@ -237,6 +238,7 @@ internal fun SearchRoute(
     contactMenu?.let { menu ->
         ContactResultMenu(
             choices = menu.choices,
+            numbersToCopy = menu.result.contactNumbers(),
             title = menu.result.title,
             expanded = contactMenuExpanded,
             onDismiss = { contactMenuExpanded = false },

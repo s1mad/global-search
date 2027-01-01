@@ -50,6 +50,7 @@ internal fun SearchRowResult(
     neighbor: SearchRowCard? = null,
 ) {
     val title = card.title.localized()
+    val onClick = { onAction(ResultChoice.Default) }
     var expanded by remember(resultId, card.menu) { mutableStateOf(false) }
     SearchElement(
         variant = variant,
@@ -66,9 +67,9 @@ internal fun SearchRowResult(
         preserveGroupShape = card.preserveGridShape && variant == SearchElementVariant.Grid,
         shrinkSubtitleToFit = card.shrinkSubtitleToFit,
         subtitleMatches = card.subtitleMatches,
-        onClick = { onAction(ResultChoice.Default) },
-        onLongClick = card.menu?.let { { expanded = true } },
-        onLongClickLabel = card.menu?.let { stringResource(it.label) },
+        onClick = onClick,
+        onLongClick = card.defaultActionOnLongClickLabel?.let { onClick } ?: card.menu?.let { { expanded = true } },
+        onLongClickLabel = (card.defaultActionOnLongClickLabel ?: card.menu?.label)?.let { stringResource(it) },
         leading = { RowBadge(card.badge, resultQuery = resultQuery) },
         modifier = modifier,
     )

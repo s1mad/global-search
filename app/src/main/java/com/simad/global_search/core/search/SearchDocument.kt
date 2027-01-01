@@ -5,7 +5,7 @@ data class SearchDocument(
     val labels: List<NormalizedTerm>,
     val aliases: List<NormalizedTerm> = emptyList(),
     val packageTerms: List<NormalizedTerm> = emptyList(),
-    internal val englishPronunciations: List<Set<String>> = emptyList(),
+    internal val englishPronunciations: List<List<Set<String>>> = emptyList(),
 ) {
     companion object {
         fun create(
@@ -27,10 +27,8 @@ data class SearchDocument(
                 },
                 englishPronunciations = if (includeEnglishPronunciation) {
                     normalizedLabels.mapNotNull { label ->
-                        val words = label.tokens.map { word ->
-                            if (word.all { it in 'a'..'z' }) word.replace("ea", "i") else word
-                        }
-                        words.takeUnless { it == label.tokens }?.toSet()
+                        val variants = label.tokens.map(EnglishPronunciation::variants)
+                        variants.takeIf { words -> words.any { it.size > 1 } }
                     }
                 } else {
                     emptyList()

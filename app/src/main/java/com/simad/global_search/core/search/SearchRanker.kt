@@ -4,15 +4,19 @@ import com.simad.global_search.core.search.FuzzyMode
 import com.simad.global_search.core.search.MatchOptions
 import com.simad.global_search.core.search.NormalizedTerm
 import com.simad.global_search.core.search.SearchDocument
+import kotlin.math.abs
 
 object SearchRanker {
+    private const val PRONUNCIATION_SCORE = 5500
+    private const val FUZZY_PRONUNCIATION_SCORE = 4600
+
     fun score(
         document: SearchDocument,
         query: NormalizedTerm,
         options: MatchOptions = MatchOptions(),
     ): Int {
         if (query.normalized.isBlank()) return 0
-        return maxOf(
+        val directScore = maxOf(
             document.labels.maxOfOrNull {
                 match(
                     it,
@@ -43,8 +47,9 @@ object SearchRanker {
                 ).coerceAtLeast(0)
             }
                 ?: 0,
-            pronunciationScore(document = document, query = query, options = options),
         )
+        if (directScore >= PRONUNCIATION_SCORE) return directScore
+        return maxOf(directScore, pronunciationScore(document, query, options))
     }
 
     private fun pronunciationScore(
@@ -57,11 +62,62 @@ object SearchRanker {
         ) {
             return 0
         }
-        val matches = query.transliterations.any { variant ->
+        val budget = fuzzyDistanceLimit(query.normalized.length, options.fuzzy)
+        var bestDistance = budget + 1
+        for (variant in query.transliterations) {
             val words = variant.split(' ')
-            document.englishPronunciations.any { it.containsAll(words) }
+            if (words.size != query.tokens.size) continue
+            for (label in document.englishPronunciations) {
+                val distance = pronunciationDistance(label, words, query.tokens, options.fuzzy, budget)
+                if (distance == 0) return PRONUNCIATION_SCORE
+                bestDistance = minOf(bestDistance, distance)
+            }
         }
-        return if (matches) 5500 else 0
+        return if (bestDistance <= budget) FUZZY_PRONUNCIATION_SCORE - bestDistance * 100 else 0
+    }
+
+    private fun pronunciationDistance(
+        label: List<Set<String>>,
+        words: List<String>,
+        tokens: List<String>,
+        fuzzy: FuzzyMode,
+        budget: Int,
+    ): Int {
+        var remaining = budget
+        for (index in words.indices) {
+            val word = words[index]
+            val length = minOf(word.length, tokens[index].length)
+            val limit = if (length >= 4) minOf(remaining, fuzzyDistanceLimit(length, fuzzy)) else 0
+            val distance = pronunciationWordDistance(label, word, limit, allowFuzzyPrefix = length >= 5)
+            if (distance > limit) return budget + 1
+            remaining -= distance
+        }
+        return budget - remaining
+    }
+
+    private fun pronunciationWordDistance(
+        label: List<Set<String>>,
+        word: String,
+        limit: Int,
+        allowFuzzyPrefix: Boolean,
+    ): Int {
+        if (label.any { spellings -> word in spellings || (word.length >= 4 && spellings.any { it.startsWith(word) }) }) return 0
+        if (limit == 0) return 1
+        var bestDistance = limit + 1
+        for (spellings in label) {
+            for (spelling in spellings) {
+                bestDistance = minOf(bestDistance, limitedDistance(word, spelling, limit))
+                if (bestDistance == 1 || (allowFuzzyPrefix && fuzzyPrefixMatches(word, spelling))) return 1
+            }
+        }
+        return bestDistance
+    }
+
+    private fun fuzzyPrefixMatches(
+        word: String,
+        spelling: String,
+    ): Boolean = (word.length - 1..minOf(word.length + 1, spelling.lastIndex)).any { length ->
+        limitedDistance(word, spelling.take(length), 1) == 1
     }
 
     private fun match(
@@ -95,25 +151,7 @@ object SearchRanker {
         ) {
             return 6000
         }
-        val maxDistance = when (options.fuzzy) {
-            FuzzyMode.OFF -> {
-                0
-            }
-
-            FuzzyMode.CONSERVATIVE -> {
-                if (query.normalized.length >= 5) 1 else 0
-            }
-
-            FuzzyMode.NORMAL -> {
-                if (query.normalized.length >= 7) {
-                    2
-                } else if (query.normalized.length >= 3) {
-                    1
-                } else {
-                    0
-                }
-            }
-        }
+        val maxDistance = fuzzyDistanceLimit(query.normalized.length, options.fuzzy)
         if (maxDistance == 0) return 0
         val candidates = term.tokens.map { it to if (it == term.normalized) 0 else 150 } +
             listOf(term.normalized to 0) +
@@ -122,22 +160,36 @@ object SearchRanker {
             if (options.transliteration) query.transliterations.toList() else emptyList()
         val scores = queries.flatMap { part ->
             candidates.map { (candidate, penalty) ->
-                val distance = if (
-                    part.length > 128 ||
-                    candidate.length > 128 ||
-                    kotlin.math.abs(candidate.length - part.length) > maxDistance
-                ) {
-                    maxDistance + 1
-                } else {
-                    damerauDistance(
-                        part,
-                        candidate,
-                    )
-                }
+                val distance = limitedDistance(part, candidate, maxDistance)
                 if (distance <= maxDistance) 5000 - distance * 100 - penalty else 0
             }
         }
         return scores.maxOrNull() ?: 0
+    }
+
+    private fun fuzzyDistanceLimit(
+        length: Int,
+        fuzzy: FuzzyMode,
+    ): Int = when (fuzzy) {
+        FuzzyMode.OFF -> 0
+
+        FuzzyMode.CONSERVATIVE -> if (length >= 5) 1 else 0
+
+        FuzzyMode.NORMAL -> when {
+            length >= 7 -> 2
+            length >= 3 -> 1
+            else -> 0
+        }
+    }
+
+    private fun limitedDistance(
+        a: String,
+        b: String,
+        limit: Int,
+    ): Int = if (a.length > 128 || b.length > 128 || abs(a.length - b.length) > limit) {
+        limit + 1
+    } else {
+        damerauDistance(a, b)
     }
 
     fun damerauDistance(
